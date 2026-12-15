@@ -130,6 +130,27 @@ export function findClaude(env: NodeJS.ProcessEnv): string | null {
   );
 }
 
+/** Windows' own program folders, as WSL sees them. */
+export const WINDOWS_SYSTEM_DIRS = [
+  '/mnt/c/Windows/System32',
+  '/mnt/c/Windows',
+  '/mnt/c/Windows/System32/WindowsPowerShell/v1.0',
+];
+
+/**
+ * PATH with Windows' program folders added when this is WSL and they're missing, as under a
+ * systemd service. Plugins run cmd.exe and powershell.exe by name; without these they fail.
+ */
+export function withWindowsPath(
+  path: string | undefined,
+  dirs: readonly string[] = WINDOWS_SYSTEM_DIRS,
+): string | undefined {
+  const parts = (path ?? '').split(delimiter).filter(Boolean);
+  const have = new Set(parts.map((p) => p.replace(/\/+$/, '').toLowerCase()));
+  const missing = dirs.filter((d) => !have.has(d.toLowerCase()) && canRead(d));
+  return missing.length ? [...parts, ...missing].join(delimiter) : path;
+}
+
 /** Where Windows keeps PowerShell, as WSL sees it. */
 export const WINDOWS_POWERSHELL = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
 
