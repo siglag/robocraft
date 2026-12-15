@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../platform/config.js';
-import { buildComposition, findPowershell, onPath } from './index.js';
+import { buildComposition, findPowershell, onPath, withWindowsPath } from './index.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'friday-cli-'));
 const fakeClaude = join(dir, 'claude');
@@ -42,5 +42,13 @@ describe('PowerShell', () => {
     expect(findPowershell({ PATH: dir })).toBe('powershell.exe');
     expect(findPowershell({ PATH: '/usr/bin' }, ps)).toBe(ps);
     expect(findPowershell({ PATH: '/usr/bin' }, '/nowhere/powershell.exe')).toBe(null);
+  });
+});
+
+describe('Windows PATH', () => {
+  it("adds Windows' folders that exist and are missing, once", () => {
+    expect(withWindowsPath('/usr/bin', [dir, '/nowhere'])).toBe(`/usr/bin:${dir}`);
+    expect(withWindowsPath(`/usr/bin:${dir}`, [dir])).toBe(`/usr/bin:${dir}`);
+    expect(withWindowsPath(undefined, ['/nowhere'])).toBe(undefined);
   });
 });
