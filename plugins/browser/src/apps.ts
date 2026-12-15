@@ -22,6 +22,8 @@ export const WA = {
     'span[data-icon="send"]',
     'span[data-icon="wds-ic-send-filled"]',
     'div[role="button"][aria-label="Send"]',
+    // With a file attached the button reads "Send 1 selected".
+    'div[role="button"][aria-label^="Send "]',
   ),
   attach: css(
     'button[aria-label="Attach"]',
