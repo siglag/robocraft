@@ -30,6 +30,11 @@ export const WA = {
     'span[data-icon="plus-rounded"]',
     'button[title="Attach"]',
   ),
+  document: css(
+    'button[role="menuitem"][aria-label="Document"]',
+    'div[role="button"][aria-label="Document"]',
+    'li[data-testid="mi-attach-document"]',
+  ),
   search: css(
     'div[contenteditable="true"][aria-label*="Search" i]',
     'input[aria-label*="Search" i]',
@@ -90,7 +95,8 @@ export async function sendText(browser: BrowserPort, text: string): Promise<void
 export async function sendFile(browser: BrowserPort, filePath: string): Promise<void> {
   if (!(await browser.exists(WA.attach))) throw new Error("Couldn't find WhatsApp's attach button");
   await browser.click(WA.attach);
-  await browser.upload({ text: 'Document' }, filePath);
+  const menuItem = (await browser.waitFor(WA.document, 5000)) ? WA.document : { text: 'Document' };
+  await browser.upload(menuItem, filePath);
   if (!(await browser.waitFor(WA.send, 20_000)))
     throw new Error('The file was attached, but the send button never appeared');
   await browser.click(WA.send);
