@@ -52,8 +52,8 @@ export function buildComposition(
   // Computer use: on Windows (or WSL), Friday drives Chrome (or Edge) and the desktop by default.
   // FRIDAY_COMPUTER_USE=off turns it off; FRIDAY__BROWSER__* and FRIDAY__DESKTOP__* override it.
   if (env.FRIDAY_COMPUTER_USE !== 'off' && config.NODE_ENV !== 'test') {
-    const powershell = env.FRIDAY_POWERSHELL ?? 'powershell.exe';
-    if (onPath(powershell, env)) {
+    const powershell = env.FRIDAY_POWERSHELL ?? findPowershell(env);
+    if (powershell && onPath(powershell, env)) {
       defaults.desktop = [{ adapterId: 'windows', config: { powershell } }];
       if (onPath('ffmpeg', env))
         defaults.speech = [{ adapterId: 'windows', config: { powershell } }];
@@ -128,6 +128,21 @@ export function findClaude(env: NodeJS.ProcessEnv): string | null {
       onPath(file, env),
     ) ?? null
   );
+}
+
+/** Where Windows keeps PowerShell, as WSL sees it. */
+export const WINDOWS_POWERSHELL = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
+
+/**
+ * PowerShell on PATH, or at its fixed Windows location: a service started with a bare PATH
+ * (systemd, an IDE) doesn't have the Windows folders on it, and computer use would quietly turn off.
+ */
+export function findPowershell(
+  env: NodeJS.ProcessEnv,
+  fallback = WINDOWS_POWERSHELL,
+): string | null {
+  if (onPath('powershell.exe', env)) return 'powershell.exe';
+  return onPath(fallback, env) ? fallback : null;
 }
 
 /** True when `command` is an executable path, or found on PATH. */

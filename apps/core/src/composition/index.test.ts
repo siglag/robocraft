@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../platform/config.js';
-import { buildComposition, onPath } from './index.js';
+import { buildComposition, findPowershell, onPath } from './index.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'friday-cli-'));
 const fakeClaude = join(dir, 'claude');
@@ -32,5 +32,15 @@ describe('LLM default', () => {
   it('finds executables only', () => {
     expect(onPath('claude', { PATH: dir })).toBe(true);
     expect(onPath('nope', { PATH: dir })).toBe(false);
+  });
+});
+
+describe('PowerShell', () => {
+  it('is found off PATH at its Windows location, so a bare service PATH keeps computer use on', () => {
+    const ps = join(dir, 'powershell.exe');
+    writeFileSync(ps, '#!/bin/sh\n', { mode: 0o755 });
+    expect(findPowershell({ PATH: dir })).toBe('powershell.exe');
+    expect(findPowershell({ PATH: '/usr/bin' }, ps)).toBe(ps);
+    expect(findPowershell({ PATH: '/usr/bin' }, '/nowhere/powershell.exe')).toBe(null);
   });
 });
