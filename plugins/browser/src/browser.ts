@@ -122,9 +122,12 @@ export class PlaywrightBrowser implements BrowserPort {
         await field.setInputFiles({ name, mimeType, buffer });
         return;
       }
-      const chooser = page.waitForEvent('filechooser', { timeout: 10_000 });
-      await field.click({ timeout: 10_000 });
-      await (await chooser).setFiles({ name, mimeType, buffer });
+      // Together, so a click that fails never leaves the chooser wait to reject unhandled.
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser', { timeout: 10_000 }),
+        field.click({ timeout: 10_000 }),
+      ]);
+      await chooser.setFiles({ name, mimeType, buffer });
     });
   }
 
@@ -350,14 +353,18 @@ function within(frame: Frame, target: PageTarget): Locator {
   if (target.selector) return frame.locator(target.selector).first();
   if (target.text) {
     const name = target.text;
-    return frame
-      .getByRole('button', { name })
-      .or(frame.getByRole('link', { name }))
-      .or(frame.getByRole('textbox', { name }))
-      .or(frame.getByLabel(name))
-      .or(frame.getByPlaceholder(name))
-      .or(frame.getByText(name))
-      .first();
+    return (
+      frame
+        .getByRole('button', { name })
+        .or(frame.getByRole('link', { name }))
+        .or(frame.getByRole('textbox', { name }))
+        .or(frame.getByLabel(name))
+        .or(frame.getByPlaceholder(name))
+        .or(frame.getByText(name))
+        // Hidden text (icon labels like "document-PDF-icon") would otherwise match first.
+        .filter({ visible: true })
+        .first()
+    );
   }
   throw new Error('Say what to act on: a ref from the page, or its visible text');
 }
