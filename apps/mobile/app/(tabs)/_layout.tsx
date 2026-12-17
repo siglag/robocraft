@@ -1,6 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Tabs } from 'expo-router';
-import { Brain, Inbox, type LucideIcon, MessageCircle, Phone, Settings } from 'lucide-react-native';
+import {
+  Brain,
+  Inbox,
+  type LucideIcon,
+  MessageCircle,
+  Phone,
+  Settings,
+  Users,
+} from 'lucide-react-native';
 import { type ColorValue, Text, View } from 'react-native';
 import { useCall } from '../../src/call';
 import { useClient, useServerEvents } from '../../src/client';
@@ -60,6 +68,7 @@ export default function TabsLayout() {
           tabBarBadge: open > 0 ? open : undefined,
         }}
       />
+      <Tabs.Screen name="market" options={{ title: 'Market', tabBarIcon: icon(Users) }} />
       <Tabs.Screen name="memory" options={{ title: 'Memory', tabBarIcon: icon(Brain) }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: icon(Settings) }} />
     </Tabs>

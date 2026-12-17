@@ -430,3 +430,46 @@ model Memory {
   @@index([tenantId])
   @@map("memory")
 }
+
+/// Clients, leads and competitors (contracts/market.ts).
+model MarketEntry {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  kind             String // client | lead | competitor
+  name             String
+  website          String?
+  phone            String?
+  email            String?
+  location         String?
+  summary          String?
+  facts            Json      @default("[]") // MarketFact[]
+  notes            String?
+  stage            String?
+  tags             String[]  @default([])
+  source           String    @default("owner") // owner | friday
+  researchingSince DateTime? @map("researching_since") @db.Timestamptz
+  researchedAt     DateTime? @map("researched_at") @db.Timestamptz
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([tenantId, kind, name])
+  @@index([tenantId, kind])
+  @@map("market_entry")
+}
+
+/// The owner's email addresses and what each is for. A connected Gmail address keeps its Google
+/// refresh token sealed like the vault (iv.tag.ciphertext).
+model Mailbox {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  address     String
+  purpose     String
+  sealedToken String?   @map("sealed_token")
+  lastError   String?   @map("last_error")
+  connectedAt DateTime? @map("connected_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([tenantId, address])
+  @@map("mailbox")
+}

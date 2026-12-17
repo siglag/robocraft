@@ -8,7 +8,16 @@ import {
   useNavigate,
   useRouterState,
 } from '@tanstack/react-router';
-import { LogOut, MessageSquare, Package, PenLine, Phone, Settings2, Sparkles } from 'lucide-react';
+import {
+  LogOut,
+  MessageSquare,
+  Package,
+  PenLine,
+  Phone,
+  Settings2,
+  Sparkles,
+  Users,
+} from 'lucide-react';
 import { Logo } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -75,6 +84,7 @@ function AppLayout() {
 const NAV = [
   { to: '/chat', label: 'Chat', icon: MessageSquare },
   { to: '/approvals', label: 'Approvals', icon: PenLine },
+  { to: '/market', label: 'Market', icon: Users },
   { to: '/stock', label: 'Stock', icon: Package },
   { to: '/first-day', label: 'First day', icon: Sparkles },
   { to: '/settings', label: 'Settings', icon: Settings2 },
@@ -96,6 +106,7 @@ function Frame({ me }: { me: MeDto }) {
     if (e.type === 'onboarding.updated') queryClient.setQueryData(['onboarding'], e.progress);
     if (e.type === 'inventory.updated')
       void queryClient.invalidateQueries({ queryKey: ['inventory'] });
+    if (e.type === 'market.updated') void queryClient.invalidateQueries({ queryKey: ['market'] });
   });
 
   const open = approvals.data?.length ?? 0;

@@ -17,6 +17,7 @@ import { BrainHandler } from './calls/brain.handler.js';
 import { CallsController } from './calls/calls.controller.js';
 import { CallsRepository } from './calls/calls.repository.js';
 import { CallsService } from './calls/calls.service.js';
+import { VoiceSamplesController } from './calls/voice-samples.controller.js';
 import { VoiceSettingsController } from './calls/voice-settings.controller.js';
 import { VoiceSettingsService } from './calls/voice-settings.service.js';
 import { ChatHandler } from './conversation/chat.handler.js';
@@ -27,6 +28,11 @@ import { EscalationService } from './escalation/escalation.service.js';
 import { InventoryController } from './inventory/inventory.controller.js';
 import { InventoryRepository } from './inventory/inventory.repository.js';
 import { InventoryService } from './inventory/inventory.service.js';
+import { MailboxesController } from './mailboxes/mailboxes.controller.js';
+import { MailboxesService } from './mailboxes/mailboxes.service.js';
+import { MarketController } from './market/market.controller.js';
+import { MarketRepository } from './market/market.repository.js';
+import { MarketService } from './market/market.service.js';
 import { MemoryController } from './memory/memory.controller.js';
 import { MemoryService } from './memory/memory.service.js';
 import { MemberNotifier } from './notifications/member-notifier.js';
@@ -115,6 +121,20 @@ export class InventoryModule {}
 export class AgentModule {}
 
 @Module({
+  imports: [TenancyModule, AuditModule, AgentModule],
+  controllers: [MarketController],
+  providers: [MarketRepository, MarketService],
+})
+export class MarketModule {}
+
+@Module({
+  imports: [TenancyModule, AuditModule],
+  controllers: [MailboxesController],
+  providers: [MailboxesService],
+})
+export class MailboxesModule {}
+
+@Module({
   imports: [TenancyModule, AuditModule, PolicyModule, NotificationsModule, AgentModule],
   controllers: [OnboardingController],
   providers: [OnboardingRepository, OnboardingService],
@@ -132,7 +152,7 @@ export class OnboardingModule {}
     ConversationModule,
     NotificationsModule,
   ],
-  controllers: [CallsController, VoiceSettingsController],
+  controllers: [CallsController, VoiceSettingsController, VoiceSamplesController],
   providers: [CallsRepository, CallsService, BrainHandler, VoiceSettingsService],
   exports: [CallsService, BrainHandler],
 })
@@ -187,6 +207,8 @@ export const FEATURE_MODULES = [
   EscalationModule,
   AutonomyModule,
   MemoryModule,
+  MarketModule,
+  MailboxesModule,
   VaultModule,
   AccountModule,
 ];

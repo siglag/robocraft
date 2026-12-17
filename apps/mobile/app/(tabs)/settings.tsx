@@ -1,16 +1,8 @@
-import {
-  DEFAULT_VOICE,
-  VOICE_SPEED,
-  VOICES,
-  type VoiceSettings,
-  type VoiceSettingsInput,
-} from '@friday/contracts';
+import { VOICE_SPEED, type VoiceSettings, type VoiceSettingsInput } from '@friday/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import {
-  AudioLines,
   CalendarClock,
-  Check,
   CircleOff,
   GraduationCap,
   LogOut,
@@ -20,15 +12,16 @@ import {
   ShieldCheck,
   Volume2,
 } from 'lucide-react-native';
-import { useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { useClient } from '../../src/client';
 import { haptic } from '../../src/haptics';
+import { MailboxesSection } from '../../src/mailboxes';
 import { appVersion } from '../../src/push';
 import { API_URL, useSession } from '../../src/session';
 import { theme as t, type } from '../../src/theme';
 import { IconButton, Row, Screen, Section } from '../../src/ui';
 import { VaultSection } from '../../src/vault';
+import { VoicePicker } from '../../src/voices';
 
 export default function Settings() {
   const { api } = useClient();
@@ -145,7 +138,7 @@ export default function Settings() {
           title="Voice on calls"
           footer="You can also tell Friday on a call: “slow down”, “you can go faster”, “keep it shorter”. It remembers."
         >
-          <VoicePicker />
+          <VoiceChoice />
           <SpeakingSpeed />
         </Section>
 
@@ -182,6 +175,8 @@ export default function Settings() {
           )}
         </Section>
 
+        <MailboxesSection />
+
         <VaultSection />
 
         <Section>
@@ -214,37 +209,10 @@ function useVoiceSettings() {
   return { voice, set };
 }
 
-/** Which voice Friday speaks with: tap to see them all, tap one to switch. */
-function VoicePicker() {
+/** Which voice Friday speaks with, with a preview of each. */
+function VoiceChoice() {
   const { voice, set } = useVoiceSettings();
-  const [open, setOpen] = useState(false);
-  const chosen = VOICES.find((v) => v.id === (voice.data?.voice ?? DEFAULT_VOICE)) ?? VOICES[0];
-  return (
-    <>
-      <Row
-        title="Voice"
-        subtitle={chosen.note}
-        icon={AudioLines}
-        value={chosen.name}
-        chevron
-        onPress={() => setOpen((o) => !o)}
-      />
-      {open &&
-        VOICES.map((v) => (
-          <Row
-            key={v.id}
-            title={v.name}
-            subtitle={v.note}
-            {...(v.id === chosen.id ? { icon: Check } : {})}
-            onPress={() => {
-              haptic.tick();
-              if (v.id !== chosen.id) set.mutate({ voice: v.id });
-              setOpen(false);
-            }}
-          />
-        ))}
-    </>
-  );
+  return <VoicePicker value={voice.data?.voice} onChange={(v) => set.mutate({ voice: v })} />;
 }
 
 /** − 0.9× +: steps of 0.1 between the slowest and fastest pace that still sound natural. */
