@@ -28,6 +28,7 @@ import { appVersion } from '../../src/push';
 import { API_URL, useSession } from '../../src/session';
 import { theme as t, type } from '../../src/theme';
 import { IconButton, Row, Screen, Section } from '../../src/ui';
+import { VaultSection } from '../../src/vault';
 
 export default function Settings() {
   const { api } = useClient();
@@ -180,6 +181,8 @@ export default function Settings() {
             })
           )}
         </Section>
+
+        <VaultSection />
 
         <Section>
           <Row icon={LogOut} title="Sign out" destructive onPress={signOut} />
