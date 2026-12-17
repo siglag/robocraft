@@ -114,12 +114,14 @@ export class PlaywrightBrowser implements BrowserPort {
       const name = filePath.split(/[\\/]/).pop() ?? 'file';
       const buffer = await readFile(filePath);
       const mimeType = mediaType(name);
+      // The bytes cross the debugging socket: allow 30 s plus 3 s per MB (an APK is ~50 MB).
+      const timeout = 30_000 + Math.ceil(buffer.length / 1_000_000) * 3_000;
       const field = locate(page, target);
       const isInput = await field
         .evaluate((el) => el instanceof HTMLInputElement && el.type === 'file')
         .catch(() => false);
       if (isInput) {
-        await field.setInputFiles({ name, mimeType, buffer });
+        await field.setInputFiles({ name, mimeType, buffer }, { timeout });
         return;
       }
       // Together, so a click that fails never leaves the chooser wait to reject unhandled.
@@ -127,7 +129,7 @@ export class PlaywrightBrowser implements BrowserPort {
         page.waitForEvent('filechooser', { timeout: 10_000 }),
         field.click({ timeout: 10_000 }),
       ]);
-      await chooser.setFiles({ name, mimeType, buffer });
+      await chooser.setFiles({ name, mimeType, buffer }, { timeout });
     });
   }
 
