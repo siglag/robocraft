@@ -2,10 +2,7 @@ import type { LlmEvent, LlmPort, LlmRequest } from '@friday/adapter-kit';
 
 export type LlmScript =
   | readonly (readonly LlmEvent[])[]
-  | ((
-      request: LlmRequest,
-      step: number,
-    ) => readonly LlmEvent[] | Promise<readonly LlmEvent[]>);
+  | ((request: LlmRequest, step: number) => readonly LlmEvent[] | Promise<readonly LlmEvent[]>);
 
 /**
  * Plays back scripted model steps, one per `stream()` call, and records every request.
