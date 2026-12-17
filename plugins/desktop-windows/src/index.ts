@@ -16,6 +16,7 @@ import {
   SpeechPort,
 } from '@friday/adapter-kit';
 import { z } from 'zod';
+import { DesktopBridge, windowsSession } from './bridge.js';
 import { UIA_SCRIPT } from './uia.ps1.js';
 
 const run = promisify(execFile);
@@ -39,12 +40,17 @@ export async function uia<T>(powershell: string, request: Record<string, unknown
       cwd: process.platform === 'win32' ? undefined : '/mnt/c',
     },
   );
+  return parseUia<T>(stdout);
+}
+
+/** uia.ps1 prints one JSON line last: the answer, or { error }. */
+export function parseUia<T>(stdout: string): T {
   const line = stdout.trim().split(/\r?\n/).pop() ?? '';
   let parsed: unknown;
   try {
     parsed = JSON.parse(line);
   } catch {
-    throw new Error(`Desktop control failed: ${stdout.slice(0, 300) || 'no output'}`);
+    throw new Error(`Desktop control failed: ${stdout.trim().slice(0, 300) || 'no output'}`);
   }
   if (parsed && typeof parsed === 'object' && 'error' in parsed)
     throw new Error(String((parsed as { error: unknown }).error));
@@ -54,35 +60,62 @@ export async function uia<T>(powershell: string, request: Record<string, unknown
 const list = <T>(v: T | T[] | null | undefined): T[] =>
   v == null ? [] : Array.isArray(v) ? v : [v];
 
+export type DesktopSession = 'auto' | 'direct' | 'bridge';
+
 export class WindowsDesktop implements DesktopPort {
-  constructor(private readonly powershell: string) {}
+  readonly #bridge: DesktopBridge;
+  #mode: Promise<'direct' | 'bridge'> | null = null;
+
+  /**
+   * `session`: "direct" runs PowerShell straight from Friday's process; "bridge" goes through the
+   * signed-in user's session (see bridge.ts); "auto" uses the bridge when Friday's own Windows
+   * session is the desktop-less session 0, as when WSL was started at boot.
+   */
+  constructor(
+    private readonly powershell: string,
+    private readonly session: DesktopSession = 'auto',
+  ) {
+    this.#bridge = new DesktopBridge(powershell);
+  }
+
+  #via(): Promise<'direct' | 'bridge'> {
+    if (this.session !== 'auto') return Promise.resolve(this.session);
+    if (process.platform === 'win32') return Promise.resolve('direct');
+    this.#mode ??= windowsSession(this.powershell).then((s) => (s === 0 ? 'bridge' : 'direct'));
+    return this.#mode;
+  }
+
+  async #uia<T>(request: Record<string, unknown>): Promise<T> {
+    if ((await this.#via()) === 'bridge') return parseUia<T>(await this.#bridge.request(request));
+    return uia<T>(this.powershell, request);
+  }
 
   async open(target: string): Promise<void> {
-    await uia(this.powershell, { op: 'open', target });
+    await this.#uia({ op: 'open', target });
   }
 
   async windows(): Promise<DesktopWindow[]> {
-    return list(await uia<DesktopWindow[] | DesktopWindow>(this.powershell, { op: 'windows' }));
+    return list(await this.#uia<DesktopWindow[] | DesktopWindow>({ op: 'windows' }));
   }
 
   async inspect(window: string) {
-    const r = await uia<{ window: DesktopWindow; controls: DesktopControl[] | DesktopControl }>(
-      this.powershell,
-      { op: 'inspect', window },
-    );
+    const r = await this.#uia<{
+      window: DesktopWindow;
+      controls: DesktopControl[] | DesktopControl;
+    }>({ op: 'inspect', window });
     return { window: r.window, controls: list(r.controls) };
   }
 
   async click(window: string, control: ControlTarget): Promise<void> {
-    await uia(this.powershell, { op: 'click', window, control });
+    await this.#uia({ op: 'click', window, control });
   }
 
   async type(window: string, control: ControlTarget | null, text: string): Promise<void> {
-    await uia(this.powershell, { op: 'type', window, control, text });
+    await this.#uia({ op: 'type', window, control, text });
   }
 
   async keys(window: string, keys: string): Promise<void> {
-    await uia(this.powershell, { op: 'keys', window, keys });
+    await this.#uia({ op: 'keys', window, keys });
   }
 }
 
@@ -237,8 +270,11 @@ export default definePlugin({
       port: DesktopPort,
       id: 'windows',
       decorate: false,
-      configSchema: z.object({ powershell: powershellSchema }),
-      create: (cfg) => new WindowsDesktop(cfg.powershell),
+      configSchema: z.object({
+        powershell: powershellSchema,
+        session: z.enum(['auto', 'direct', 'bridge']).default('auto'),
+      }),
+      create: (cfg) => new WindowsDesktop(cfg.powershell, cfg.session),
     }),
     defineAdapter({
       port: SpeechPort,
