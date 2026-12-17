@@ -6,7 +6,7 @@ import {
   type LlmToolSpec,
   QueuePort,
 } from '@friday/adapter-kit';
-import { MessageDto } from '@friday/contracts';
+import type { ActivityItem, MessageDto } from '@friday/contracts';
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { z } from 'zod';
 import { Ports } from '../../platform/adapters.js';
@@ -30,6 +30,62 @@ const FALLBACK = "Sorry, I couldn't finish that. Please try again in a moment.";
 export interface RunResult {
   readonly text: string;
   readonly waitingApproval: boolean;
+}
+
+/** What a chat turn reports while it runs, and how the owner steers or stops it. */
+export interface TurnHooks {
+  onDelta(text: string): void;
+  /** A step started or changed. */
+  onActivity?(item: ActivityItem): void;
+  /** Messages the owner sent while Friday works; each call takes them (and they're gone). */
+  steer?(): readonly MessageDto[];
+  signal?: AbortSignal;
+}
+
+interface RunHooks {
+  onActivity?(item: ActivityItem): void;
+  steer?(): readonly MessageDto[];
+}
+
+/** "web.research" → "Web research". */
+export function humanize(toolId: string): string {
+  const words = toolId.replace(/[._-]+/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const DETAIL_KEYS = [
+  'command',
+  'query',
+  'question',
+  'task',
+  'url',
+  'to',
+  'subject',
+  'name',
+  'q',
+  'text',
+  'goal',
+  'brief',
+];
+
+/** The input worth showing next to a step: the command, query, address… */
+export function detailOf(input: unknown): string | null {
+  if (!input || typeof input !== 'object') return null;
+  const rec = input as Record<string, unknown>;
+  for (const k of DETAIL_KEYS) {
+    const v = rec[k];
+    if (typeof v === 'string' && v.trim()) {
+      const one = v.trim().replace(/\s+/g, ' ');
+      return one.length > 140 ? `${one.slice(0, 139)}…` : one;
+    }
+  }
+  return null;
+}
+
+/** Messages sent mid-turn, as the model sees them. */
+export function steerNote(messages: readonly MessageDto[]): string {
+  const body = messages.map((m) => m.text).join('\n\n');
+  return `[The owner sent this while you were working. Take it into account and carry on.]\n${body}`;
 }
 
 /**
@@ -81,28 +137,85 @@ export class AgentRuntime implements OnApplicationBootstrap {
     signal?: AbortSignal,
     onAccepted?: (user: MessageDto) => void,
   ): Promise<{ user: MessageDto; reply: MessageDto }> {
-    const history = await this.conversation.repo.recent(threadId, HISTORY);
     const user = await this.conversation.repo.add(threadId, 'user', text);
     onAccepted?.(user);
+    const replyId = crypto.randomUUID();
+    const reply = await this.chatTurn(memberId, threadId, [user], replyId, {
+      onDelta: (d) => onDelta(replyId, d),
+      ...(signal ? { signal } : {}),
+    });
+    return { user, reply };
+  }
+
+  /**
+   * One chat turn over messages already stored: runs until Friday answers, reporting each step,
+   * taking in messages sent meanwhile, and keeping what it had if the owner stops it. The reply
+   * is stored with id `replyId` and the steps it took.
+   */
+  async chatTurn(
+    memberId: string,
+    threadId: string,
+    users: readonly MessageDto[],
+    replyId: string,
+    hooks: TurnHooks,
+  ): Promise<MessageDto> {
+    const ids = new Set(users.map((u) => u.id));
+    const history = (await this.conversation.repo.recent(threadId, HISTORY + users.length)).filter(
+      (m) => !ids.has(m.id),
+    );
+    const goal = users.map((u) => u.text).join('\n\n');
     const task = await this.tasks.create({
       memberId,
       threadId,
       origin: 'chat',
       profile: 'chat',
-      goal: text,
+      goal,
     });
-    const replyId = crypto.randomUUID();
-    const transcript = [...toLlmHistory(history), { role: 'user', text } as const];
-    const result = await this.#locked(task.taskId, () =>
-      this.#run(task, transcript, (d) => onDelta(replyId, d), signal),
-    );
-    const reply = await this.conversation.repo.add(
-      threadId,
-      'assistant',
-      result.text || FALLBACK,
-      replyId,
-    );
-    return { user, reply };
+    const transcript: LlmMessage[] = [...toLlmHistory(history), { role: 'user', text: goal }];
+    const started = Date.now();
+    const activity = new Map<string, ActivityItem>();
+    let streamed = '';
+    const run: RunHooks = {
+      onActivity: (item) => {
+        activity.set(item.id, item);
+        hooks.onActivity?.(item);
+      },
+      ...(hooks.steer ? { steer: hooks.steer } : {}),
+    };
+    let text: string;
+    let stopped = false;
+    try {
+      const result = await this.#locked(task.taskId, () =>
+        this.#run(
+          task,
+          transcript,
+          (d) => {
+            streamed += d;
+            hooks.onDelta(d);
+          },
+          hooks.signal,
+          undefined,
+          run,
+        ),
+      );
+      text = result.text || FALLBACK;
+    } catch (error) {
+      if (!hooks.signal?.aborted) throw error;
+      stopped = true;
+      text = streamed.trim();
+      const now = new Date().toISOString();
+      for (const item of activity.values())
+        if (item.status === 'running') {
+          const done = { ...item, status: 'cancelled' as const, endedAt: now };
+          activity.set(item.id, done);
+          hooks.onActivity?.(done);
+        }
+    }
+    return this.conversation.repo.add(threadId, 'assistant', text, replyId, {
+      activity: [...activity.values()],
+      durationMs: Date.now() - started,
+      ...(stopped ? { stopped: true } : {}),
+    });
   }
 
   /** Starts the task that carries a call's conversation. */
@@ -242,6 +355,7 @@ export class AgentRuntime implements OnApplicationBootstrap {
     onDelta: (text: string) => void,
     signal?: AbortSignal,
     keepTags?: ReadonlySet<string>,
+    hooks: RunHooks = {},
   ): Promise<RunResult> {
     const llm = await this.ports.get(LlmPort, task.tenantId);
     const tools = await this.#available(task);
@@ -284,8 +398,18 @@ export class AgentRuntime implements OnApplicationBootstrap {
           ...(calls.length ? { toolCalls: calls } : {}),
         });
         if (stepText) text = text ? `${text} ${stepText}` : stepText;
-        if (calls.length === 0) break;
         for (const call of calls) {
+          const item: ActivityItem = {
+            id: call.callId,
+            toolId: call.toolId,
+            title: humanize(call.toolId),
+            detail: detailOf(call.input),
+            status: 'running',
+            note: null,
+            startedAt: new Date().toISOString(),
+            endedAt: null,
+          };
+          hooks.onActivity?.(item);
           const outcome = await this.pipeline.execute(
             task,
             call,
@@ -293,6 +417,17 @@ export class AgentRuntime implements OnApplicationBootstrap {
             signal,
           );
           if (outcome.kind === 'awaiting_approval') waitingApproval = true;
+          hooks.onActivity?.({
+            ...item,
+            endedAt: new Date().toISOString(),
+            ...(outcome.kind === 'result'
+              ? { status: 'done' }
+              : outcome.kind === 'error'
+                ? { status: 'error', note: outcome.message.slice(0, 300) }
+                : outcome.kind === 'awaiting_approval'
+                  ? { status: 'waiting', note: `Waiting for your OK: ${outcome.summary}` }
+                  : { status: 'background', note: 'Carrying on in the background' }),
+          });
           transcript.push({
             role: 'tool',
             callId: call.callId,
@@ -300,6 +435,10 @@ export class AgentRuntime implements OnApplicationBootstrap {
             output: outcomeForModel(outcome),
           });
         }
+        // Messages the owner sent meanwhile: read now, and keep going with them in mind.
+        const steered = hooks.steer?.() ?? [];
+        if (steered.length) transcript.push({ role: 'user', text: steerNote(steered) });
+        else if (calls.length === 0) break;
       }
     } catch (error) {
       if (signal?.aborted) {
@@ -412,6 +551,7 @@ export function toLlmHistory(messages: readonly MessageDto[]): LlmMessage[] {
   const out: { role: 'user' | 'assistant'; text: string }[] = [];
   for (const m of messages) {
     const role = m.role === 'user' ? 'user' : 'assistant';
+    if (!m.text.trim()) continue; // a reply stopped before it said anything
     if (out.length === 0 && role === 'assistant') continue;
     const last = out.at(-1);
     if (last && last.role === role) last.text = `${last.text}\n\n${m.text}`;

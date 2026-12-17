@@ -1,14 +1,26 @@
+import {
+  type ChatState,
+  chatReducer,
+  elapsed,
+  emptyChat,
+  type LiveTurn,
+  liveStatus,
+  type TimelineItem,
+  timeline,
+} from '@friday/api-client';
 import type { MessageDto } from '@friday/contracts';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUp } from 'lucide-react-native';
-import { useState } from 'react';
-import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowUp, Square } from 'lucide-react-native';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { AppState, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useClient, useServerEvents } from '../../src/client';
+import { haptic } from '../../src/haptics';
 import { RichText } from '../../src/rich-text';
 import { radius, theme as t, type } from '../../src/theme';
 import { IconButton, Mark, Press, Screen } from '../../src/ui';
+import { useNow, WorkLog } from '../../src/work-log';
 
 const uuid = () =>
   'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -23,61 +35,90 @@ const STARTERS = [
   'What do you know about me so far?',
 ];
 
-export default function Chat() {
+/** The thread's messages and Friday's live turn, kept by the shared chat state. */
+function useChat(threadId: string) {
   const { api, send, connected } = useClient();
-  const queryClient = useQueryClient();
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
-  const threadId = me.data?.defaultThreadId ?? '';
-  const key = ['messages', threadId];
+  const [state, dispatch] = useReducer(
+    (s: ChatState, a: Parameters<typeof chatReducer>[1]) => chatReducer(s, a, threadId),
+    emptyChat,
+  );
   const messages = useQuery({
-    queryKey: key,
+    queryKey: ['messages', threadId],
     queryFn: () => api.messages(threadId),
     enabled: !!threadId,
   });
-  const [streaming, setStreaming] = useState<{ id: string; text: string } | null>(null);
-  const [text, setText] = useState('');
-
-  const append = (m: MessageDto) =>
-    queryClient.setQueryData<MessageDto[]>(key, (old = []) =>
-      old.some((x) => x.id === m.id) ? old : [...old, m],
-    );
-
-  useServerEvents((e) => {
-    if (
-      (e.type === 'message.accepted' || e.type === 'message.created') &&
-      e.message.threadId === threadId
-    )
-      append(e.message);
-    if (e.type === 'message.delta' && e.threadId === threadId)
-      setStreaming((s) => ({
-        id: e.messageId,
-        text: (s?.id === e.messageId ? s.text : '') + e.text,
-      }));
-    if (e.type === 'message.done' && e.threadId === threadId) {
-      setStreaming(null);
-      append(e.message);
-    }
+  const turn = useQuery({
+    queryKey: ['turn', threadId],
+    queryFn: () => api.turn(threadId),
+    enabled: !!threadId,
+    staleTime: 0,
   });
+  useEffect(() => {
+    if (messages.data) dispatch({ type: 'loaded', messages: messages.data });
+  }, [messages.data]);
+  useEffect(() => {
+    if (turn.data?.turn) dispatch({ type: 'event', event: turn.data.turn });
+  }, [turn.data]);
+
+  // Back online or back in the app: catch up on what happened meanwhile.
+  const refresh = useRef(() => {});
+  refresh.current = () => {
+    void messages.refetch();
+    void turn.refetch();
+  };
+  const was = useRef(connected);
+  useEffect(() => {
+    if (connected && !was.current) refresh.current();
+    was.current = connected;
+  }, [connected]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') refresh.current();
+    });
+    return () => sub.remove();
+  }, []);
+  useServerEvents((event) => {
+    if (event.type === 'message.done' && event.message.threadId === threadId) haptic.tick();
+    dispatch({ type: 'event', event });
+  });
+
+  const post = useCallback(
+    (text: string) => {
+      const clientId = uuid();
+      if (!send({ type: 'message.send', threadId, clientMessageId: clientId, text })) return false;
+      dispatch({ type: 'sending', clientId, text, at: new Date().toISOString() });
+      return true;
+    },
+    [send, threadId],
+  );
+  const stop = useCallback(() => {
+    if (send({ type: 'message.cancel', threadId })) {
+      haptic.firm();
+      dispatch({ type: 'stopping' });
+    }
+  }, [send, threadId]);
+  return { state, loaded: messages.isSuccess, connected, post, stop };
+}
+
+export default function Chat() {
+  const { api } = useClient();
+  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const threadId = me.data?.defaultThreadId ?? '';
+  const { state, loaded, connected, post, stop } = useChat(threadId);
+  const [text, setText] = useState('');
+  const live = state.live;
 
   const submit = (body = text.trim()) => {
     if (!body || !threadId) return;
-    if (send({ type: 'message.send', threadId, clientMessageId: uuid(), text: body })) {
+    if (post(body)) {
+      haptic.tick();
       setText('');
-      setStreaming({ id: 'pending', text: '' });
     }
   };
 
   // Newest first: the list is inverted so it opens at the latest message, with no jump.
-  const data: MessageDto[] = [...(messages.data ?? [])].reverse();
-  if (streaming)
-    data.unshift({
-      id: 'streaming',
-      threadId,
-      role: 'assistant',
-      text: streaming.text,
-      createdAt: '',
-    });
-  const empty = messages.isSuccess && data.length === 0;
+  const data = [...timeline(state)].reverse();
+  const empty = loaded && data.length === 0;
   const canSend = connected && !!text.trim();
 
   return (
@@ -89,35 +130,59 @@ export default function Chat() {
           <FlatList
             inverted
             data={data}
-            keyExtractor={(m) => m.id}
+            keyExtractor={(i) => i.key}
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12, gap: 18 }}
-            renderItem={({ item }) => <Message message={item} />}
+            renderItem={({ item }) => <Row item={item} />}
           />
         )}
         <View style={styles.composerBar}>
+          {live && <WorkingBar turn={live} onStop={stop} />}
+          {state.error && !live && (
+            <Text style={[type.footnote, { color: t.bad, paddingHorizontal: 6 }]}>
+              {state.error}
+            </Text>
+          )}
           <View style={styles.composer}>
             <TextInput
               value={text}
               onChangeText={setText}
               multiline
-              placeholder={connected ? 'Message Friday' : 'Reconnecting…'}
+              placeholder={
+                !connected
+                  ? 'Reconnecting…'
+                  : live
+                    ? 'Add something while Friday works'
+                    : 'Message Friday'
+              }
               placeholderTextColor={t.faint}
               selectionColor={t.brand}
               cursorColor={t.brand}
               style={styles.input}
               testID="composer"
             />
-            <IconButton
-              icon={ArrowUp}
-              label="Send"
-              kind={canSend ? 'primary' : 'secondary'}
-              size={34}
-              disabled={!canSend}
-              onPress={() => submit()}
-              testID="send"
-            />
+            {live && !text.trim() ? (
+              <IconButton
+                icon={Square}
+                label="Stop Friday"
+                kind="secondary"
+                size={34}
+                disabled={!connected || live.stopping}
+                onPress={stop}
+                testID="stop"
+              />
+            ) : (
+              <IconButton
+                icon={ArrowUp}
+                label={live ? 'Send to Friday while it works' : 'Send'}
+                kind={canSend ? 'primary' : 'secondary'}
+                size={34}
+                disabled={!canSend}
+                onPress={() => submit()}
+                testID="send"
+              />
+            )}
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -125,23 +190,115 @@ export default function Chat() {
   );
 }
 
-function Message({ message }: { message: MessageDto }) {
-  if (message.role === 'notice')
+/** What Friday is doing now, for how long, and Stop. */
+function WorkingBar({ turn, onStop }: { turn: LiveTurn; onStop: () => void }) {
+  const now = useNow(true);
+  const steps = turn.activity.length;
+  return (
+    <Animated.View
+      entering={FadeIn.duration(160)}
+      style={styles.working}
+      accessibilityRole="summary"
+    >
+      <View style={styles.liveDot} />
+      <Text
+        numberOfLines={1}
+        style={[type.footnote, { color: t.ink, fontWeight: '600', flexShrink: 1 }]}
+      >
+        {liveStatus(turn)}…
+      </Text>
+      <Text style={[type.footnote, { color: t.muted }]}>
+        {elapsed(now - Date.parse(turn.startedAt))}
+        {steps ? ` · ${steps} ${steps === 1 ? 'step' : 'steps'}` : ''}
+      </Text>
+      <Press onPress={onStop} disabled={turn.stopping} style={styles.stop}>
+        <Text style={[type.footnote, { color: t.ink, fontWeight: '600' }]}>
+          {turn.stopping ? 'Stopping…' : 'Stop'}
+        </Text>
+      </Press>
+    </Animated.View>
+  );
+}
+
+function Row({ item }: { item: TimelineItem }) {
+  if (item.kind === 'live') return <LiveReply turn={item.turn} />;
+  if (item.kind === 'outgoing') return <Outgoing text={item.text} state={item.state} />;
+  return <Message message={item.message} />;
+}
+
+const time = (iso: string) =>
+  new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
+function Message({ message: m }: { message: MessageDto }) {
+  if (m.role === 'notice')
     return (
       <View style={styles.notice}>
-        <Text style={[type.footnote, { color: t.muted, textAlign: 'center' }]}>{message.text}</Text>
+        <Text style={[type.footnote, { color: t.muted, textAlign: 'center' }]}>{m.text}</Text>
       </View>
     );
-  if (message.role === 'user')
+  if (m.role === 'user')
     return (
-      <View style={styles.mine}>
-        <Text style={[type.body, { color: t.brandInk }]} selectable>
-          {message.text}
-        </Text>
+      <View style={{ alignItems: 'flex-end', gap: 3 }}>
+        <View style={styles.mine}>
+          <Text style={[type.body, { color: t.brandInk }]} selectable>
+            {m.text}
+          </Text>
+        </View>
+        <Text style={[type.caption, { color: t.faint }]}>{time(m.createdAt)}</Text>
       </View>
     );
   // Friday's words sit on the page, full width, like a person writing to you.
-  return message.text ? <RichText text={message.text} /> : <Thinking />;
+  return (
+    <View>
+      <WorkLog activity={m.activity ?? []} durationMs={m.durationMs} />
+      {!!m.text && <RichText text={m.text} />}
+      {m.stopped && (
+        <Text style={[type.footnote, { color: t.muted, marginTop: 4 }]}>
+          {m.text ? 'You stopped Friday here.' : 'You stopped Friday before it answered.'}
+        </Text>
+      )}
+      <Text style={[type.caption, { color: t.faint, marginTop: 4 }]}>{time(m.createdAt)}</Text>
+    </View>
+  );
+}
+
+function LiveReply({ turn }: { turn: LiveTurn }) {
+  return (
+    <View>
+      <WorkLog activity={turn.activity} live />
+      {turn.text ? (
+        <RichText text={`${turn.text} ▍`} />
+      ) : (
+        turn.activity.length === 0 && <Thinking />
+      )}
+    </View>
+  );
+}
+
+function Outgoing({ text, state }: { text: string; state: 'sending' | 'queued' | 'failed' }) {
+  return (
+    <View style={{ alignItems: 'flex-end', gap: 3 }}>
+      <View
+        style={[
+          styles.mine,
+          state === 'queued' && styles.queued,
+          state === 'sending' && { opacity: 0.7 },
+          state === 'failed' && { backgroundColor: t.badSoft },
+        ]}
+      >
+        <Text style={[type.body, { color: state === 'queued' ? t.ink : t.brandInk }]} selectable>
+          {text}
+        </Text>
+      </View>
+      <Text style={[type.caption, { color: state === 'failed' ? t.bad : t.faint }]}>
+        {state === 'queued'
+          ? 'Queued: Friday reads it before its next step'
+          : state === 'failed'
+            ? 'Not sent'
+            : 'Sending…'}
+      </Text>
+    </View>
+  );
 }
 
 /** Friday is working on a reply: three soft dots. Still dots under reduced motion. */
@@ -204,6 +361,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
   },
+  queued: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: t.muted,
+  },
   notice: {
     alignSelf: 'center',
     maxWidth: '90%',
@@ -213,7 +376,27 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: t.muted, opacity: 0.25 },
-  composerBar: { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 10 },
+  composerBar: { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 10, gap: 8 },
+  working: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: t.card,
+    borderColor: t.line,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    paddingLeft: 12,
+    paddingRight: 4,
+    paddingVertical: 4,
+  },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.brand },
+  stop: {
+    marginLeft: 'auto',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.sm,
+    backgroundColor: t.raised,
+  },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',

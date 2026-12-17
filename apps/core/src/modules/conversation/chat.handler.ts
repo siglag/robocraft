@@ -3,11 +3,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { WebSocket } from 'ws';
 import { RealtimeHub } from '../../platform/realtime-hub.js';
 import { TenantContext } from '../../platform/tenant-context.js';
-import { AgentRuntime } from '../agent/agent-runtime.service.js';
 import { AuthService } from '../tenancy/auth.guard.js';
+import { ChatTurns } from './chat-turns.js';
 import { ConversationRepository } from './conversation.repository.js';
 
-/** The app/web socket: chat turns in, deltas and live events out (flows.md §1). */
+/** The app/web socket: messages and Stop in; turns, steps, deltas and live events out. */
 @Injectable()
 export class ChatHandler {
   readonly #log = new Logger('Chat');
@@ -15,7 +15,7 @@ export class ChatHandler {
   constructor(
     private readonly auth: AuthService,
     private readonly hub: RealtimeHub,
-    private readonly agent: AgentRuntime,
+    private readonly turns: ChatTurns,
     private readonly threads: ConversationRepository,
     private readonly tenant: TenantContext,
   ) {}
@@ -27,14 +27,12 @@ export class ChatHandler {
     const memberId = principal.member.id;
     const send = (m: ServerToClient) =>
       socket.readyState === socket.OPEN && socket.send(JSON.stringify(m));
-    const active = new Map<string, AbortController>();
 
     this.hub.add(memberId, socket);
-    socket.on('close', () => {
-      this.hub.remove(memberId, socket);
-      for (const c of active.values()) c.abort();
-    });
+    // Turns keep running when the app goes away; a reconnecting app picks them up.
+    socket.on('close', () => this.hub.remove(memberId, socket));
     send({ type: 'ready', memberId });
+    for (const snapshot of this.turns.snapshots(memberId)) send(snapshot);
 
     socket.on('message', (raw) => {
       let msg: ClientToServer;
@@ -44,39 +42,23 @@ export class ChatHandler {
         return send({ type: 'error', code: 'bad_message', message: 'Invalid message' });
       }
       if (msg.type === 'ping') return send({ type: 'pong' });
-      if (msg.type === 'message.cancel') return active.get(msg.threadId)?.abort();
-
-      const { threadId, text, clientMessageId } = msg;
-      if (active.has(threadId))
-        return send({ type: 'error', code: 'busy', message: 'Friday is still answering' });
-      const controller = new AbortController();
-      active.set(threadId, controller);
+      const { threadId } = msg;
       void this.tenant
         .run(scope, async () => {
           const owner = await this.threads.threadOwner(threadId);
           if (!owner || owner.memberId !== memberId)
             return send({ type: 'error', code: 'forbidden', message: 'Not your thread' });
-          const { reply } = await this.agent.chat(
-            memberId,
-            threadId,
-            text,
-            (messageId, delta) => send({ type: 'message.delta', threadId, messageId, text: delta }),
-            controller.signal,
-            (user) => send({ type: 'message.accepted', clientMessageId, message: user }),
-          );
-          send({ type: 'message.done', threadId, message: reply });
+          if (msg.type === 'message.cancel') return this.turns.cancel(threadId, memberId);
+          await this.turns.send(memberId, threadId, msg.text, msg.clientMessageId);
         })
         .catch((error: unknown) => {
-          if (!controller.signal.aborted) {
-            this.#log.error(`chat failed: ${error instanceof Error ? error.stack : String(error)}`);
-            send({
-              type: 'error',
-              code: 'chat_failed',
-              message: 'Friday could not answer. Try again.',
-            });
-          }
-        })
-        .finally(() => active.delete(threadId));
+          this.#log.error(`chat failed: ${error instanceof Error ? error.stack : String(error)}`);
+          send({
+            type: 'error',
+            code: 'chat_failed',
+            message: 'Friday could not answer. Try again.',
+          });
+        });
     });
   }
 }

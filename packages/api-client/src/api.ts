@@ -18,6 +18,7 @@ import type {
   OnboardingProgressDto,
   PurchaseOrderDto,
   RegisterDeviceBody,
+  ServerToClient,
   SessionDto,
   SignInBody,
   SignUpBody,
@@ -116,6 +117,12 @@ export function createApi(options: ApiOptions) {
     me: () => call<MeDto>('GET', '/me'),
     registerDevice: (body: RegisterDeviceBody) => call<void>('POST', '/me/devices', body),
     messages: (threadId: string) => call<MessageDto[]>('GET', `/threads/${threadId}/messages`),
+    /** Friday's turn in progress on the thread, or null. */
+    turn: (threadId: string) =>
+      call<{ turn: Extract<ServerToClient, { type: 'turn.snapshot' }> | null }>(
+        'GET',
+        `/threads/${threadId}/turn`,
+      ),
     approvals: (state: 'open' | 'all' = 'open') =>
       call<ApprovalDto[]>('GET', `/approvals?state=${state}`),
     approval: (id: string) => call<ApprovalDto>('GET', `/approvals/${id}`),

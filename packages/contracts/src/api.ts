@@ -13,12 +13,37 @@ export const MeDto = z.object({
 });
 export type MeDto = z.infer<typeof MeDto>;
 
+/**
+ * One step of Friday's work in a chat turn: a tool it used, shown live while it works and kept
+ * on the reply afterwards ("Searched the web for …", "Ran ls -la").
+ */
+export const ActivityItem = z.object({
+  id: z.string(),
+  toolId: z.string(),
+  /** What it did, in words: the tool's own description of the call when it has one. */
+  title: z.string(),
+  /** The key input (a command, a query, an address), shown smaller. */
+  detail: z.string().nullable(),
+  status: z.enum(['running', 'done', 'error', 'waiting', 'background', 'cancelled']),
+  /** Why it failed, or what it is waiting for. */
+  note: z.string().nullable(),
+  startedAt: z.iso.datetime(),
+  endedAt: z.iso.datetime().nullable(),
+});
+export type ActivityItem = z.infer<typeof ActivityItem>;
+
 export const MessageDto = z.object({
   id: z.uuid(),
   threadId: z.uuid(),
   role: z.enum(['user', 'assistant', 'notice']),
   text: z.string(),
   createdAt: z.iso.datetime(),
+  /** Friday's replies: the steps it took to get there. */
+  activity: z.array(ActivityItem).optional(),
+  /** Friday's replies: how long the turn took. */
+  durationMs: z.number().int().nonnegative().optional(),
+  /** Friday's replies: the owner stopped it before it finished. */
+  stopped: z.boolean().optional(),
 });
 export type MessageDto = z.infer<typeof MessageDto>;
 

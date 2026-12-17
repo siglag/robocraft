@@ -2,7 +2,7 @@ import type { LlmEvent, LlmPort, LlmRequest } from '@friday/adapter-kit';
 
 export type LlmScript =
   | readonly (readonly LlmEvent[])[]
-  | ((request: LlmRequest, step: number) => readonly LlmEvent[]);
+  | ((request: LlmRequest, step: number) => readonly LlmEvent[] | Promise<readonly LlmEvent[]>);
 
 /**
  * Plays back scripted model steps, one per `stream()` call, and records every request.
@@ -19,9 +19,10 @@ export class FakeLlm implements LlmPort {
   async *stream(request: LlmRequest): AsyncIterable<LlmEvent> {
     const step = this.requests.length;
     this.requests.push(request);
+    // A script may hold a step (await something) to test what happens mid-turn.
     const events =
       typeof this.#script === 'function'
-        ? this.#script(request, step)
+        ? await this.#script(request, step)
         : (this.#script[step] ?? [{ type: 'text-delta', text: '…' }]);
     for (const event of events) {
       if (event.type === 'finish') break;

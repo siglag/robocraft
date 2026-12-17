@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ApprovalDto, ApprovalState, MessageDto } from './api.js';
+import { ActivityItem, ApprovalDto, ApprovalState, MessageDto } from './api.js';
 import { OnboardingProgressDto } from './onboarding.js';
 
 /** WebSocket events between app/web clients and core (docs/architecture/flows.md §1). */
@@ -18,11 +18,46 @@ export type ClientToServer = z.infer<typeof ClientToServer>;
 export const ServerToClient = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready'), memberId: z.uuid() }),
   z.object({ type: z.literal('pong') }),
-  /** The user's message was stored. */
+  /**
+   * The user's message was stored. `queued`: Friday is mid-turn, so it reads this between its
+   * steps (steering) or right after, instead of starting over.
+   */
   z.object({
     type: z.literal('message.accepted'),
     clientMessageId: z.string(),
     message: MessageDto,
+    queued: z.boolean().optional(),
+  }),
+  /** Friday started working on the thread; `turnId` is also the id its reply will have. */
+  z.object({
+    type: z.literal('turn.started'),
+    threadId: z.uuid(),
+    turnId: z.uuid(),
+    startedAt: z.iso.datetime(),
+  }),
+  /** A step started or changed (upsert by item id). */
+  z.object({
+    type: z.literal('turn.activity'),
+    threadId: z.uuid(),
+    turnId: z.uuid(),
+    item: ActivityItem,
+  }),
+  /** Friday read messages sent while it worked, and carries on with them in mind. */
+  z.object({
+    type: z.literal('turn.steered'),
+    threadId: z.uuid(),
+    turnId: z.uuid(),
+    messageIds: z.array(z.uuid()),
+  }),
+  /** A turn in progress, for a client that just (re)connected. */
+  z.object({
+    type: z.literal('turn.snapshot'),
+    threadId: z.uuid(),
+    turnId: z.uuid(),
+    startedAt: z.iso.datetime(),
+    text: z.string(),
+    activity: z.array(ActivityItem),
+    queued: z.array(z.uuid()),
   }),
   z.object({
     type: z.literal('message.delta'),
@@ -30,6 +65,7 @@ export const ServerToClient = z.discriminatedUnion('type', [
     messageId: z.uuid(),
     text: z.string(),
   }),
+  /** The turn ended: Friday's stored reply (`stopped` when the owner interrupted it). */
   z.object({ type: z.literal('message.done'), threadId: z.uuid(), message: MessageDto }),
   /** A message Friday posted on its own: a result after an approval, a scheduled report, a notice. */
   z.object({ type: z.literal('message.created'), message: MessageDto }),
