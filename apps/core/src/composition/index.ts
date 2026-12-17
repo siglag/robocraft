@@ -14,6 +14,7 @@ import pushFcm from '@friday/plugin-push-fcm';
 import queuePgboss from '@friday/plugin-queue-pgboss';
 import ringPush from '@friday/plugin-ring-push';
 import supplierDemo from '@friday/plugin-supplier-demo';
+import terminal from '@friday/plugin-terminal';
 import { type Composition } from '../platform/adapters.js';
 import { AppConfig } from '../platform/config.js';
 
@@ -61,6 +62,19 @@ export function buildComposition(
         defaults.browser = [{ adapterId: 'playwright', config: { mode: 'windows' } }];
     }
   }
+  // The owner's own computer: a terminal (bash, plus PowerShell on Windows or WSL) and a Claude
+  // Code helper agent, offered only in tasks the owner started. FRIDAY_TERMINAL=off turns both off.
+  if (env.FRIDAY_TERMINAL !== 'off' && config.NODE_ENV !== 'test') {
+    const powershell = env.FRIDAY_POWERSHELL ?? findPowershell(env);
+    defaults.terminal = [
+      {
+        adapterId: 'local',
+        config: powershell && onPath(powershell, env) ? { powershell } : {},
+      },
+    ];
+    if (claudeCli && onPath(claudeCli, env))
+      defaults.subagent = [{ adapterId: 'claude-code', config: { command: claudeCli } }];
+  }
   // Calls over LiveKit (with the voice-worker running) when its keys and the brain token are set;
   // otherwise calls use the browser's own speech.
   if (env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET && env.BRAIN_SERVICE_TOKEN) {
@@ -94,6 +108,7 @@ export function buildComposition(
       queuePgboss,
       ringPush,
       supplierDemo,
+      terminal,
     ],
     defaults,
     env,

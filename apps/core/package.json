@@ -30,6 +30,7 @@
     "@friday/plugin-queue-pgboss": "workspace:*",
     "@friday/plugin-ring-push": "workspace:*",
     "@friday/plugin-supplier-demo": "workspace:*",
+    "@friday/plugin-terminal": "workspace:*",
     "@nestjs/common": "12.6.0",
     "@nestjs/core": "12.6.0",
     "@nestjs/platform-express": "12.6.0",
