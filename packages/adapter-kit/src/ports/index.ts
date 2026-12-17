@@ -9,3 +9,4 @@ export * from './queue.js';
 export * from './ring.js';
 export * from './speech.js';
 export * from './supplier.js';
+export * from './terminal.js';

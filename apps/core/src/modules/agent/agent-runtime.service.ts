@@ -354,7 +354,10 @@ export class AgentRuntime implements OnApplicationBootstrap {
   }
 
   #tools(task: TaskInfo): AnyToolDefinition[] {
-    return [...this.ports.registry.tools(), ...this.catalog.for(task)];
+    const plugins = this.ports.registry
+      .tools()
+      .filter((t) => !t.ownerOnly || ownerStarted(task.origin));
+    return [...plugins, ...this.catalog.for(task)];
   }
 
   /** The tools whose required ports are bound for this tenant. */
@@ -446,4 +449,9 @@ export function dropDanglingCalls(transcript: readonly LlmMessage[]): LlmMessage
     if (kept.length === m.toolCalls.length) return m;
     return kept.length ? { ...m, toolCalls: kept } : { role: 'assistant', text: m.text };
   });
+}
+
+/** Tasks the owner started themself; "trigger" tasks come from other people's messages. */
+export function ownerStarted(origin: TaskInfo['origin']): boolean {
+  return origin !== 'trigger';
 }
