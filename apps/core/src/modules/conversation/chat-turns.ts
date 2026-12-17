@@ -1,0 +1,140 @@
+import type { ActivityItem, MessageDto, ServerToClient } from '@friday/contracts';
+import { Injectable, Logger } from '@nestjs/common';
+import { RealtimeHub } from '../../platform/realtime-hub.js';
+import { TenantContext } from '../../platform/tenant-context.js';
+import { AgentRuntime } from '../agent/agent-runtime.service.js';
+import { ConversationRepository } from './conversation.repository.js';
+
+interface Turn {
+  readonly tenantId: string;
+  readonly memberId: string;
+  readonly threadId: string;
+  readonly turnId: string;
+  readonly startedAt: string;
+  readonly controller: AbortController;
+  text: string;
+  readonly activity: Map<string, ActivityItem>;
+  /** Sent while Friday works, not yet read by it. */
+  pending: MessageDto[];
+}
+
+/**
+ * Chat turns, one at a time per thread. A turn belongs to the server, not to a socket: closing
+ * the app doesn't stop it, and any of the member's devices sees it live (and catches up on
+ * connect). Messages sent mid-turn steer it; Stop interrupts it and keeps what it had.
+ */
+@Injectable()
+export class ChatTurns {
+  readonly #log = new Logger('ChatTurns');
+  readonly #turns = new Map<string, Turn>();
+
+  constructor(
+    private readonly hub: RealtimeHub,
+    private readonly agent: AgentRuntime,
+    private readonly threads: ConversationRepository,
+    private readonly tenant: TenantContext,
+  ) {}
+
+  /** Stores the owner's message, then starts a turn or hands it to the one running. */
+  async send(memberId: string, threadId: string, text: string, clientMessageId: string) {
+    const message = await this.threads.add(threadId, 'user', text);
+    const running = this.#turns.get(threadId);
+    if (running) running.pending.push(message);
+    this.#emit(memberId, {
+      type: 'message.accepted',
+      clientMessageId,
+      message,
+      ...(running ? { queued: true } : {}),
+    });
+    if (!running) this.#start(memberId, threadId, [message]);
+  }
+
+  cancel(threadId: string, memberId: string): void {
+    const turn = this.#turns.get(threadId);
+    if (turn && turn.memberId === memberId) turn.controller.abort();
+  }
+
+  /** What's running for the member, for a client that just connected. */
+  snapshots(memberId: string): ServerToClient[] {
+    return [...this.#turns.values()]
+      .filter((t) => t.memberId === memberId)
+      .map((t) => ({
+        type: 'turn.snapshot',
+        threadId: t.threadId,
+        turnId: t.turnId,
+        startedAt: t.startedAt,
+        text: t.text,
+        activity: [...t.activity.values()],
+        queued: t.pending.map((m) => m.id),
+      }));
+  }
+
+  /** For tests and shutdown: resolves when the thread is idle. */
+  async idle(threadId: string): Promise<void> {
+    while (this.#turns.has(threadId)) await new Promise((r) => setTimeout(r, 20));
+  }
+
+  #emit(memberId: string, event: ServerToClient): void {
+    this.hub.send(memberId, event);
+  }
+
+  #start(memberId: string, threadId: string, users: MessageDto[]): void {
+    const turn: Turn = {
+      tenantId: this.tenant.tenantId,
+      memberId,
+      threadId,
+      turnId: crypto.randomUUID(),
+      startedAt: new Date().toISOString(),
+      controller: new AbortController(),
+      text: '',
+      activity: new Map(),
+      pending: [],
+    };
+    this.#turns.set(threadId, turn);
+    const { turnId } = turn;
+    this.#emit(memberId, { type: 'turn.started', threadId, turnId, startedAt: turn.startedAt });
+
+    const scope = { tenantId: turn.tenantId, memberId };
+    void this.tenant
+      .run(scope, async () => {
+        const reply = await this.agent.chatTurn(memberId, threadId, users, turnId, {
+          signal: turn.controller.signal,
+          onDelta: (text) => {
+            turn.text += text;
+            this.#emit(memberId, { type: 'message.delta', threadId, messageId: turnId, text });
+          },
+          onActivity: (item) => {
+            turn.activity.set(item.id, item);
+            this.#emit(memberId, { type: 'turn.activity', threadId, turnId, item });
+          },
+          steer: () => {
+            const taken = turn.pending;
+            turn.pending = [];
+            if (taken.length)
+              this.#emit(memberId, {
+                type: 'turn.steered',
+                threadId,
+                turnId,
+                messageIds: taken.map((m) => m.id),
+              });
+            return taken;
+          },
+        });
+        this.#emit(memberId, { type: 'message.done', threadId, message: reply });
+      })
+      .catch((error: unknown) => {
+        this.#log.error(`turn failed: ${error instanceof Error ? error.stack : String(error)}`);
+        this.#emit(memberId, {
+          type: 'error',
+          code: 'chat_failed',
+          message: 'Friday could not answer. Try again.',
+        });
+      })
+      .finally(() => {
+        this.#turns.delete(threadId);
+        // Sent after Friday's last step: answer them in a turn of their own.
+        if (turn.pending.length)
+          this.tenant.run(scope, () => this.#start(memberId, threadId, turn.pending));
+      });
+  }
+}

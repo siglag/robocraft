@@ -1,23 +1,38 @@
-import { MessageDto } from '@friday/contracts';
+import type { ActivityItem, MessageDto } from '@friday/contracts';
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma.service.js';
 import { TenantContext } from '../../platform/tenant-context.js';
 
 type Role = MessageDto['role'];
+
+/** What a reply keeps about the turn that made it (message.data). */
+export interface ReplyMeta {
+  activity?: ActivityItem[];
+  durationMs?: number;
+  stopped?: boolean;
+}
 
 const toDto = (m: {
   id: string;
   threadId: string;
   role: string;
   text: string;
+  data?: unknown;
   createdAt: Date;
-}): MessageDto => ({
-  id: m.id,
-  threadId: m.threadId,
-  role: m.role as Role,
-  text: m.text,
-  createdAt: m.createdAt.toISOString(),
-});
+}): MessageDto => {
+  const meta = (m.data ?? {}) as ReplyMeta;
+  return {
+    id: m.id,
+    threadId: m.threadId,
+    role: m.role as Role,
+    text: m.text,
+    createdAt: m.createdAt.toISOString(),
+    ...(meta.activity?.length ? { activity: meta.activity } : {}),
+    ...(typeof meta.durationMs === 'number' ? { durationMs: meta.durationMs } : {}),
+    ...(meta.stopped ? { stopped: true } : {}),
+  };
+};
 
 @Injectable()
 export class ConversationRepository {
@@ -61,9 +76,22 @@ export class ConversationRepository {
     });
   }
 
-  async add(threadId: string, role: Role, text: string, id?: string): Promise<MessageDto> {
+  async add(
+    threadId: string,
+    role: Role,
+    text: string,
+    id?: string,
+    meta?: ReplyMeta,
+  ): Promise<MessageDto> {
     const m = await this.prisma.db.message.create({
-      data: { ...(id ? { id } : {}), tenantId: this.tenant.tenantId, threadId, role, text },
+      data: {
+        ...(id ? { id } : {}),
+        tenantId: this.tenant.tenantId,
+        threadId,
+        role,
+        text,
+        ...(meta ? { data: meta as unknown as Prisma.InputJsonValue } : {}),
+      },
     });
     return toDto(m);
   }
