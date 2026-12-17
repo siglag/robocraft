@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { composeUrl, gmailBase } from './apps.js';
 import { looksLikeCard, spendsMoney } from './index.js';
 
 describe('spendsMoney', () => {
@@ -39,5 +40,24 @@ describe('discord inbox', () => {
       texts: async () => ['Direct Messages', '1 mention, Team', 'Quiet server', '12 mentions, Ali'],
     } as unknown as Parameters<typeof discordInbox>[0];
     expect(await discordInbox(fake, 10)).toEqual(['1 mention, Team', '12 mentions, Ali']);
+  });
+});
+
+describe('Gmail with several accounts', () => {
+  it('opens the account by address, or the first account', () => {
+    expect(gmailBase()).toBe('https://mail.google.com/mail/u/0/');
+    expect(gmailBase(' sales@shop.example ')).toBe(
+      'https://mail.google.com/mail/u/sales%40shop.example/',
+    );
+    expect(
+      composeUrl('gmail', {
+        to: 'a@b.example',
+        subject: 'Hi',
+        body: 'x',
+        from: 'sales@shop.example',
+      }),
+    ).toMatch(
+      /^https:\/\/mail\.google\.com\/mail\/u\/sales%40shop\.example\/\?view=cm&fs=1&to=a%40b\.example/,
+    );
   });
 });

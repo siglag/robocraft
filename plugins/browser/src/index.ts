@@ -327,16 +327,22 @@ const emailTools = [
       service: z.enum(['gmail', 'outlook', 'outlook-work']),
       to: z.string().min(3).max(300).describe('One or more addresses, comma separated'),
       cc: z.string().max(300).optional(),
+      from: z
+        .string()
+        .max(200)
+        .optional()
+        .describe("Gmail only: which of the owner's addresses to send from (see Mailboxes)"),
       subject: z.string().min(1).max(200),
       body: z.string().min(1).max(20_000),
       files,
     }),
     output: z.object({ sent: z.literal(true), to: z.string(), attached: z.number() }),
-    run: async ({ service, to, cc, subject, body, files = [] }, ctx) => {
+    run: async ({ service, to, cc, from, subject, body, files = [] }, ctx) => {
       const paths = await Promise.all(files.map((f) => shareableFile(f, 25 * 1024 * 1024)));
       await sendEmail(await ctx.port(BrowserPort), service as Webmail, {
         to,
         cc,
+        from,
         subject,
         body,
         files: paths,
@@ -359,10 +365,15 @@ const gmailTools = [
     input: z.object({
       search: z.string().max(200).optional(),
       limit: z.number().int().min(1).max(30).default(10),
+      account: z
+        .string()
+        .max(200)
+        .optional()
+        .describe("Which of the owner's Gmail addresses; the first one when left out"),
     }),
     output: z.object({ emails: z.array(z.object({ unread: z.boolean(), text: z.string() })) }),
-    run: async ({ search, limit }, ctx) => ({
-      emails: await gmailList(await ctx.port(BrowserPort), search, limit),
+    run: async ({ search, limit, account }, ctx) => ({
+      emails: await gmailList(await ctx.port(BrowserPort), search, limit, account),
     }),
   }),
   defineTool({
@@ -372,9 +383,17 @@ const gmailTools = [
     risk: 'T0_READ',
     latency: 'slow',
     requires: [BrowserPort],
-    input: z.object({ search: z.string().min(1).max(200) }),
+    input: z.object({
+      search: z.string().min(1).max(200),
+      account: z
+        .string()
+        .max(200)
+        .optional()
+        .describe("Which of the owner's Gmail addresses; the first one when left out"),
+    }),
     output: z.object({ subject: z.string(), text: z.string() }),
-    run: async ({ search }, ctx) => gmailRead(await ctx.port(BrowserPort), search),
+    run: async ({ search, account }, ctx) =>
+      gmailRead(await ctx.port(BrowserPort), search, account),
   }),
 ];
 

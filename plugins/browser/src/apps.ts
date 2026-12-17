@@ -118,6 +118,8 @@ export interface Email {
   readonly subject: string;
   readonly body: string;
   readonly cc?: string | undefined;
+  /** Gmail only: which of the signed-in accounts sends it (its address). */
+  readonly from?: string | undefined;
   /** Local paths, already checked with shareableFile. */
   readonly files?: readonly string[] | undefined;
 }
@@ -126,7 +128,7 @@ const q = encodeURIComponent;
 
 export function composeUrl(provider: Webmail, e: Email): string {
   if (provider === 'gmail')
-    return `https://mail.google.com/mail/?view=cm&fs=1&to=${q(e.to)}&su=${q(e.subject)}&body=${q(e.body)}${e.cc ? `&cc=${q(e.cc)}` : ''}`;
+    return `${gmailBase(e.from)}?view=cm&fs=1&to=${q(e.to)}&su=${q(e.subject)}&body=${q(e.body)}${e.cc ? `&cc=${q(e.cc)}` : ''}`;
   const host = provider === 'outlook' ? 'outlook.live.com' : 'outlook.office.com';
   return `https://${host}/mail/deeplink/compose?to=${q(e.to)}&subject=${q(e.subject)}&body=${q(e.body)}${e.cc ? `&cc=${q(e.cc)}` : ''}`;
 }
@@ -206,19 +208,25 @@ export async function whatsappInbox(
 
 // ── Gmail inbox ────────────────────────────────────────────────────────────
 
-const GMAIL = 'https://mail.google.com/mail/u/0/';
 const GMAIL_ROWS = 'tr.zA';
 
-async function gmailOpen(browser: BrowserPort, hash: string): Promise<void> {
-  const page = await browser.open(`${GMAIL}#${hash}`);
+/**
+ * Gmail for one of the signed-in accounts, chosen by address (Gmail redirects /u/<address>/ to
+ * that account's slot), or the first account.
+ */
+export const gmailBase = (account?: string) =>
+  `https://mail.google.com/mail/u/${account ? encodeURIComponent(account.trim()) : '0'}/`;
+
+async function gmailOpen(browser: BrowserPort, hash: string, account?: string): Promise<void> {
+  const page = await browser.open(`${gmailBase(account)}#${hash}`);
   if (
     LOGIN.test(page.url) ||
     !(await browser.waitFor({ selector: `${GMAIL_ROWS}, td.TC` }, 30_000))
   ) {
     const now = await browser.snapshot();
-    if (LOGIN.test(now.url) || !now.url.startsWith(GMAIL))
+    if (LOGIN.test(now.url) || !now.url.startsWith('https://mail.google.com/mail/u/'))
       throw new Error(
-        'Not signed in to Gmail in the Friday browser. Ask the owner to sign in once in the Friday browser window on their computer, then try again.',
+        `Not signed in to ${account ?? 'Gmail'} in the Friday browser. Ask the owner to sign in to it once in the Friday browser window on their computer (Gmail lets several accounts sign in), then try again.`,
       );
   }
 }
@@ -228,8 +236,9 @@ export async function gmailList(
   browser: BrowserPort,
   query: string | undefined,
   limit: number,
+  account?: string,
 ): Promise<{ unread: boolean; text: string }[]> {
-  await gmailOpen(browser, query ? `search/${encodeURIComponent(query)}` : 'inbox');
+  await gmailOpen(browser, query ? `search/${encodeURIComponent(query)}` : 'inbox', account);
   const all = await browser.texts({ selector: GMAIL_ROWS }, 500);
   const unread = new Set(await browser.texts({ selector: 'tr.zA.zE' }, 500));
   return all.slice(0, limit).map((text) => ({ unread: unread.has(text), text }));
@@ -239,8 +248,9 @@ export async function gmailList(
 export async function gmailRead(
   browser: BrowserPort,
   query: string,
+  account?: string,
 ): Promise<{ subject: string; text: string }> {
-  await gmailOpen(browser, `search/${encodeURIComponent(query)}`);
+  await gmailOpen(browser, `search/${encodeURIComponent(query)}`, account);
   if (!(await browser.exists({ selector: GMAIL_ROWS })))
     throw new Error(`No email matches "${query}"`);
   await browser.click({ selector: `${GMAIL_ROWS} >> nth=0` });
