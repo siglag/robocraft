@@ -46,7 +46,7 @@ export function researchGoal(e: MarketEntryDto): string {
     `Research the ${label(e.kind).toLowerCase()} "${e.name}"${where ? ` (${where})` : ''} for the owner.`,
     `Use web.research: one or two well-aimed questions are usually enough. Find what they do, where they are, how to reach them, their reputation and reviews, recent news, and ${ANGLE[e.kind]}.`,
     e.notes ? `The owner's notes on them: "${e.notes}".` : '',
-    `Then call market.save once with kind "${e.kind}" and name exactly "${e.name}": a summary of 3 to 5 plain sentences, facts as short label/value pairs (prices, size, ratings, offers, with a source link where it helps), and any website, phone, email or location you found.`,
+    `Then call market.save once with kind "${e.kind}" and name exactly "${e.name}": a summary of 3 to 5 plain sentences, facts as short label/value pairs (prices, size, ratings, offers, with a source link where it helps), and any website, phone, email or location you found. Fields hold only the value itself (a location is just the place), with sources in the facts.`,
     `Never invent anything: leave out what you couldn't find. Finish with one or two sentences for the owner on what stands out.`,
   ]
     .filter(Boolean)
@@ -66,7 +66,7 @@ export function discoverGoal(
     brief ? `What the owner is after: "${brief}".` : '',
     `Work from what you know about the business (what it sells, where, and to whom), and use web.research to search the web.`,
     known.length ? `Already saved, so skip: ${known.slice(0, 80).join('; ')}.` : '',
-    `For each one, gather the name, website, location and contact details, and a summary of 2 to 3 sentences on ${kind === 'competitor' ? 'what they sell and how they compete with this business' : 'who they are and why they could need this business'}.`,
+    `For each one, gather the name, website, location (just the place) and contact details, and a summary of 2 to 3 sentences on ${kind === 'competitor' ? 'what they sell and how they compete with this business' : 'who they are and why they could need this business'}.`,
     `Save them all in one market.save call, each with kind "${saveAs}". Only real businesses or people you found evidence for; never invent one.`,
     `Then tell the owner in a short message who you found, and which one looks most promising and why.`,
   ]
