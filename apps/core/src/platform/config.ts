@@ -23,6 +23,8 @@ export const AppConfig = z.object({
   ESCALATION_NEXT_MEMBER_AFTER_S: z.coerce.number().int().min(0).default(600),
   APPROVAL_TTL_HOURS: z.coerce.number().positive().default(24),
   RING_TIMEOUT_S: z.coerce.number().int().min(5).default(30),
+  /** Where this server is reachable from outside (e.g. https://api.example.com), for sign-in redirects. */
+  PUBLIC_URL: z.string().url().optional(),
 });
 export type AppConfig = z.infer<typeof AppConfig>;
 

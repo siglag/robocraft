@@ -4,6 +4,7 @@ import { type BindingInput } from '@friday/adapter-kit';
 import authDev from '@friday/plugin-auth-dev';
 import browser from '@friday/plugin-browser';
 import desktopWindows from '@friday/plugin-desktop-windows';
+import gmail from '@friday/plugin-gmail';
 import llmAnthropic from '@friday/plugin-llm-anthropic';
 import llmClaudeCode from '@friday/plugin-llm-claude-code';
 import llmDemo from '@friday/plugin-llm-demo';
@@ -75,6 +76,19 @@ export function buildComposition(
     if (claudeCli && onPath(claudeCli, env))
       defaults.subagent = [{ adapterId: 'claude-code', config: { command: claudeCli } }];
   }
+  // Gmail through Google's Gmail MCP server, one sign-in per address (Settings → Mailboxes).
+  // Needs an OAuth client from the owner's Google Cloud project; without it, mail goes through
+  // Gmail in Friday's browser.
+  if (env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET)
+    defaults.gmail = [
+      {
+        adapterId: 'google',
+        config: {
+          clientId: env.GOOGLE_OAUTH_CLIENT_ID,
+          clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET,
+        },
+      },
+    ];
   // Calls over LiveKit (with the voice-worker running) when its keys and the brain token are set;
   // otherwise calls use the browser's own speech.
   if (env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET && env.BRAIN_SERVICE_TOKEN) {
@@ -98,6 +112,7 @@ export function buildComposition(
       authDev,
       browser,
       desktopWindows,
+      gmail,
       llmAnthropic,
       llmClaudeCode,
       llmDemo,

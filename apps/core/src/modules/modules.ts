@@ -28,6 +28,8 @@ import { EscalationService } from './escalation/escalation.service.js';
 import { InventoryController } from './inventory/inventory.controller.js';
 import { InventoryRepository } from './inventory/inventory.repository.js';
 import { InventoryService } from './inventory/inventory.service.js';
+import { MailboxesController } from './mailboxes/mailboxes.controller.js';
+import { MailboxesService } from './mailboxes/mailboxes.service.js';
 import { MarketController } from './market/market.controller.js';
 import { MarketRepository } from './market/market.repository.js';
 import { MarketService } from './market/market.service.js';
@@ -126,6 +128,13 @@ export class AgentModule {}
 export class MarketModule {}
 
 @Module({
+  imports: [TenancyModule, AuditModule],
+  controllers: [MailboxesController],
+  providers: [MailboxesService],
+})
+export class MailboxesModule {}
+
+@Module({
   imports: [TenancyModule, AuditModule, PolicyModule, NotificationsModule, AgentModule],
   controllers: [OnboardingController],
   providers: [OnboardingRepository, OnboardingService],
@@ -199,6 +208,7 @@ export const FEATURE_MODULES = [
   AutonomyModule,
   MemoryModule,
   MarketModule,
+  MailboxesModule,
   VaultModule,
   AccountModule,
 ];
