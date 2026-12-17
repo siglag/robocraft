@@ -128,3 +128,27 @@ describe('ClaudeCodeHelper', () => {
     expect(parseResult('nothing useful')).toBeNull();
   });
 });
+
+describe('ClaudeCodeHelper.research', () => {
+  it('gives the CLI the web and nothing else', () => {
+    const args = new ClaudeCodeHelper(subagentConfig.parse({})).researchArgs();
+    expect(args[args.indexOf('--tools') + 1]).toBe('WebSearch,WebFetch');
+    expect(args).not.toContain('--dangerously-skip-permissions');
+  });
+
+  it('returns the answer, or fails when the CLI reports an error', async () => {
+    const answer =
+      (result: string, is_error: boolean): Spawner =>
+      async () => ({
+        exitCode: 0,
+        stdout: JSON.stringify({ type: 'result', is_error, result }),
+        stderr: '',
+        timedOut: false,
+        durationMs: 1,
+      });
+    const ok = new ClaudeCodeHelper(subagentConfig.parse({}), answer('Three agencies…', false));
+    await expect(ok.research('q', { timeoutMs: 1000, signal })).resolves.toBe('Three agencies…');
+    const bad = new ClaudeCodeHelper(subagentConfig.parse({}), answer('rate limited', true));
+    await expect(bad.research('q', { timeoutMs: 1000, signal })).rejects.toThrow(/rate limited/);
+  });
+});

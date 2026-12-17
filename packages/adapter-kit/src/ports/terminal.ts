@@ -50,5 +50,10 @@ export interface SubagentOptions {
  */
 export interface SubagentPort {
   run(task: string, options: SubagentOptions): Promise<SubagentResult>;
+  /**
+   * Answers a question from the web only: search and read pages, no files, no commands. Safe to
+   * offer where a full helper isn't. Returns the answer with its sources.
+   */
+  research(question: string, options: Omit<SubagentOptions, 'cwd' | 'sessionId'>): Promise<string>;
 }
 export const SubagentPort = definePort<SubagentPort>('subagent');

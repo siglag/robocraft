@@ -219,6 +219,8 @@ export type SubagentConfig = z.infer<typeof subagentConfig>;
 
 export const HELPER_BRIEF = `You are working for Friday, an assistant to a small business owner, who handed you this job. Nobody can answer questions while you work, so make sensible choices yourself and finish the job. Don't ask for confirmation. End with a short, plain report: what you did, what you found, and the paths or values that matter.`;
 
+export const RESEARCH_BRIEF = `You research questions on the web for Friday, an assistant to a small business owner. Search, open the most useful pages, and answer with facts only: names, numbers, prices, places, dates. Say plainly what you couldn't find instead of guessing. End with a "Sources" list of the URLs you used.`;
+
 interface ResultLine {
   type?: string;
   is_error?: boolean;
@@ -262,7 +264,41 @@ export class ClaudeCodeHelper implements SubagentPort {
     ];
   }
 
+  researchArgs(): string[] {
+    return [
+      '-p',
+      '--output-format',
+      'json',
+      // Only the web: no shell, no files. Nothing else to approve, so nothing waits on a prompt.
+      '--tools',
+      'WebSearch,WebFetch',
+      '--allowedTools',
+      'WebSearch,WebFetch',
+      '--strict-mcp-config',
+      '--no-session-persistence',
+      '--append-system-prompt',
+      RESEARCH_BRIEF,
+      ...(this.cfg.model ? ['--model', this.cfg.model] : []),
+    ];
+  }
+
+  async research(question: string, o: Omit<SubagentOptions, 'cwd' | 'sessionId'>): Promise<string> {
+    const r = await this.#spawn(question, this.researchArgs(), this.cfg.cwd, o);
+    if (!r.ok) throw new Error(`Web research failed: ${r.result.slice(0, 500)}`);
+    return r.result;
+  }
+
   async run(task: string, o: SubagentOptions): Promise<SubagentResult> {
+    const cwd = o.cwd ? (process.platform === 'win32' ? o.cwd : wslPath(o.cwd)) : this.cfg.cwd;
+    return this.#spawn(task, this.args(o), cwd, o);
+  }
+
+  async #spawn(
+    stdin: string,
+    args: string[],
+    cwd: string,
+    o: { timeoutMs: number; signal: AbortSignal },
+  ): Promise<SubagentResult> {
     const env = { ...process.env };
     if (!this.cfg.useApiKey) delete env.ANTHROPIC_API_KEY;
     // A Claude Code session that started Friday must not make this one think it's nested.
@@ -272,10 +308,10 @@ export class ClaudeCodeHelper implements SubagentPort {
     try {
       r = await this.spawner({
         file: this.cfg.command,
-        args: this.args(o),
-        cwd: o.cwd ? (process.platform === 'win32' ? o.cwd : wslPath(o.cwd)) : this.cfg.cwd,
+        args,
+        cwd,
         env,
-        stdin: task,
+        stdin,
         timeoutMs: o.timeoutMs,
         signal: o.signal,
       });
@@ -349,6 +385,27 @@ const tools = [
     },
     describe: async ({ command, shell }) =>
       `Run in ${shell ?? 'the terminal'}: ${command.length > 140 ? `${command.slice(0, 137)}…` : command}`,
+  }),
+  defineTool({
+    id: 'web.research',
+    description:
+      'Research a question on the web: searches, reads the pages, and answers with facts and source links. Use it for anything you need to look up online: businesses, people, prices, news, how-tos. Ask one clear question per call. Takes a minute or two.',
+    risk: 'T0_READ',
+    latency: 'slow',
+    requires: [SubagentPort],
+    input: z.object({
+      question: z.string().min(3).max(4000),
+      timeoutMinutes: z.number().int().min(1).max(15).default(6),
+    }),
+    output: z.object({ answer: z.string() }),
+    run: async ({ question, timeoutMinutes }, ctx) => ({
+      answer: await (await ctx.port(SubagentPort)).research(question, {
+        timeoutMs: timeoutMinutes * 60_000,
+        signal: ctx.signal,
+      }),
+    }),
+    describe: async ({ question }) =>
+      `Look up on the web: ${question.length > 140 ? `${question.slice(0, 137)}…` : question}`,
   }),
   defineTool({
     id: 'claude.task',
