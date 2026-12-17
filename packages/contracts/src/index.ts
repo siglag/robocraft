@@ -3,6 +3,7 @@ export * from './auth.js';
 export * from './brain-protocol.js';
 export * from './chat.js';
 export * from './inventory.js';
+export * from './market.js';
 export * from './memory.js';
 export * from './onboarding.js';
 export * from './policy.js';

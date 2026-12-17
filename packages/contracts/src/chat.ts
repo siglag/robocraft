@@ -55,6 +55,7 @@ export const ServerToClient = z.discriminatedUnion('type', [
   z.object({ type: z.literal('onboarding.updated'), progress: OnboardingProgressDto }),
   /** The stock list or its orders changed (by Friday or another member): refetch. */
   z.object({ type: z.literal('inventory.updated') }),
+  z.object({ type: z.literal('market.updated') }),
   z.object({ type: z.literal('error'), code: z.string(), message: z.string() }),
 ]);
 export type ServerToClient = z.infer<typeof ServerToClient>;
