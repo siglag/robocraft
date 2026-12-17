@@ -58,15 +58,25 @@ export class ChatTurns {
   snapshots(memberId: string): ServerToClient[] {
     return [...this.#turns.values()]
       .filter((t) => t.memberId === memberId)
-      .map((t) => ({
-        type: 'turn.snapshot',
-        threadId: t.threadId,
-        turnId: t.turnId,
-        startedAt: t.startedAt,
-        text: t.text,
-        activity: [...t.activity.values()],
-        queued: t.pending.map((m) => m.id),
-      }));
+      .map((t) => this.#snapshot(t));
+  }
+
+  /** The thread's turn in progress, if any. */
+  snapshot(threadId: string): Extract<ServerToClient, { type: 'turn.snapshot' }> | null {
+    const t = this.#turns.get(threadId);
+    return t ? this.#snapshot(t) : null;
+  }
+
+  #snapshot(t: Turn): Extract<ServerToClient, { type: 'turn.snapshot' }> {
+    return {
+      type: 'turn.snapshot',
+      threadId: t.threadId,
+      turnId: t.turnId,
+      startedAt: t.startedAt,
+      text: t.text,
+      activity: [...t.activity.values()],
+      queued: t.pending.map((m) => m.id),
+    };
   }
 
   /** For tests and shutdown: resolves when the thread is idle. */

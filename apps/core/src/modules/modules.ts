@@ -21,6 +21,7 @@ import { VoiceSamplesController } from './calls/voice-samples.controller.js';
 import { VoiceSettingsController } from './calls/voice-settings.controller.js';
 import { VoiceSettingsService } from './calls/voice-settings.service.js';
 import { ChatHandler } from './conversation/chat.handler.js';
+import { ChatTurnsController } from './conversation/chat-turns.controller.js';
 import { ChatTurns } from './conversation/chat-turns.js';
 import { ConversationController } from './conversation/conversation.controller.js';
 import { ConversationRepository } from './conversation/conversation.repository.js';
@@ -116,6 +117,7 @@ export class InventoryModule {}
     NotificationsModule,
     InventoryModule,
   ],
+  controllers: [ChatTurnsController],
   providers: [TaskRepository, ToolPipeline, ContextBuilder, AgentRuntime, ChatTurns, ChatHandler],
   exports: [AgentRuntime, TaskRepository, ChatHandler],
 })
