@@ -1,7 +1,6 @@
 import {
   DEFAULT_VOICE,
   VOICE_SPEED,
-  VOICES,
   type VoiceSettings,
   type VoiceSettingsInput,
 } from '@friday/contracts';
@@ -24,6 +23,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { PageHeader } from '../../components/page';
 import { VaultPanel } from '../../components/VaultPanel';
+import { VoicePicker } from '../../components/VoicePicker';
 import { api } from '../../lib/api';
 import { useMe } from '../_app';
 
@@ -289,27 +289,11 @@ function VoiceOnCalls() {
     set.mutate({ speed: Number((speed + d * VOICE_SPEED.step).toFixed(1)) });
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Select
-          value={chosen}
-          onValueChange={(v) => set.mutate({ voice: v as VoiceSettings['voice'] })}
-          disabled={!voice.data}
-        >
-          <SelectTrigger className="w-48" aria-label="Voice">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {VOICES.map((v) => (
-              <SelectItem key={v.id} value={v.id}>
-                {v.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <span className="text-sm text-muted-foreground">
-          {VOICES.find((v) => v.id === chosen)?.note}
-        </span>
-      </div>
+      <VoicePicker
+        value={chosen}
+        disabled={!voice.data}
+        onChange={(v) => set.mutate({ voice: v })}
+      />
       <div className="flex items-center gap-3">
         <Button
           variant="outline"
