@@ -2,6 +2,11 @@ import type {
   ApprovalDto,
   CallJoinDto,
   InventoryDto,
+  MarketDiscoverInput,
+  MarketEntryDto,
+  MarketEntryInput,
+  MarketEntryPatch,
+  MarketKind,
   MeDto,
   MemoryDto,
   MemoryInput,
@@ -131,6 +136,20 @@ export function createApi(options: ApiOptions) {
       call<{ everyMinutes: number | null }>('POST', '/autonomy/inbox-watch', { everyMinutes }),
     checkInbox: () => call<{ new: number }>('POST', '/autonomy/inbox-watch/check'),
     removeRoutine: (id: string) => call<void>('DELETE', `/autonomy/routines/${id}`),
+    market: (kind?: MarketKind, q?: string) => {
+      const params = new URLSearchParams();
+      if (kind) params.set('kind', kind);
+      if (q?.trim()) params.set('q', q.trim());
+      const qs = params.toString();
+      return call<MarketEntryDto[]>('GET', `/market${qs ? `?${qs}` : ''}`);
+    },
+    addToMarket: (entry: MarketEntryInput) => call<MarketEntryDto>('POST', '/market', entry),
+    patchMarket: (id: string, patch: MarketEntryPatch) =>
+      call<MarketEntryDto>('PATCH', `/market/${id}`, patch),
+    removeFromMarket: (id: string) => call<void>('DELETE', `/market/${id}`),
+    research: (id: string) => call<MarketEntryDto>('POST', `/market/${id}/research`),
+    discover: (input: MarketDiscoverInput) =>
+      call<{ started: boolean }>('POST', '/market/discover', input),
     vault: () => call<VaultEntryDto[]>('GET', '/vault'),
     addToVault: (entry: VaultEntryInput) => call<VaultEntryDto>('POST', '/vault', entry),
     removeFromVault: (id: string) => call<void>('DELETE', `/vault/${id}`),
