@@ -213,6 +213,9 @@ importers:
       '@friday/plugin-desktop-windows':
         specifier: workspace:*
         version: link:../../plugins/desktop-windows
+      '@friday/plugin-gmail':
+        specifier: workspace:*
+        version: link:../../plugins/gmail
       '@friday/plugin-llm-anthropic':
         specifier: workspace:*
         version: link:../../plugins/llm-anthropic
@@ -445,7 +448,7 @@ importers:
         version: link:../../packages/contracts
       '@livekit/agents':
         specifier: 1.12.0
-        version: 1.12.0(@livekit/rtc-node@1.2.4)(@types/node@24.19.2)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+        version: 1.12.0(@livekit/rtc-node@1.2.4)(@modelcontextprotocol/client@2.5.0)(@types/node@24.19.2)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
     devDependencies:
       '@friday/tooling':
         specifier: workspace:*
@@ -663,6 +666,31 @@ importers:
       '@friday/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@friday/test-kit':
+        specifier: workspace:*
+        version: link:../../packages/test-kit
+      '@friday/tooling':
+        specifier: workspace:*
+        version: link:../../packages/tooling
+      vitest:
+        specifier: 5.1.1
+        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.4))
+
+  plugins/gmail:
+    dependencies:
+      '@friday/adapter-kit':
+        specifier: workspace:*
+        version: link:../../packages/adapter-kit
+      '@friday/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -2110,6 +2138,10 @@ packages:
   '@lukeed/csprng@1.1.0':
     resolution: {integrity: sha512-Z7C/xXCiGWsg0KuKsHTKJxbWhpI3Vs5GwLfOean7MGyVFGqdRgBbAjOCh6u4bbjPc/8MJ2pZmK/0DLdCbivLDA==}
     engines: {node: '>=8'}
+
+  '@modelcontextprotocol/client@2.5.0':
+    resolution: {integrity: sha512-timRBD/kfCcYsLoo8IVonaNJmMx5HHBe74gpdCqShZwykkW9XyhUXbvO6M6Fq1KYrs3bOnJ8VKw36hji8lSscQ==}
+    engines: {node: '>=20'}
 
   '@modelcontextprotocol/core@2.5.0':
     resolution: {integrity: sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A==}
@@ -5050,6 +5082,10 @@ packages:
     resolution: {integrity: sha512-EKN1vKAMcZ8MlYMpaNuxN6R9yakzH6uajHcHVTqWJzvu5pWw9DyhbP35HH8MVBQ+dZjAfDxk+A8NiR9KWaXiyQ==}
     engines: {node: '>=18.0.0'}
 
+  eventsource@3.0.7:
+    resolution: {integrity: sha512-CRT1WTyuQoD771GW56XEZFQ/ZoSfWid1alKGDYMmkt2yl8UXrVR4pspqWNEcqKvVIzg6PAltWjxcSSPrboA4iA==}
+    engines: {node: '>=18.0.0'}
+
   execa@5.1.1:
     resolution: {integrity: sha512-8uSpZZocAZRBAPIEINJj3Lo9HyGitllczc27Eh5YYojjMFMn8yHMDMaUHE2Jqfq05D/wucwI4JGURyXt1vchyg==}
     engines: {node: '>=10'}
@@ -6711,6 +6747,10 @@ packages:
   pino@9.14.0:
     resolution: {integrity: sha512-8OEwKp5juEvb/MjpIc4hjqfgCNysrS94RIOMXYvpYCdm/jglrKEiAYmiumbmGhCvs+IcInsphYDFwqrjr7398w==}
     hasBin: true
+
+  pkce-challenge@5.0.2:
+    resolution: {integrity: sha512-vCc54+qyIfKC5e2UN28AZKElwqjLINgiIV3RKI8pDu93TjaAJoB3QrgMzEBouy8yOKsXVXdAinO1QArJf9x5WA==}
+    engines: {node: '>=16.20.0'}
 
   pkg-types@2.4.0:
     resolution: {integrity: sha512-07Fys7iVx0X6TcviMOgogM1Lk33ZyqOezMnU79S+kffWqwolG/5W9V8EgQSeYCIfFTYVgssRbnH630Oa2+soBA==}
@@ -9286,7 +9326,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@livekit/agents@1.12.0(@livekit/rtc-node@1.2.4)(@types/node@24.19.2)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)':
+  '@livekit/agents@1.12.0(@livekit/rtc-node@1.2.4)(@modelcontextprotocol/client@2.5.0)(@types/node@24.19.2)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)':
     dependencies:
       '@bufbuild/protobuf': 1.10.1
       '@livekit/av': 10.1.0
@@ -9328,6 +9368,8 @@ snapshots:
       ws: 8.23.0
       zod: 4.6.7
       zod-to-json-schema: 3.25.2(zod@4.6.7)
+    optionalDependencies:
+      '@modelcontextprotocol/client': 2.5.0
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
       - '@smithy/hash-node'
@@ -9529,6 +9571,17 @@ snapshots:
   '@livekit/typed-emitter@3.0.0': {}
 
   '@lukeed/csprng@1.1.0': {}
+
+  '@modelcontextprotocol/client@2.5.0':
+    dependencies:
+      '@modelcontextprotocol/core': 2.5.0
+      '@opentelemetry/api': 1.9.1
+      cross-spawn: 7.0.6
+      eventsource: 3.0.7
+      eventsource-parser: 3.1.1
+      jose: 6.2.18
+      pkce-challenge: 5.0.2
+      zod: 4.6.7
 
   '@modelcontextprotocol/core@2.5.0':
     dependencies:
@@ -12644,6 +12697,10 @@ snapshots:
 
   eventsource-parser@3.1.1: {}
 
+  eventsource@3.0.7:
+    dependencies:
+      eventsource-parser: 3.1.1
+
   execa@5.1.1:
     dependencies:
       cross-spawn: 7.0.6
@@ -14514,6 +14571,8 @@ snapshots:
       safe-stable-stringify: 2.5.0
       sonic-boom: 4.2.1
       thread-stream: 3.2.0
+
+  pkce-challenge@5.0.2: {}
 
   pkg-types@2.4.0:
     dependencies:
