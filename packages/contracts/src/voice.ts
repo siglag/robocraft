@@ -9,6 +9,14 @@ export const VOICE_SPEED = { min: 0.7, max: 1.3, step: 0.1, default: 1 } as cons
  */
 export const VOICES = [
   {
+    id: 'friday',
+    name: 'Friday',
+    note: 'Irish, quick and dry: the lab-assistant voice',
+    model: 'cartesia/sonic-3.5',
+    voice: 'd79d2b77-9192-4e10-9407-5d43ca034803',
+    expressive: false,
+  },
+  {
     id: 'jacqueline',
     name: 'Jacqueline',
     note: 'Clear and calm',
@@ -75,7 +83,17 @@ export const VOICES = [
 ] as const;
 export type VoiceId = (typeof VOICES)[number]['id'];
 export const DEFAULT_VOICE: VoiceId = 'jacqueline';
-export const voiceById = (id: string) => VOICES.find((v) => v.id === id) ?? VOICES[0];
+/** What each voice says in its preview sample. */
+export const VOICE_SAMPLE_LINE: Partial<Record<string, string>> = {
+  friday:
+    "Morning, boss. Numbers are in, one supplier's running late, and I've already lined up a backup. Want me to make the call?",
+};
+export const sampleLine = (id: string, name: string) =>
+  VOICE_SAMPLE_LINE[id] ??
+  `Hi, I'm ${name}. I keep an eye on the business while you get on with your day, and I'll call you when something needs you.`;
+
+export const voiceById = (id: string) =>
+  VOICES.find((v) => v.id === id) ?? VOICES.find((v) => v.id === DEFAULT_VOICE) ?? VOICES[0];
 
 const VoiceIdSchema = z.enum(VOICES.map((v) => v.id) as [VoiceId, ...VoiceId[]]);
 
