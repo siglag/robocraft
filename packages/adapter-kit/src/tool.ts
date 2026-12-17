@@ -36,6 +36,12 @@ export interface ToolDefinition<I = unknown, O = unknown> {
    * tenant, so a business without a browser or WhatsApp set up never sees those tools.
    */
   readonly requires?: readonly PortToken<object>[];
+  /**
+   * Offered only in tasks the owner started (chat, calls, their routines), never in tasks that
+   * someone else's message started (inbox triggers). For tools that reach the whole computer, so
+   * text in a stranger's email or WhatsApp can't make Friday run commands.
+   */
+  readonly ownerOnly?: boolean;
   readonly input: z.ZodType<I>;
   readonly output: z.ZodType<O>;
   run(input: I, ctx: ToolContext): Promise<O>;
