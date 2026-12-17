@@ -1,6 +1,7 @@
 export * from './auth.js';
 export * from './browser.js';
 export * from './desktop.js';
+export * from './gmail.js';
 export * from './llm.js';
 export * from './mail.js';
 export * from './media.js';
