@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
+import { MailboxesPanel } from '../../components/MailboxesPanel';
 import { PageHeader } from '../../components/page';
 import { VaultPanel } from '../../components/VaultPanel';
 import { VoicePicker } from '../../components/VoicePicker';
@@ -119,6 +120,13 @@ function Settings() {
             Turn off
           </Button>
         </div>
+      </Panel>
+
+      <Panel
+        title="Mailboxes"
+        description="Your email addresses and what each is for. Friday reads and writes from the one that fits: quotes from sales, family from personal."
+      >
+        <MailboxesPanel />
       </Panel>
 
       <Panel
