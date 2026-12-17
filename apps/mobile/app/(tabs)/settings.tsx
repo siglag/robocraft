@@ -15,6 +15,7 @@ import {
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { useClient } from '../../src/client';
 import { haptic } from '../../src/haptics';
+import { MailboxesSection } from '../../src/mailboxes';
 import { appVersion } from '../../src/push';
 import { API_URL, useSession } from '../../src/session';
 import { theme as t, type } from '../../src/theme';
@@ -173,6 +174,8 @@ export default function Settings() {
             })
           )}
         </Section>
+
+        <MailboxesSection />
 
         <VaultSection />
 
