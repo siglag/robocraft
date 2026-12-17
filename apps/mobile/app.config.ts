@@ -9,7 +9,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'Friday',
   slug: 'friday',
   scheme: 'friday',
-  version: '0.3.0',
+  version: '0.4.0',
   orientation: 'portrait',
   // Dark only, like the website: the same surfaces, the same blue.
   userInterfaceStyle: 'dark',
@@ -18,7 +18,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   platforms: ['android'],
   android: {
     package: 'app.friday.android',
-    versionCode: 3,
+    versionCode: 4,
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-foreground.png',
       monochromeImage: './assets/adaptive-monochrome.png',
