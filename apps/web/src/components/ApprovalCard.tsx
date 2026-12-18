@@ -1,6 +1,5 @@
 import type { ApprovalDto } from '@friday/contracts';
 import { CheckIcon as Check, ClockIcon as Clock, XIcon as X } from '@phosphor-icons/react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { HoldButton } from './HoldButton';

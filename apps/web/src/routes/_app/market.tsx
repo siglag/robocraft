@@ -7,7 +7,6 @@ import {
 import {
   CaretRightIcon as CaretRight,
   ArrowSquareOutIcon as ExternalLink,
-  GlobeIcon as Globe,
   CircleNotchIcon as Loader2,
   EnvelopeSimpleIcon as Mail,
   MapPinIcon as MapPin,
@@ -21,7 +20,6 @@ import {
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

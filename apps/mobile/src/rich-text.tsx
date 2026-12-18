@@ -195,7 +195,6 @@ function Inline({ text, style }: { text: string; style?: TextStyle }) {
   return (
     <Text style={[type.body, { color: t.ink }, style]} selectable>
       {parts.map((p, i) => {
-        // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed string
         const k = i;
         if (p.startsWith('**') && p.endsWith('**'))
           return (
