@@ -122,4 +122,29 @@ describe('chat state', () => {
     expect(kinds(s)).toEqual(['failed:hello']);
     expect(s.error).toBe('Friday could not answer.');
   });
+
+  it('shows a queued message until the next turn takes it in', () => {
+    let s = run([
+      ev({ type: 'turn.started', threadId: T, turnId: R, startedAt: 'a' }),
+      { type: 'sending', clientId: 'c2', text: 'after this', at: 'x', mode: 'queue' },
+      ev({
+        type: 'message.accepted',
+        clientMessageId: 'c2',
+        queued: true,
+        mode: 'queue',
+        message: msg(U2, 'user', 'after this', '02'),
+      }),
+    ]);
+    expect(timeline(s).at(-1)).toMatchObject({ kind: 'outgoing', state: 'queued', mode: 'queue' });
+    s = run(
+      [
+        ev({ type: 'message.done', threadId: T, message: msg(R, 'assistant', 'first', '03') }),
+        // The server moves it to when its turn starts, after the reply it waited for.
+        ev({ type: 'message.created', message: msg(U2, 'user', 'after this', '04') }),
+        ev({ type: 'turn.started', threadId: T, turnId: U1, startedAt: 'b' }),
+      ],
+      s,
+    );
+    expect(kinds(s)).toEqual(['assistant:first', 'user:after this', 'live:']);
+  });
 });
