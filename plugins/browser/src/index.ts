@@ -24,8 +24,8 @@ import {
   gmailList,
   gmailRead,
   LOGIN_HELP,
-  lastMessages,
   openChat,
+  readChat,
   sendEmail,
   sendFile,
   sendText,
@@ -329,17 +329,27 @@ const whatsappTools = [
   defineTool({
     id: 'whatsapp.read',
     description:
-      'Read the latest messages in a WhatsApp chat, to see what someone said or replied.',
+      'Read a WhatsApp chat: its latest messages, oldest first, each with when it was sent and who sent it. Ask for as many as you need to understand the conversation (up to 500); it scrolls back through older messages to get them. For the whole story with someone, ask for more rather than guessing.',
     risk: 'T0_READ',
     latency: 'slow',
     requires: [BrowserPort],
-    input: z.object({ chat: to, limit: z.number().int().min(1).max(40).default(15) }),
-    output: z.object({ chat: z.string(), messages: z.array(z.string()) }),
+    input: z.object({
+      chat: to,
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(500)
+        .default(40)
+        .describe('How many of the latest messages to read'),
+    }),
+    output: z.object({ chat: z.string(), count: z.number(), messages: z.array(z.string()) }),
     run: async ({ chat, limit }, ctx) => {
       const browser = await ctx.port(BrowserPort);
       if ((await whatsappState(browser)) !== 'ready') throw new Error(LOGIN_HELP);
       await openChat(browser, chat);
-      return { chat, messages: await lastMessages(browser, limit) };
+      const messages = await readChat(browser, limit);
+      return { chat, count: messages.length, messages };
     },
   }),
 ];

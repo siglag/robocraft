@@ -51,5 +51,22 @@ export interface BrowserPort {
   texts(target: PageTarget, limit?: number, attribute?: string): Promise<string[]>;
   /** A PNG of what the page shows now (the visible part, or the whole page). Optional. */
   screenshot?(fullPage?: boolean): Promise<Uint8Array>;
+  /**
+   * Scrolls the scrollable area holding the target (a chat's message list, a feed): to its top
+   * or bottom, or a screenful up or down, so a page that loads more as you scroll loads it. False
+   * if nothing there scrolls, or it was already at that end. Optional.
+   */
+  scroll?(target: PageTarget, to: 'top' | 'bottom' | 'up' | 'down'): Promise<boolean>;
+  /**
+   * Named parts of each match (the last `limit` of them), for lists where one row holds several
+   * facts (a message's text, sender and time). A field's selector finds the part inside the match
+   * (the match itself without one); its attribute, or else its text, is the value; null when the
+   * part isn't there. Optional.
+   */
+  extract?(
+    target: PageTarget,
+    limit: number,
+    fields: Readonly<Record<string, { readonly selector?: string; readonly attribute?: string }>>,
+  ): Promise<Record<string, string | null>[]>;
 }
 export const BrowserPort = definePort<BrowserPort>('browser');
