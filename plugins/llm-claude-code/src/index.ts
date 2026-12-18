@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline';
 import {
@@ -6,6 +7,7 @@ import {
   defineAdapter,
   definePlugin,
   type LlmEvent,
+  type LlmMedia,
   type LlmMessage,
   LlmPort,
   type LlmProfile,
@@ -95,6 +97,28 @@ export function toPrompt(messages: readonly LlmMessage[]): string {
     }
   }
   return `${parts.join('\n\n')}\n\nWrite your next reply as the assistant. Write only the reply itself, without <assistant> tags.`;
+}
+
+/**
+ * The prompt plus the pictures and PDFs the owner attached, as one stream-json user message:
+ * the CLI's text input can't carry images.
+ */
+export async function withMedia(prompt: string, media: readonly LlmMedia[]): Promise<string> {
+  const content: unknown[] = [{ type: 'text', text: prompt }];
+  for (const m of media) {
+    const data = await readFile(m.path).then(
+      (b) => b.toString('base64'),
+      () => null,
+    );
+    if (!data) continue;
+    content.push({ type: 'text', text: `Attached: ${m.name}` });
+    content.push(
+      m.mime === 'application/pdf'
+        ? { type: 'document', source: { type: 'base64', media_type: m.mime, data } }
+        : { type: 'image', source: { type: 'base64', media_type: m.mime, data } },
+    );
+  }
+  return `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`;
 }
 
 /** Streams the visible text and holds back everything from the first tool call on. */
@@ -264,11 +288,16 @@ export class ClaudeCodeLlm implements LlmPort {
     let usage = { inputTokens: 0, outputTokens: 0 };
     let streamed = false;
     try {
-      const lines = this.#run(
-        this.args(request.profile, request.system + toolProtocol(request.tools)),
-        toPrompt(request.messages),
-        controller.signal,
-      );
+      const prompt = toPrompt(request.messages);
+      const media = request.messages.flatMap((m) => (m.role === 'user' ? (m.media ?? []) : []));
+      const args = this.args(request.profile, request.system + toolProtocol(request.tools));
+      const lines = media.length
+        ? this.#run(
+            [...args, '--input-format', 'stream-json'],
+            await withMedia(prompt, media),
+            controller.signal,
+          )
+        : this.#run(args, prompt, controller.signal);
       for await (const raw of lines) {
         let line: StreamLine;
         try {

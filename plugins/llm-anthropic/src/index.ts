@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import {
   AdapterError,
@@ -57,7 +58,24 @@ export function toModelMessages(messages: readonly LlmMessage[]): ModelMessage[]
   const out: ModelMessage[] = [];
   for (const m of messages) {
     if (m.role === 'user') {
-      out.push({ role: 'user', content: m.text });
+      const files = (m.media ?? []).flatMap((f) => {
+        try {
+          return [
+            {
+              type: 'file' as const,
+              data: readFileSync(f.path),
+              mediaType: f.mime,
+              filename: f.name,
+            },
+          ];
+        } catch {
+          return []; // the file is gone: the text still names it
+        }
+      });
+      out.push({
+        role: 'user',
+        content: files.length ? [{ type: 'text', text: m.text }, ...files] : m.text,
+      });
     } else if (m.role === 'assistant') {
       const content: Exclude<Extract<ModelMessage, { role: 'assistant' }>['content'], string> = [];
       if (m.text) content.push({ type: 'text', text: m.text });

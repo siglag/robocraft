@@ -7,6 +7,7 @@ import {
   type Runner,
   ToolCallSplitter,
   toPrompt,
+  withMedia,
 } from './index.js';
 
 const cfg = configSchema.parse({});
@@ -153,5 +154,34 @@ describe('protocol helpers', () => {
 
   it('ignores malformed calls', () => {
     expect(parseToolCalls('<tool_call>{nope</tool_call>', tools)).toEqual([]);
+  });
+});
+
+describe('withMedia', () => {
+  it('sends attached pictures and PDFs as content blocks in one stream-json message', async () => {
+    const { mkdtemp, writeFile } = await import('node:fs/promises');
+    const { join } = await import('node:path');
+    const { tmpdir } = await import('node:os');
+    const dir = await mkdtemp(join(tmpdir(), 'cc-media-'));
+    await writeFile(join(dir, 'a.png'), Buffer.from([1, 2, 3]));
+    await writeFile(join(dir, 'b.pdf'), Buffer.from('%PDF'));
+    const line = await withMedia('<user>\nwhat is this\n</user>', [
+      { name: 'a.png', mime: 'image/png', path: join(dir, 'a.png') },
+      { name: 'b.pdf', mime: 'application/pdf', path: join(dir, 'b.pdf') },
+      { name: 'gone.png', mime: 'image/png', path: join(dir, 'gone.png') },
+    ]);
+    expect(line.endsWith('\n')).toBe(true);
+    const msg = JSON.parse(line) as {
+      type: string;
+      message: { content: { type: string; source?: { media_type: string; data: string } }[] };
+    };
+    expect(msg.type).toBe('user');
+    const types = msg.message.content.map((c) => c.type);
+    expect(types).toEqual(['text', 'text', 'image', 'text', 'document']);
+    expect(msg.message.content[2]?.source).toEqual({
+      type: 'base64',
+      media_type: 'image/png',
+      data: Buffer.from([1, 2, 3]).toString('base64'),
+    });
   });
 });
