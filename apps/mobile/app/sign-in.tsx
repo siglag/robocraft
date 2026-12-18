@@ -1,7 +1,7 @@
 import { createApi } from '@friday/api-client';
 import { SignInBody, SignUpBody } from '@friday/contracts';
 import { router } from 'expo-router';
-import { Eye, EyeOff } from 'lucide-react-native';
+import { EyeIcon as Eye, EyeSlashIcon as EyeOff } from 'phosphor-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';

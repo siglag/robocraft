@@ -1,14 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Tabs } from 'expo-router';
 import {
-  Brain,
-  Inbox,
-  type LucideIcon,
-  MessageCircle,
-  Phone,
-  Settings,
-  Users,
-} from 'lucide-react-native';
+  BrainIcon as Brain,
+  TrayIcon as Inbox,
+  type Icon as LucideIcon,
+  ChatCircleIcon as MessageCircle,
+  PhoneIcon as Phone,
+  GearSixIcon as Settings,
+  UsersIcon as Users,
+} from 'phosphor-react-native';
 import { type ColorValue, Text, View } from 'react-native';
 import { useCall } from '../../src/call';
 import { useClient, useServerEvents } from '../../src/client';
@@ -18,7 +18,7 @@ import { IconButton } from '../../src/ui';
 const icon =
   (Icon: LucideIcon) =>
   ({ color, focused }: { color: ColorValue; focused: boolean }) => (
-    <Icon size={23} color={color as string} strokeWidth={focused ? 2.25 : 1.9} />
+    <Icon size={23} color={color as string} weight={focused ? 'fill' : 'regular'} />
   );
 
 export default function TabsLayout() {

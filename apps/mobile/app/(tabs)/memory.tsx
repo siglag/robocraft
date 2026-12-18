@@ -1,7 +1,7 @@
 import type { MemoryDto } from '@friday/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
-import { Brain, Plus } from 'lucide-react-native';
+import { BrainIcon as Brain, PlusIcon as Plus } from 'phosphor-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';

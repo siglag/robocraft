@@ -2,17 +2,17 @@ import { MARKET_KINDS, type MarketEntryDto, type MarketKind } from '@friday/cont
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import {
-  Globe,
-  Mail,
-  MapPin,
-  Phone,
-  Plus,
-  RefreshCw,
-  Search,
-  Sparkles,
-  Users,
-  X,
-} from 'lucide-react-native';
+  GlobeIcon as Globe,
+  EnvelopeSimpleIcon as Mail,
+  MapPinIcon as MapPin,
+  PhoneIcon as Phone,
+  PlusIcon as Plus,
+  ArrowsClockwiseIcon as RefreshCw,
+  MagnifyingGlassIcon as Search,
+  SparkleIcon as Sparkles,
+  UsersIcon as Users,
+  XIcon as X,
+} from 'phosphor-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,

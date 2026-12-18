@@ -1,27 +1,27 @@
 import { elapsed } from '@friday/api-client';
 import type { ActivityItem } from '@friday/contracts';
 import {
-  Bot,
-  Brain,
-  CalendarClock,
-  ChevronDown,
-  ChevronRight,
-  Globe,
-  Hand,
-  Hourglass,
-  KeyRound,
-  type LucideIcon,
-  Mail,
-  MessageCircle,
-  Monitor,
-  Package,
-  Phone,
-  Search,
-  SquareTerminal,
-  Users,
-  Wrench,
-  X,
-} from 'lucide-react-native';
+  RobotIcon as Bot,
+  BrainIcon as Brain,
+  CalendarDotsIcon as CalendarClock,
+  CaretDownIcon as ChevronDown,
+  CaretRightIcon as ChevronRight,
+  GlobeIcon as Globe,
+  HandIcon as Hand,
+  HourglassIcon as Hourglass,
+  KeyIcon as KeyRound,
+  type Icon as LucideIcon,
+  EnvelopeSimpleIcon as Mail,
+  ChatCircleIcon as MessageCircle,
+  MonitorIcon as Monitor,
+  PackageIcon as Package,
+  PhoneIcon as Phone,
+  MagnifyingGlassIcon as Search,
+  TerminalWindowIcon as SquareTerminal,
+  UsersIcon as Users,
+  WrenchIcon as Wrench,
+  XIcon as X,
+} from 'phosphor-react-native';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
@@ -104,9 +104,9 @@ function Row({ item }: { item: ActivityItem }) {
       >
         <View style={styles.icon}>
           {failed ? (
-            <X size={12} color={t.bad} strokeWidth={2.4} />
+            <X size={12} color={t.bad} weight="bold" />
           ) : (
-            <Icon size={14} color={running ? t.ink : t.muted} strokeWidth={2} />
+            <Icon size={14} color={running ? t.ink : t.muted} />
           )}
         </View>
         {running ? (
@@ -187,7 +187,7 @@ export function TurnWork({
         accessibilityState={{ expanded }}
         accessibilityLabel={label}
       >
-        <Chevron size={12} color={t.muted} strokeWidth={2.2} />
+        <Chevron size={12} color={t.muted} />
         <Text style={styles.foldLabel}>
           {label}
           {failed ? <Text style={{ color: t.bad }}>{` · ${failed} failed`}</Text> : null}

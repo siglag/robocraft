@@ -2,16 +2,16 @@ import { VOICE_SPEED, type VoiceSettings, type VoiceSettingsInput } from '@frida
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import {
-  CalendarClock,
-  CircleOff,
-  GraduationCap,
-  LogOut,
-  Minus,
-  Play,
-  Plus,
-  ShieldCheck,
-  Volume2,
-} from 'lucide-react-native';
+  CalendarDotsIcon as CalendarClock,
+  ProhibitIcon as CircleOff,
+  GraduationCapIcon as GraduationCap,
+  SignOutIcon as LogOut,
+  MinusIcon as Minus,
+  PlayIcon as Play,
+  PlusIcon as Plus,
+  ShieldCheckIcon as ShieldCheck,
+  SpeakerHighIcon as Volume2,
+} from 'phosphor-react-native';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { useClient } from '../../src/client';
 import { haptic } from '../../src/haptics';
@@ -247,7 +247,7 @@ function SpeakingSpeed() {
           justifyContent: 'center',
         }}
       >
-        <Volume2 size={17} color={t.brand} strokeWidth={2.25} />
+        <Volume2 size={17} color={t.brand} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[type.body, { color: t.ink }]}>Speaking speed</Text>

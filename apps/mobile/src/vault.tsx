@@ -1,6 +1,10 @@
 import { VaultEntryInput } from '@friday/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, KeyRound, Plus } from 'lucide-react-native';
+import {
+  CreditCardIcon as CreditCard,
+  KeyIcon as KeyRound,
+  PlusIcon as Plus,
+} from 'phosphor-react-native';
 import { useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { useClient } from './client';

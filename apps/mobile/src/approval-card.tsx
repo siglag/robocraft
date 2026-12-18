@@ -1,5 +1,5 @@
 import type { ApprovalDto } from '@friday/contracts';
-import { Check, X } from 'lucide-react-native';
+import { CheckIcon as Check, XIcon as X } from 'phosphor-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import { font, radius, theme as t, type } from './theme';
 import { Button, Card } from './ui';

@@ -10,14 +10,14 @@ import {
 import type { MessageDto, SendMode } from '@friday/contracts';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowUp,
-  Clock,
-  CornerDownRight,
-  Info,
-  RotateCcw,
-  Share2,
-  Square,
-} from 'lucide-react-native';
+  ArrowUpIcon as ArrowUp,
+  ClockIcon as Clock,
+  ArrowBendDownRightIcon as CornerDownRight,
+  InfoIcon as Info,
+  ArrowCounterClockwiseIcon as RotateCcw,
+  ShareNetworkIcon as Share2,
+  SquareIcon as Square,
+} from 'phosphor-react-native';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
   Alert,
@@ -215,7 +215,7 @@ export default function Chat() {
                 onPress={stop}
                 testID="stop"
               >
-                <Square size={14} color={t.bad} fill={t.bad} />
+                <Square size={14} color={t.bad} weight="fill" />
               </RoundButton>
             ) : (
               <RoundButton
@@ -229,7 +229,7 @@ export default function Chat() {
                 <ArrowUp
                   size={19}
                   color={connected && hasText ? t.brandInk : t.faint}
-                  strokeWidth={2.4}
+                  weight="bold"
                 />
               </RoundButton>
             )}

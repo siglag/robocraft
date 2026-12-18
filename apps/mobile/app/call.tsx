@@ -1,5 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Phone, PhoneOff, Send } from 'lucide-react-native';
+import {
+  PhoneIcon as Phone,
+  PhoneDisconnectIcon as PhoneOff,
+  PaperPlaneRightIcon as Send,
+} from 'phosphor-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -239,7 +243,7 @@ function RoundAction(props: {
         scaleTo={0.92}
         style={[styles.round, { backgroundColor: props.color }]}
       >
-        <Icon size={30} color="#fff" strokeWidth={2.25} />
+        <Icon size={30} color="#fff" />
       </Press>
       <Text style={[type.footnote, { color: t.muted }]}>{props.label}</Text>
     </View>

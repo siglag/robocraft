@@ -1,6 +1,13 @@
 import { DEFAULT_VOICE, VOICES, type VoiceSettings } from '@friday/contracts';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { AudioLines, Check, ChevronDown, Pause, Play, Sparkles } from 'lucide-react-native';
+import {
+  WaveformIcon as AudioLines,
+  CheckIcon as Check,
+  CaretDownIcon as ChevronDown,
+  PauseIcon as Pause,
+  PlayIcon as Play,
+  SparkleIcon as Sparkles,
+} from 'phosphor-react-native';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { haptic } from './haptics';
@@ -98,7 +105,7 @@ export function VoicePicker(props: {
                     {v.note}
                   </Text>
                 </View>
-                {selected && <Check size={18} color={t.brand} strokeWidth={2.5} />}
+                {selected && <Check size={18} color={t.brand} weight="bold" />}
               </Press>
             </View>
           );

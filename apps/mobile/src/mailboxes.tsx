@@ -1,7 +1,7 @@
 import { MailboxInput } from '@friday/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
-import { Mail, Plus } from 'lucide-react-native';
+import { EnvelopeSimpleIcon as Mail, PlusIcon as Plus } from 'phosphor-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Linking, Text, View } from 'react-native';
 import { useClient } from './client';

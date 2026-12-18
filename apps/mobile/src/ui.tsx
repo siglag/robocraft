@@ -1,5 +1,4 @@
-import type { LucideIcon } from 'lucide-react-native';
-import { ChevronRight } from 'lucide-react-native';
+import { CaretRightIcon as ChevronRight, type Icon as LucideIcon } from 'phosphor-react-native';
 import { Children, type ComponentRef, type ReactNode, type Ref, useState } from 'react';
 import {
   ActivityIndicator,
@@ -108,7 +107,7 @@ export function Button(props: {
         <ActivityIndicator color={fg} />
       ) : (
         <>
-          {Icon && <Icon size={18} color={fg} strokeWidth={2.25} />}
+          {Icon && <Icon size={18} color={fg} />}
           <Text style={[type.headline, { color: fg }]} numberOfLines={1}>
             {props.title}
           </Text>
@@ -148,7 +147,7 @@ export function IconButton(props: {
         justifyContent: 'center',
       }}
     >
-      <Icon size={Math.round(size * 0.5)} color={fg} strokeWidth={2.25} />
+      <Icon size={Math.round(size * 0.5)} color={fg} />
     </Press>
   );
 }
@@ -198,7 +197,7 @@ export function Row(props: {
     <>
       {Icon && (
         <View style={[styles.rowIcon, { backgroundColor: `${tint}24` }]}>
-          <Icon size={17} color={tint} strokeWidth={2.25} />
+          <Icon size={17} color={tint} />
         </View>
       )}
       <View style={{ flex: 1, gap: 2 }}>
@@ -271,7 +270,7 @@ export function EmptyState(props: { icon: LucideIcon; title: string; body: strin
   return (
     <View style={styles.empty}>
       <View style={styles.emptyIcon}>
-        <Icon size={26} color={t.brand} strokeWidth={2} />
+        <Icon size={26} color={t.brand} />
       </View>
       <Text style={[type.headline, { color: t.ink, textAlign: 'center' }]}>{props.title}</Text>
       <Text style={[type.callout, { color: t.muted, textAlign: 'center' }]}>{props.body}</Text>
