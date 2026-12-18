@@ -49,5 +49,7 @@ export interface BrowserPort {
    * that attribute instead, or the element's full text, screen-reader-only parts included.
    */
   texts(target: PageTarget, limit?: number, attribute?: string): Promise<string[]>;
+  /** A PNG of what the page shows now (the visible part, or the whole page). Optional. */
+  screenshot?(fullPage?: boolean): Promise<Uint8Array>;
 }
 export const BrowserPort = definePort<BrowserPort>('browser');

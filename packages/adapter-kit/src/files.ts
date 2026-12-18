@@ -39,6 +39,12 @@ const TYPES: Record<string, string> = {
   gif: 'image/gif',
   jpeg: 'image/jpeg',
   jpg: 'image/jpeg',
+  json: 'application/json',
+  md: 'text/markdown',
+  mov: 'video/quicktime',
+  svg: 'image/svg+xml',
+  wav: 'audio/wav',
+  webm: 'video/webm',
   m4a: 'audio/mp4',
   mp3: 'audio/mpeg',
   mp4: 'video/mp4',
@@ -57,4 +63,20 @@ const TYPES: Record<string, string> = {
 export function mediaType(name: string): string {
   const ext = name.split('.').pop()?.toLowerCase() ?? '';
   return TYPES[ext] ?? 'application/octet-stream';
+}
+
+/** A file a tool wants shown in chat (a screenshot, a report): core stores it and adds it to Friday's reply. */
+export interface ToolMedia {
+  /** A local file. */
+  readonly path: string;
+  readonly name?: string;
+  readonly mime?: string;
+}
+
+/** Where a tool's output carries its files. Core takes them out before the model sees the output. */
+export const MEDIA_KEY = '_media';
+
+/** A tool's output plus files to show the owner in chat. */
+export function withMedia<T extends object>(output: T, media: readonly ToolMedia[]): T {
+  return { ...output, [MEDIA_KEY]: media };
 }
