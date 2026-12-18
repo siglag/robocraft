@@ -73,7 +73,8 @@ export async function startHarness(llmScript: LlmScript): Promise<Harness> {
     ESCALATION_PUSH_AFTER_S: '0',
     ESCALATION_RING_AFTER_S: '60',
     RING_TIMEOUT_S: '30',
-    FILES_DIR: mkdtempSync(join(tmpdir(), 'friday-files-')),
+    // A dot-folder, like the real ~/.friday/files.
+    FILES_DIR: join(mkdtempSync(join(tmpdir(), 'friday-files-')), '.friday'),
   });
   const app = await createApp(config, {
     plugins: [fakes.plugin, supplierDemo],

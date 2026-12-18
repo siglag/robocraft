@@ -19,7 +19,7 @@ import { FilesService, MAX_FILE_BYTES } from './files.service.js';
 
 /** The bit of Express's response this needs. */
 interface SendFile {
-  sendFile(path: string, options: { headers: Record<string, string> }): void;
+  sendFile(path: string, options: { headers: Record<string, string>; dotfiles: 'allow' }): void;
 }
 
 /** Uploads for chat, and the signed links that serve them. */
@@ -71,7 +71,9 @@ export class FilesController {
       /^(image\/(png|jpeg|gif|webp|avif|bmp)|video\/|audio\/|application\/pdf$|text\/plain$)/.test(
         file.meta.mime,
       );
+    // The store lives under ~/.friday: Express skips dot-folders unless told otherwise.
     res.sendFile(file.path, {
+      dotfiles: 'allow',
       headers: {
         'Content-Type': file.meta.mime,
         'Content-Disposition': `${inline && download === undefined ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.meta.name)}`,
