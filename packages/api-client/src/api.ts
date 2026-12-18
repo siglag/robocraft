@@ -1,5 +1,6 @@
 import type {
   ApprovalDto,
+  Attachment,
   CallJoinDto,
   InventoryDto,
   MailboxDto,
@@ -101,7 +102,38 @@ export function createApi(options: ApiOptions) {
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
+  /**
+   * Uploads one file for chat (a Blob, a File, or React Native's { uri } through fetch) and
+   * returns it as an attachment to send with a message.
+   */
+  async function upload(body: Blob, name: string, type: string): Promise<Attachment> {
+    const res = await http(`${options.baseUrl}/files`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${options.getToken() ?? ''}`,
+        'content-type': 'application/octet-stream',
+        'x-file-name': encodeURIComponent(name),
+        'x-file-type': type || 'application/octet-stream',
+      },
+      body,
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      let message = text;
+      try {
+        message = (JSON.parse(text) as { message?: string }).message ?? text;
+      } catch {
+        // Not JSON: keep the raw text.
+      }
+      throw new ApiError(res.status, message || `HTTP ${res.status}`);
+    }
+    return JSON.parse(text) as Attachment;
+  }
+
   return {
+    upload,
+    /** A file's full address, from the path an attachment carries. */
+    fileUrl: (a: Pick<Attachment, 'url'>) => `${options.baseUrl}${a.url}`,
     signUp: (body: SignUpBody) => call<SessionDto>('POST', '/auth/sign-up', body),
     signIn: (body: SignInBody) => call<SessionDto>('POST', '/auth/sign-in', body),
     /** Swaps a valid session for a fresh one, so people who keep using Friday stay signed in. */

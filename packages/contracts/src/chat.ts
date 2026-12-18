@@ -7,21 +7,23 @@ export type SendMode = z.infer<typeof SendMode>;
 
 /** WebSocket events between app/web clients and core (docs/architecture/flows.md §1). */
 export const ClientToServer = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('message.send'),
-    threadId: z.uuid(),
-    clientMessageId: z.string().min(1).max(100),
-    text: z.string().max(8000),
-    /** Files uploaded first with POST /files, by id. */
-    attachments: z.array(z.uuid()).max(10).optional(),
-    /**
-     * While Friday works: `steer` (default) reads it before its next step; `queue` answers it
-     * after this turn; `restart` stops the turn and starts over with it.
-     */
-    mode: SendMode.optional(),
-  }).refine((m) => m.text.trim().length > 0 || (m.attachments?.length ?? 0) > 0, {
-    message: 'Write something or attach a file',
-  }),
+  z
+    .object({
+      type: z.literal('message.send'),
+      threadId: z.uuid(),
+      clientMessageId: z.string().min(1).max(100),
+      text: z.string().max(8000),
+      /** Files uploaded first with POST /files, by id. */
+      attachments: z.array(z.uuid()).max(10).optional(),
+      /**
+       * While Friday works: `steer` (default) reads it before its next step; `queue` answers it
+       * after this turn; `restart` stops the turn and starts over with it.
+       */
+      mode: SendMode.optional(),
+    })
+    .refine((m) => m.text.trim().length > 0 || (m.attachments?.length ?? 0) > 0, {
+      message: 'Write something or attach a file',
+    }),
   z.object({ type: z.literal('message.cancel'), threadId: z.uuid() }),
   z.object({ type: z.literal('ping') }),
 ]);
