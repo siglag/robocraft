@@ -57,29 +57,34 @@ export function ApprovalCard({
   return (
     <article
       data-testid="approval"
-      className={cn(
-        'relative animate-rise overflow-hidden rounded-xl border bg-card p-5',
-        open ? 'border-warning/30' : 'opacity-75',
-      )}
+      className={cn('relative animate-rise py-6', !open && 'text-muted-foreground')}
     >
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <Badge variant="outline">{tierLabel[approval.riskTier] ?? approval.riskTier}</Badge>
-        <Badge
-          variant={
+        <span
+          className={cn(
+            'inline-flex items-center gap-1.5 font-medium',
             approval.state === 'Approved'
-              ? 'success'
+              ? 'text-success'
               : approval.state === 'Rejected'
-                ? 'destructive'
+                ? 'text-destructive'
                 : open
-                  ? 'warning'
-                  : 'secondary'
-          }
+                  ? 'text-warning'
+                  : 'text-muted-foreground',
+          )}
         >
-          {approval.state === 'Approved' && <Check aria-hidden />}
-          {approval.state === 'Rejected' && <X aria-hidden />}
+          {approval.state === 'Approved' ? (
+            <Check aria-hidden className="size-3.5" />
+          ) : approval.state === 'Rejected' ? (
+            <X aria-hidden className="size-3.5" />
+          ) : (
+            <span aria-hidden className="size-1.5 rounded-full bg-current" />
+          )}
           {stateLabel[approval.state] ?? approval.state}
           <span className="sr-only"> ({approval.state})</span>
-        </Badge>
+        </span>
+        <span className="text-muted-foreground">
+          · {tierLabel[approval.riskTier] ?? approval.riskTier}
+        </span>
         <span className="ms-auto inline-flex items-center gap-1 text-muted-foreground">
           <Clock className="size-3.5" aria-hidden />
           {open ? `until ${when}` : when}

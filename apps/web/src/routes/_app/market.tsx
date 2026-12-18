@@ -5,6 +5,7 @@ import {
   type MarketKind,
 } from '@friday/contracts';
 import {
+  CaretRightIcon as CaretRight,
   ArrowSquareOutIcon as ExternalLink,
   GlobeIcon as Globe,
   CircleNotchIcon as Loader2,
@@ -103,7 +104,7 @@ function Market() {
   const k = label(kind);
 
   return (
-    <section className="mx-auto max-w-5xl">
+    <section className="mx-auto flex max-w-4xl flex-col gap-8">
       <PageHeader
         title="Market"
         description="Your clients, the leads you could win, and your competitors. Friday researches each on the web and finds new ones when you ask."
@@ -118,8 +119,8 @@ function Market() {
         </Button>
       </PageHeader>
 
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div role="tablist" aria-label="Kind" className="inline-flex rounded-lg bg-muted p-1">
+      <div className="flex flex-col gap-3 border-b sm:flex-row sm:items-end">
+        <div role="tablist" aria-label="Kind" className="-mb-px flex gap-1">
           {MARKET_KINDS.map((m) => (
             <button
               key={m.kind}
@@ -128,8 +129,8 @@ function Market() {
               aria-selected={kind === m.kind}
               onClick={() => setKind(m.kind)}
               className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                kind === m.kind && 'bg-background text-foreground shadow-sm',
+                'inline-flex h-10 items-center gap-1.5 border-b-2 border-transparent px-2.5 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                kind === m.kind && 'border-primary font-medium text-foreground',
               )}
             >
               {m.plural}
@@ -137,10 +138,10 @@ function Market() {
             </button>
           ))}
         </div>
-        <div className="relative flex-1">
+        <div className="relative flex-1 pb-2 sm:max-w-72 sm:ms-auto">
           <Search
             aria-hidden
-            className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute start-2.5 top-[calc(50%-4px)] size-4 -translate-y-1/2 text-muted-foreground"
           />
           <Input
             type="search"
@@ -180,7 +181,7 @@ function Market() {
       )}
 
       {entries.length > 0 && (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="-mt-4 *:border-b *:border-border/60 *:last:border-b-0">
           {entries.map((e) => (
             <li key={e.id}>
               <EntryCard entry={e} onOpen={() => setOpen(e.id)} />
@@ -232,57 +233,38 @@ const host = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/$/, '')
 const href = (url: string) => (/^https?:\/\//.test(url) ? url : `https://${url}`);
 
 function EntryCard({ entry: e, onOpen }: { entry: MarketEntryDto; onOpen: () => void }) {
+  const where = [e.location, e.website && host(e.website)].filter(Boolean).join(' · ');
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="flex h-full w-full flex-col gap-2 rounded-xl border bg-card p-4 text-start transition-colors outline-none hover:border-foreground/20 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex w-full items-center gap-4 rounded-md py-3.5 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="font-medium leading-snug" dir="auto">
-          {e.name}
-        </span>
-        {e.researching ? (
-          <Badge variant="secondary" className="shrink-0 gap-1">
-            <Loader2 aria-hidden className="size-3 animate-spin" />
-            Researching
-          </Badge>
-        ) : (
-          e.stage && (
-            <Badge variant="outline" className="shrink-0">
-              {e.stage}
-            </Badge>
-          )
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-sm font-medium group-hover:underline" dir="auto">
+            {e.name}
+          </span>
+          {where && <span className="truncate text-xs text-muted-foreground">{where}</span>}
+        </div>
+        <p className="line-clamp-2 text-[13px] text-muted-foreground" dir="auto">
+          {e.summary ?? e.notes ?? (e.researchedAt ? 'Nothing found yet.' : 'Not researched yet.')}
+        </p>
+        {e.tags.length > 0 && (
+          <p className="text-xs text-faint">{e.tags.slice(0, 4).join(' · ')}</p>
         )}
       </div>
-      {(e.location || e.website) && (
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {e.location && (
-            <span className="inline-flex items-start gap-1">
-              <MapPin aria-hidden className="mt-0.5 size-3 shrink-0" />
-              {e.location}
-            </span>
-          )}
-          {e.website && (
-            <span className="inline-flex min-w-0 items-center gap-1">
-              <Globe aria-hidden className="size-3 shrink-0" />
-              <span className="truncate">{host(e.website)}</span>
-            </span>
-          )}
-        </div>
-      )}
-      <p className="line-clamp-3 text-sm text-muted-foreground" dir="auto">
-        {e.summary ?? e.notes ?? (e.researchedAt ? 'Nothing found yet.' : 'Not researched yet.')}
-      </p>
-      {e.tags.length > 0 && (
-        <div className="mt-auto flex flex-wrap gap-1 pt-1">
-          {e.tags.slice(0, 4).map((t) => (
-            <Badge key={t} variant="secondary" className="font-normal">
-              {t}
-            </Badge>
-          ))}
-        </div>
-      )}
+      <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+        {e.researching ? (
+          <>
+            <Loader2 aria-hidden className="size-3.5 animate-spin" />
+            Researching
+          </>
+        ) : (
+          e.stage
+        )}
+        <CaretRight aria-hidden className="size-3.5 text-faint" />
+      </span>
     </button>
   );
 }
@@ -366,7 +348,7 @@ function EntrySheet({
           </div>
         )}
 
-        <div className="rounded-lg border bg-muted/30 p-4">
+        <div className="border-t pt-4">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">What Friday found</h3>
             <Button

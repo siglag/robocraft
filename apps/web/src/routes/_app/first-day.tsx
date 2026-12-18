@@ -5,7 +5,11 @@ import {
   type Question,
   questionById,
 } from '@friday/contracts';
-import { CheckIcon as Check, PhoneIcon as Phone } from '@phosphor-icons/react';
+import {
+  CaretRightIcon as CaretRight,
+  CheckIcon as Check,
+  PhoneIcon as Phone,
+} from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
@@ -52,15 +56,15 @@ function FirstDay() {
   const chapter = CHAPTERS.find((c) => c.id === question?.chapter);
 
   return (
-    <section className="mx-auto max-w-2xl">
+    <section className="mx-auto flex max-w-2xl flex-col gap-8">
       <PageHeader
         title="Friday's First Day"
-        description="Teach Friday about you and the business. A few quick cards; stop whenever you like."
+        description="Teach Friday about you and the business. A few quick questions; stop whenever you like."
       />
 
       <TrustMeter percent={p.trustPercent} />
 
-      <ol className="-mx-4 my-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+      <ol className="-mx-4 -mt-4 flex gap-5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         {p.chapters.map((c) => {
           const meta = CHAPTERS.find((x) => x.id === c.id);
           const current = c.id === chapter?.id;
@@ -70,12 +74,8 @@ function FirstDay() {
               title={c.done ? meta?.badge[lang] : undefined}
               aria-current={current ? 'step' : undefined}
               className={cn(
-                'flex shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs',
-                c.done
-                  ? 'border-transparent bg-muted text-muted-foreground'
-                  : current
-                    ? 'border-foreground/25 bg-card font-medium'
-                    : 'text-muted-foreground',
+                'flex shrink-0 items-center gap-1.5 text-xs',
+                current ? 'font-medium text-foreground' : 'text-muted-foreground',
               )}
             >
               {c.done ? (
@@ -106,10 +106,8 @@ function FirstDay() {
           onLang={setLang}
         />
       ) : (
-        <div className="animate-rise rounded-xl border bg-card p-8 text-center">
-          <span className="mx-auto mb-4 inline-flex size-10 items-center justify-center rounded-lg bg-success/12 text-success">
-            <Check className="size-5" aria-hidden />
-          </span>
+        <div className="animate-rise border-t py-12 text-center">
+          <Check className="mx-auto mb-3 size-8 text-success" aria-hidden />
           <p className="text-lg font-semibold">Friday's first day is done.</p>
           <p className="mt-1 text-sm text-muted-foreground">
             It will still ask the odd question when a task needs it.
@@ -118,21 +116,15 @@ function FirstDay() {
       )}
 
       {p.proposedRules.length > 0 && (
-        <div
-          className="mt-6 animate-rise rounded-xl border bg-card p-5"
-          data-testid="proposed-rules"
-        >
-          <h2 className="font-semibold">Confirm what Friday may do</h2>
-          <p className="mt-1 mb-4 text-sm text-muted-foreground">
+        <div className="animate-rise" data-testid="proposed-rules">
+          <h2 className="text-sm font-semibold">Confirm what Friday may do</h2>
+          <p className="mt-0.5 mb-3 text-[13px] text-muted-foreground">
             Nothing changes until you confirm. Answers on a call never switch these on by
             themselves.
           </p>
-          <ul className="space-y-2">
+          <ul className="border-t *:border-b *:border-border/60 *:last:border-b-0">
             {p.proposedRules.map((r) => (
-              <li
-                key={r.id}
-                className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm"
-              >
+              <li key={r.id} className="flex flex-wrap items-center gap-3 py-3.5 text-sm">
                 <span className="min-w-0 flex-1 basis-56" dir="auto">
                   {r.sentence}
                 </span>
@@ -149,7 +141,7 @@ function FirstDay() {
                   disabled={rule.isPending}
                   onClick={() => rule.mutate({ id: r.id, ok: false })}
                 >
-                  No
+                  Not this
                 </Button>
               </li>
             ))}
@@ -159,7 +151,7 @@ function FirstDay() {
 
       <Button
         variant="ghost"
-        className="mx-auto mt-8 flex text-muted-foreground"
+        className="mx-auto flex text-muted-foreground"
         onClick={() => void call.startCall()}
       >
         <Phone aria-hidden />
@@ -179,8 +171,8 @@ function TrustMeter({ percent }: { percent: number }) {
           ? 'Trusted colleague'
           : 'Basically family';
   return (
-    <div className="rounded-xl border bg-card p-4">
-      <div className="mb-3 flex items-baseline justify-between text-sm">
+    <div>
+      <div className="mb-2 flex items-baseline justify-between text-sm">
         <span className="font-medium">Trust</span>
         <span className="text-muted-foreground">
           {label}, <span className="tabular-nums">{Math.round(percent)}%</span>
@@ -232,12 +224,14 @@ function QuestionCard(props: {
   return (
     <article
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      className="animate-rise rounded-xl border bg-card p-6 md:p-8"
+      className="animate-rise border-t pt-8"
       data-testid="question"
       data-question={q.id}
     >
       <div className="mb-4 flex items-center justify-between">
-        <Badge variant="secondary">{props.chapterTitle}</Badge>
+        <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+          {props.chapterTitle}
+        </span>
         <Button
           variant="outline"
           size="xs"
@@ -252,18 +246,17 @@ function QuestionCard(props: {
 
       <div className="mt-6">
         {q.options ? (
-          <div
-            className={`grid gap-2 ${q.options.length === 2 ? 'grid-cols-2' : 'sm:grid-cols-2'}`}
-          >
+          <div className="border-t *:border-b *:border-border/60 *:last:border-b-0">
             {q.options.map((o) => (
               <button
                 key={o.value}
                 type="button"
                 disabled={props.busy}
                 onClick={() => submit(o.value)}
-                className="rounded-lg border bg-background px-4 py-3 text-start text-sm font-medium transition-colors hover:border-foreground/25 hover:bg-muted disabled:opacity-50"
+                className="group flex w-full items-center justify-between gap-3 py-3.5 text-start text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50"
               >
-                {o.label[lang]}
+                <span className="group-hover:underline">{o.label[lang]}</span>
+                <CaretRight aria-hidden className="size-3.5 text-faint rtl:rotate-180" />
               </button>
             ))}
           </div>
