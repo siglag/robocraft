@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { ActivityItem, ApprovalDto, ApprovalState, MessageDto } from './api.js';
 import { OnboardingProgressDto } from './onboarding.js';
 
+export const SendMode = z.enum(['steer', 'queue', 'restart']);
+export type SendMode = z.infer<typeof SendMode>;
+
 /** WebSocket events between app/web clients and core (docs/architecture/flows.md §1). */
 export const ClientToServer = z.discriminatedUnion('type', [
   z.object({
@@ -9,6 +12,11 @@ export const ClientToServer = z.discriminatedUnion('type', [
     threadId: z.uuid(),
     clientMessageId: z.string().min(1).max(100),
     text: z.string().min(1).max(8000),
+    /**
+     * While Friday works: `steer` (default) reads it before its next step; `queue` answers it
+     * after this turn; `restart` stops the turn and starts over with it.
+     */
+    mode: SendMode.optional(),
   }),
   z.object({ type: z.literal('message.cancel'), threadId: z.uuid() }),
   z.object({ type: z.literal('ping') }),
@@ -27,6 +35,7 @@ export const ServerToClient = z.discriminatedUnion('type', [
     clientMessageId: z.string(),
     message: MessageDto,
     queued: z.boolean().optional(),
+    mode: SendMode.optional(),
   }),
   /** Friday started working on the thread; `turnId` is also the id its reply will have. */
   z.object({
@@ -58,6 +67,8 @@ export const ServerToClient = z.discriminatedUnion('type', [
     text: z.string(),
     activity: z.array(ActivityItem),
     queued: z.array(z.uuid()),
+    /** How each queued message waits, by id (missing: steer). */
+    queuedModes: z.record(z.string(), SendMode).optional(),
   }),
   z.object({
     type: z.literal('message.delta'),
