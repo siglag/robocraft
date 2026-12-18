@@ -39,6 +39,8 @@ import { MarketRepository } from './market/market.repository.js';
 import { MarketService } from './market/market.service.js';
 import { MemoryController } from './memory/memory.controller.js';
 import { MemoryService } from './memory/memory.service.js';
+import { StyleController } from './memory/style.controller.js';
+import { StyleService } from './memory/style.service.js';
 import { MemberNotifier } from './notifications/member-notifier.js';
 import { OnboardingController } from './onboarding/onboarding.controller.js';
 import { OnboardingRepository } from './onboarding/onboarding.repository.js';
@@ -188,9 +190,9 @@ export class AutonomyModule {}
 
 @Module({
   imports: [TenancyModule, AuditModule],
-  controllers: [MemoryController],
-  providers: [MemoryService],
-  exports: [MemoryService],
+  controllers: [MemoryController, StyleController],
+  providers: [MemoryService, StyleService],
+  exports: [MemoryService, StyleService],
 })
 export class MemoryModule {}
 
