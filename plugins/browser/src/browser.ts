@@ -232,6 +232,72 @@ export class PlaywrightBrowser implements BrowserPort {
     else await attachInChunks(page, input, file);
   }
 
+  extract(
+    target: PageTarget,
+    limit: number,
+    fields: Readonly<Record<string, { readonly selector?: string; readonly attribute?: string }>>,
+  ): Promise<Record<string, string | null>[]> {
+    return this.#serial(async () => {
+      const page = await this.page();
+      const all = target.selector ? page.locator(target.selector) : locate(page, target);
+      const rows = await all
+        .evaluateAll(
+          (els, f) =>
+            els.map((el) => {
+              const row: Record<string, string | null> = {};
+              for (const [name, { selector, attribute }] of Object.entries(f)) {
+                const part = selector ? el.querySelector(selector) : el;
+                const value = !part
+                  ? null
+                  : attribute
+                    ? part.getAttribute(attribute)
+                    : // innerText keeps the line breaks between parts; rows scrolled out of
+                      // view render none, so their raw text stands in.
+                      // biome-ignore lint/performance/useDomNodeTextContent: see above
+                      (part as HTMLElement).innerText?.trim() || part.textContent;
+                row[name] = value === null ? null : value.replace(/\s+/g, ' ').trim();
+              }
+              return row;
+            }),
+          fields,
+        )
+        .catch(() => [] as Record<string, string | null>[]);
+      return rows.slice(-limit);
+    });
+  }
+
+  scroll(target: PageTarget, to: 'top' | 'bottom' | 'up' | 'down'): Promise<boolean> {
+    return this.#serial(async () => {
+      const page = await this.page();
+      const first = (
+        target.selector ? page.locator(target.selector) : locate(page, target)
+      ).first();
+      return first
+        .evaluate((el, end) => {
+          // The nearest ancestor that actually scrolls.
+          let n: Element | null = el;
+          while (n) {
+            const y = getComputedStyle(n).overflowY;
+            if (n.scrollHeight > n.clientHeight + 10 && (y === 'auto' || y === 'scroll')) break;
+            n = n.parentElement;
+          }
+          if (!n) return false;
+          const before = n.scrollTop;
+          const page = n.clientHeight * 0.8;
+          n.scrollTop =
+            end === 'top'
+              ? 0
+              : end === 'bottom'
+                ? n.scrollHeight
+                : end === 'up'
+                  ? before - page
+                  : before + page;
+          return n.scrollTop !== before;
+        }, to)
+        .catch(() => false);
+    });
+  }
+
   screenshot(fullPage = false): Promise<Uint8Array> {
     return this.#serial(async () => {
       const page = await this.page();

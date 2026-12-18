@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select';
 import { MailboxesPanel } from '../../components/MailboxesPanel';
 import { PageHeader, Row, RowNote, Section } from '../../components/page';
+import { TalkStylePanel } from '../../components/TalkStylePanel';
 import { VaultPanel } from '../../components/VaultPanel';
 import { VoicePicker } from '../../components/VoicePicker';
 import { api } from '../../lib/api';
@@ -156,6 +157,13 @@ function Settings() {
             </>
           }
         />
+      </Section>
+
+      <Section
+        title="How Friday talks to you"
+        description="Friday learns how you write from your messages and talks to you, and for you, the same way. Only for this account."
+      >
+        <TalkStylePanel />
       </Section>
 
       <Section

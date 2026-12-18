@@ -2,6 +2,7 @@ import {
   MARKET_KINDS,
   type MarketEntryDto,
   type MarketEntryInput,
+  type MarketEventKind,
   type MarketKind,
 } from '@friday/contracts';
 import {
@@ -391,6 +392,8 @@ function EntrySheet({
           )}
         </div>
 
+        <History entryId={e.id} />
+
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Stage" hint="talking, signed, lost…">
             {(id) => (
@@ -436,6 +439,93 @@ function EntrySheet({
         </Button>
       </div>
     </Sheet>
+  );
+}
+
+const EVENT_LABEL: Record<MarketEventKind, string> = {
+  note: 'Note',
+  message: 'Message',
+  call: 'Call',
+  order: 'Order',
+  payment: 'Payment',
+  meeting: 'Meeting',
+  other: 'Other',
+};
+
+/** Everything that happened with them, newest first; add a line yourself. */
+function History({ entryId }: { entryId: string }) {
+  const queryClient = useQueryClient();
+  const events = useQuery({
+    queryKey: ['market', 'events', entryId],
+    queryFn: () => api.marketEvents(entryId),
+  });
+  const [text, setText] = useState('');
+  const add = useMutation({
+    mutationFn: () => api.addMarketEvent(entryId, { kind: 'note', text: text.trim() }),
+    onSuccess: () => {
+      setText('');
+      void queryClient.invalidateQueries({ queryKey: ['market', 'events', entryId] });
+    },
+  });
+  const list = events.data ?? [];
+  return (
+    <div className="border-t pt-4">
+      <h3 className="mb-1 text-sm font-semibold">History</h3>
+      <p className="mb-3 text-xs text-muted-foreground">
+        What was said and done with them. Friday adds to it when it messages them or something
+        happens.
+      </p>
+      <form
+        className="flex gap-2"
+        onSubmit={(x) => {
+          x.preventDefault();
+          if (text.trim()) add.mutate();
+        }}
+      >
+        <Input
+          value={text}
+          onChange={(x) => setText(x.target.value)}
+          placeholder="Add a note: a call, an order, what you agreed…"
+          aria-label="Add to their history"
+          dir="auto"
+        />
+        <Button type="submit" variant="outline" disabled={!text.trim() || add.isPending}>
+          Add
+        </Button>
+      </form>
+      {add.error && <p className="mt-2 text-sm text-destructive">{add.error.message}</p>}
+      {list.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {events.isLoading ? 'Loading…' : 'Nothing yet.'}
+        </p>
+      ) : (
+        <ol className="mt-3 border-t *:border-b *:border-border/60">
+          {list.map((ev) => (
+            <li key={ev.id} className="grid gap-1 py-2.5 sm:grid-cols-[7.5rem_1fr] sm:gap-3">
+              <div className="text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{EVENT_LABEL[ev.kind]}</span>
+                <span className="block tabular-nums">
+                  {new Date(ev.at).toLocaleString(undefined, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
+                </span>
+              </div>
+              <div className="text-sm break-words whitespace-pre-wrap" dir="auto">
+                {ev.text}
+                <span className="ms-2 text-xs text-muted-foreground">
+                  {ev.source === 'owner'
+                    ? 'by you'
+                    : ev.source === 'auto'
+                      ? 'sent by Friday'
+                      : 'by Friday'}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }
 

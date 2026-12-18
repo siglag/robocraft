@@ -18,6 +18,7 @@ import { haptic } from '../../src/haptics';
 import { MailboxesSection } from '../../src/mailboxes';
 import { appVersion } from '../../src/push';
 import { API_URL, useSession } from '../../src/session';
+import { TalkStyleSection } from '../../src/talk-style';
 import { theme as t, type } from '../../src/theme';
 import { IconButton, Row, Screen, Section } from '../../src/ui';
 import { VaultSection } from '../../src/vault';
@@ -133,6 +134,8 @@ export default function Settings() {
             onPress={() => daily.mutate(false)}
           />
         </Section>
+
+        <TalkStyleSection />
 
         <Section
           title="Voice on calls"

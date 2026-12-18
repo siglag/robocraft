@@ -452,6 +452,8 @@ model MarketEntry {
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
+  events MarketEvent[]
+
   @@unique([tenantId, kind, name])
   @@index([tenantId, kind])
   @@map("market_entry")
@@ -472,4 +474,37 @@ model Mailbox {
 
   @@unique([tenantId, address])
   @@map("mailbox")
+}
+
+// What happened with a client, lead or competitor over time: messages sent, calls, orders, notes.
+model MarketEvent {
+  id       String   @id @default(uuid(7)) @db.Uuid
+  tenantId String   @map("tenant_id") @db.Uuid
+  entryId  String   @map("entry_id") @db.Uuid
+  kind     String // note | message | call | order | payment | meeting | other
+  text     String
+  source   String // friday | owner | auto (logged when Friday messaged them)
+  at       DateTime @default(now()) @db.Timestamptz
+
+  entry MarketEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, entryId, at])
+  @@map("market_event")
+}
+
+// How one person talks and wants to be talked to, per account: learned from their own messages,
+// plus what they wrote themselves in Settings.
+model TalkStyle {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  memberId    String    @map("member_id") @db.Uuid
+  learned     String    @default("")
+  custom      String    @default("")
+  learnedAt   DateTime? @map("learned_at") @db.Timestamptz
+  /** How many of their messages existed when it was last learned. */
+  learnedFrom Int       @default(0) @map("learned_from")
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([tenantId, memberId])
+  @@map("talk_style")
 }

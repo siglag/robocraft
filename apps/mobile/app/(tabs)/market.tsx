@@ -1,4 +1,9 @@
-import { MARKET_KINDS, type MarketEntryDto, type MarketKind } from '@friday/contracts';
+import {
+  MARKET_KINDS,
+  type MarketEntryDto,
+  type MarketEventKind,
+  type MarketKind,
+} from '@friday/contracts';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import {
@@ -374,6 +379,8 @@ function EntryDetail({
           )}
         </View>
 
+        <History entryId={e.id} />
+
         <Field
           label="Stage"
           placeholder="talking, signed, lost…"
@@ -405,6 +412,86 @@ function EntryDetail({
         <Button title="Remove" kind="ghost" busy={remove.isPending} onPress={askRemove} />
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+const EVENT_LABEL: Record<MarketEventKind, string> = {
+  note: 'Note',
+  message: 'Message',
+  call: 'Call',
+  order: 'Order',
+  payment: 'Payment',
+  meeting: 'Meeting',
+  other: 'Other',
+};
+
+/** What was said and done with them, newest first; add a line yourself. */
+function History({ entryId }: { entryId: string }) {
+  const { api } = useClient();
+  const queryClient = useQueryClient();
+  const events = useQuery({
+    queryKey: ['market', 'events', entryId],
+    queryFn: () => api.marketEvents(entryId),
+  });
+  const [text, setText] = useState('');
+  const add = useMutation({
+    mutationFn: () => api.addMarketEvent(entryId, { kind: 'note', text: text.trim() }),
+    onSuccess: () => {
+      setText('');
+      haptic.tick();
+      void queryClient.invalidateQueries({ queryKey: ['market', 'events', entryId] });
+    },
+  });
+  const list = events.data ?? [];
+  return (
+    <View style={[styles.box, { paddingTop: 16, gap: 10 }]}>
+      <Text style={[type.headline, { color: t.ink }]}>History</Text>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+        <View style={{ flex: 1 }}>
+          <Field
+            value={text}
+            onChangeText={setText}
+            placeholder="Add a note: a call, an order…"
+            accessibilityLabel="Add to their history"
+          />
+        </View>
+        <Button
+          title="Add"
+          kind="secondary"
+          disabled={!text.trim()}
+          busy={add.isPending}
+          onPress={() => add.mutate()}
+        />
+      </View>
+      {list.length === 0 ? (
+        <Text style={[type.footnote, { color: t.muted }]}>
+          {events.isLoading
+            ? 'Loading…'
+            : 'Nothing yet. Friday adds to it when it messages them or something happens.'}
+        </Text>
+      ) : (
+        list.map((ev) => (
+          <View key={ev.id} style={styles.event}>
+            <Text style={[type.caption, { color: t.muted }]}>
+              {EVENT_LABEL[ev.kind]} ·{' '}
+              {new Date(ev.at).toLocaleString(undefined, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}{' '}
+              ·{' '}
+              {ev.source === 'owner'
+                ? 'by you'
+                : ev.source === 'auto'
+                  ? 'sent by Friday'
+                  : 'by Friday'}
+            </Text>
+            <Text style={[type.callout, { color: t.ink }]} selectable>
+              {ev.text}
+            </Text>
+          </View>
+        ))
+      )}
+    </View>
   );
 }
 
@@ -608,6 +695,12 @@ const styles = StyleSheet.create({
     borderBottomColor: t.line,
   },
   box: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: t.line,
+  },
+  event: {
+    gap: 3,
+    paddingVertical: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: t.line,
   },

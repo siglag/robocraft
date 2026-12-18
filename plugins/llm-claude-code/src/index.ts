@@ -290,7 +290,13 @@ export class ClaudeCodeLlm implements LlmPort {
     try {
       const prompt = toPrompt(request.messages);
       const media = request.messages.flatMap((m) => (m.role === 'user' ? (m.media ?? []) : []));
-      const args = this.args(request.profile, request.system + toolProtocol(request.tools));
+      // Tools first: they change least, so the cached prefix survives the per-minute clock and
+      // per-turn context at the end of the system prompt.
+      const tools = toolProtocol(request.tools).trim();
+      const args = this.args(
+        request.profile,
+        tools ? `${tools}\n\n${request.system}` : request.system,
+      );
       const lines = media.length
         ? this.#run(
             [...args, '--input-format', 'stream-json'],

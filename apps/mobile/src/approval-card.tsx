@@ -1,8 +1,9 @@
 import type { ApprovalDto } from '@friday/contracts';
-import { CheckIcon as Check, XIcon as X } from 'phosphor-react-native';
+import { CaretDownIcon as CaretDown, CheckIcon as Check, XIcon as X } from 'phosphor-react-native';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { font, radius, theme as t, type } from './theme';
-import { Block, Button } from './ui';
+import { Block, Button, Press } from './ui';
 
 const tierLabel: Record<string, string> = {
   T0_READ: 'Read',
@@ -26,6 +27,8 @@ export function ApprovalCard(props: {
   const open = !['Approved', 'Rejected', 'Expired'].includes(a.state);
   const confirming = a.state === 'Confirming';
   const amount = money(a.amount, a.currency);
+  const [expanded, setExpanded] = useState(false);
+  const details = a.details ?? [];
   const tone =
     a.state === 'Approved'
       ? t.good
@@ -51,9 +54,55 @@ export function ApprovalCard(props: {
           </Text>
         </View>
       </View>
-      <Text style={[type.headline, { color: open ? t.ink : t.muted, fontSize: 17 }]}>
-        {a.summary}
-      </Text>
+      <Press
+        accessibilityLabel={expanded ? 'Hide details' : 'Show details'}
+        accessibilityState={{ expanded }}
+        disabled={details.length === 0}
+        onPress={() => setExpanded((v) => !v)}
+        scaleTo={0.99}
+        style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}
+      >
+        <Text style={[type.headline, { flex: 1, color: open ? t.ink : t.muted, fontSize: 17 }]}>
+          {a.summary}
+        </Text>
+        {details.length > 0 && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingTop: 3 }}>
+            <Text style={[type.caption, { color: t.muted }]}>{expanded ? 'Less' : 'Details'}</Text>
+            <CaretDown
+              size={13}
+              color={t.muted}
+              style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }}
+            />
+          </View>
+        )}
+      </Press>
+      {expanded && (
+        <View style={styles.details}>
+          {details.map((d) => (
+            <View key={d.label} style={styles.detail}>
+              <Text style={[type.caption, { color: t.muted, fontFamily: font.medium }]}>
+                {d.label}
+              </Text>
+              <Text style={[type.callout, { color: t.ink }]} selectable>
+                {d.value}
+              </Text>
+            </View>
+          ))}
+          {a.outcome && (
+            <View style={styles.detail}>
+              <Text style={[type.caption, { color: t.muted, fontFamily: font.medium }]}>
+                Result
+              </Text>
+              <Text
+                style={[type.callout, { color: a.outcome.startsWith('Failed') ? t.bad : t.ink }]}
+                selectable
+              >
+                {a.outcome}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
       {amount && (
         <Text
           style={[
@@ -102,4 +151,11 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   dot: { width: 7, height: 7, borderRadius: 4 },
+  details: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: t.line },
+  detail: {
+    gap: 3,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: t.line,
+  },
 });

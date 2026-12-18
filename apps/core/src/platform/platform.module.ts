@@ -5,6 +5,7 @@ import {
   OwnAddresses,
   SlotListeners,
   ToolCatalog,
+  ToolEvents,
 } from './agent-extensions.js';
 import { Clock, SystemClock } from './clock.js';
 import { APP_CONFIG, AppConfig } from './config.js';
@@ -36,6 +37,7 @@ export class PlatformModule {
       ContextContributors,
       OwnAddresses,
       SlotListeners,
+      ToolEvents,
     ];
     return { module: PlatformModule, providers, exports: providers };
   }

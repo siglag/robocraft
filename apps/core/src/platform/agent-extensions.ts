@@ -105,3 +105,34 @@ export class SlotListeners {
     for (const fn of this.#map.get(slot) ?? []) await fn(value);
   }
 }
+
+/** A tool call that just succeeded. */
+export interface ToolDone {
+  readonly tenantId: string;
+  readonly memberId: string | null;
+  readonly toolId: string;
+  readonly risk: string;
+  readonly input: unknown;
+  readonly output: unknown;
+  /** The one-line description the owner sees ("WhatsApp to Sara: …"). */
+  readonly summary: string;
+}
+
+type ToolListener = (done: ToolDone) => Promise<void>;
+
+/**
+ * Modules that keep track of what Friday did (a client's history when it messaged them). Listeners
+ * run after the result is saved; a failing listener never fails the tool.
+ */
+@Injectable()
+export class ToolEvents {
+  readonly #list: ToolListener[] = [];
+
+  on(fn: ToolListener): void {
+    this.#list.push(fn);
+  }
+
+  async done(event: ToolDone): Promise<void> {
+    await Promise.all(this.#list.map((fn) => fn(event).catch(() => {})));
+  }
+}

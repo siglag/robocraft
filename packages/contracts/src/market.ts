@@ -74,3 +74,32 @@ export const MarketDiscoverInput = z.object({
   count: z.number().int().min(1).max(20).default(5),
 });
 export type MarketDiscoverInput = z.input<typeof MarketDiscoverInput>;
+
+/** What kind of thing happened with a client, lead or competitor. */
+export const MarketEventKind = z.enum([
+  'note',
+  'message',
+  'call',
+  'order',
+  'payment',
+  'meeting',
+  'other',
+]);
+export type MarketEventKind = z.infer<typeof MarketEventKind>;
+
+/** One line of a client's history: what was done with them, when, and who wrote it down. */
+export const MarketEventDto = z.object({
+  id: z.uuid(),
+  kind: MarketEventKind,
+  text: z.string(),
+  /** friday: Friday logged it; owner: written by a person; auto: Friday messaged them. */
+  source: z.enum(['friday', 'owner', 'auto']),
+  at: z.iso.datetime(),
+});
+export type MarketEventDto = z.infer<typeof MarketEventDto>;
+
+export const MarketEventInput = z.object({
+  kind: MarketEventKind.default('note'),
+  text: z.string().trim().min(1).max(4000),
+});
+export type MarketEventInput = z.infer<typeof MarketEventInput>;

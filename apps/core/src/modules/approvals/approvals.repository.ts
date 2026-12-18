@@ -19,6 +19,10 @@ export interface ApprovalRecord {
   readonly escalationStep: number;
   readonly expiresAt: Date;
   readonly createdAt: Date;
+  /** The action's input, as the tool was asked to run it. */
+  readonly input?: unknown;
+  readonly toolState?: string;
+  readonly toolError?: string | null;
 }
 
 type Row = {
@@ -35,10 +39,12 @@ type Row = {
   escalationStep: number;
   expiresAt: Date;
   createdAt: Date;
-  toolCall: { toolId: string };
+  toolCall: { toolId: string; input: unknown; state: string; error: string | null };
 };
 
-const include = { toolCall: { select: { toolId: true } } } as const;
+const include = {
+  toolCall: { select: { toolId: true, input: true, state: true, error: true } },
+} as const;
 
 const toRecord = (r: Row): ApprovalRecord => ({
   id: r.id,
@@ -55,7 +61,48 @@ const toRecord = (r: Row): ApprovalRecord => ({
   escalationStep: r.escalationStep,
   expiresAt: r.expiresAt,
   createdAt: r.createdAt,
+  input: r.toolCall.input,
+  toolState: r.toolCall.state,
+  toolError: r.toolCall.error,
 });
+
+/** "fromAddress" → "From address": a field name as a person would say it. */
+const labelOf = (key: string) => {
+  const words = key
+    .replace(/[_-]+/g, ' ')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .trim()
+    .toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+const textOf = (v: unknown): string | null => {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  if (Array.isArray(v) && v.every((x) => typeof x !== 'object' || x === null))
+    return v.length ? v.join(', ') : null;
+  return JSON.stringify(v, null, 2);
+};
+
+/** The action's fields, in full, for the owner to read before deciding. */
+export function detailsOf(input: unknown): { label: string; value: string }[] {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    const v = textOf(input);
+    return v ? [{ label: 'Details', value: v }] : [];
+  }
+  return Object.entries(input as Record<string, unknown>).flatMap(([k, v]) => {
+    const value = textOf(v);
+    return value ? [{ label: labelOf(k), value: value.slice(0, 20_000) }] : [];
+  });
+}
+
+const outcomeOf = (a: ApprovalRecord): string | null =>
+  a.toolState === 'Succeeded'
+    ? 'Done'
+    : a.toolState === 'Failed'
+      ? `Failed: ${a.toolError ?? 'unknown error'}`
+      : null;
 
 export const toApprovalDto = (a: ApprovalRecord): ApprovalDto => ({
   id: a.id,
@@ -68,6 +115,8 @@ export const toApprovalDto = (a: ApprovalRecord): ApprovalDto => ({
   needsConfirmation: needsScreenConfirmation(a.riskTier),
   createdAt: a.createdAt.toISOString(),
   expiresAt: a.expiresAt.toISOString(),
+  details: detailsOf(a.input),
+  outcome: outcomeOf(a),
 });
 
 @Injectable()

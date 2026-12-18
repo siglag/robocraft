@@ -11,6 +11,8 @@ import type {
   MarketEntryDto,
   MarketEntryInput,
   MarketEntryPatch,
+  MarketEventDto,
+  MarketEventInput,
   MarketKind,
   MeDto,
   MemoryDto,
@@ -26,6 +28,8 @@ import type {
   StockItemDto,
   StockItemInput,
   StockItemPatch,
+  TalkStyleDto,
+  TalkStyleInput,
   VaultEntryDto,
   VaultEntryInput,
   VoiceSettings,
@@ -144,6 +148,11 @@ export function createApi(options: ApiOptions) {
       call<MemoryDto>('PATCH', `/memories/${id}`, body),
     forgetMemory: (id: string) => call<void>('DELETE', `/memories/${id}`),
     voiceSettings: () => call<VoiceSettings>('GET', '/settings/voice'),
+    /** How Friday talks to the signed-in person. */
+    talkStyle: () => call<TalkStyleDto>('GET', '/settings/style'),
+    setTalkStyle: (body: TalkStyleInput) => call<TalkStyleDto>('PUT', '/settings/style', body),
+    relearnTalkStyle: () => call<TalkStyleDto>('POST', '/settings/style/learn'),
+    forgetTalkStyle: () => call<TalkStyleDto>('DELETE', '/settings/style/learned'),
     setVoiceSettings: (body: VoiceSettingsInput) =>
       call<VoiceSettings>('PUT', '/settings/voice', body),
     me: () => call<MeDto>('GET', '/me'),
@@ -179,6 +188,10 @@ export function createApi(options: ApiOptions) {
       call<{ everyMinutes: number | null }>('POST', '/autonomy/inbox-watch', { everyMinutes }),
     checkInbox: () => call<{ new: number }>('POST', '/autonomy/inbox-watch/check'),
     removeRoutine: (id: string) => call<void>('DELETE', `/autonomy/routines/${id}`),
+    /** What happened with a client, lead or competitor, newest first. */
+    marketEvents: (id: string) => call<MarketEventDto[]>('GET', `/market/${id}/events`),
+    addMarketEvent: (id: string, body: MarketEventInput) =>
+      call<MarketEventDto>('POST', `/market/${id}/events`, body),
     market: (kind?: MarketKind, q?: string) => {
       const params = new URLSearchParams();
       if (kind) params.set('kind', kind);

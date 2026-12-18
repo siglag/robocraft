@@ -15,3 +15,21 @@ export const MemoryDto = z.object({
   updatedAt: z.string(),
 });
 export type MemoryDto = z.infer<typeof MemoryDto>;
+
+/**
+ * How one person talks and wants to be talked to, in their account: what Friday learned from their
+ * messages, and what they wrote themselves. Friday talks to them, and writes in their name, this way.
+ */
+export const TalkStyleDto = z.object({
+  /** Friday's notes from their own messages, one per line. */
+  learned: z.string(),
+  /** In their own words (Settings). Wins over what was learned. */
+  custom: z.string(),
+  learnedAt: z.iso.datetime().nullable(),
+  /** Their messages Friday has seen since it last learned; it learns again every so often. */
+  newMessages: z.number(),
+});
+export type TalkStyleDto = z.infer<typeof TalkStyleDto>;
+
+export const TalkStyleInput = z.object({ custom: z.string().trim().max(2000) });
+export type TalkStyleInput = z.infer<typeof TalkStyleInput>;

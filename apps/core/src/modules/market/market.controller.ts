@@ -2,6 +2,7 @@ import {
   MarketDiscoverInput,
   MarketEntryInput,
   MarketEntryPatch,
+  MarketEventInput,
   MarketKind,
 } from '@friday/contracts';
 import {
@@ -42,6 +43,22 @@ export class MarketController {
   @Get(':id')
   get(@Param('id', UuidPipe) id: string) {
     return this.market.get(id);
+  }
+
+  /** What happened with them, newest first. */
+  @Get(':id/events')
+  events(@Param('id', UuidPipe) id: string) {
+    return this.market.events(id);
+  }
+
+  @Post(':id/events')
+  @Roles('owner', 'manager')
+  addEvent(
+    @Param('id', UuidPipe) id: string,
+    @Body(new ZodPipe(MarketEventInput)) body: MarketEventInput,
+    @CurrentPrincipal() p: Principal,
+  ) {
+    return this.market.addEvent(id, body, actor(p));
   }
 
   @Post()

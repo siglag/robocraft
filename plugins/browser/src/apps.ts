@@ -109,6 +109,72 @@ export function lastMessages(browser: BrowserPort, limit: number): Promise<strin
   return browser.texts({ selector: WA.rows }, limit);
 }
 
+type ChatRow = Record<string, string | null>;
+
+/** The parts of a message row: its id, text, "[time, date] Name: " and which side's tail. */
+const ROW_PARTS = {
+  id: { selector: '[data-id]', attribute: 'data-id' },
+  text: {},
+  meta: { selector: '[data-pre-plain-text]', attribute: 'data-pre-plain-text' },
+  tail: { selector: '[data-icon="tail-out"], [data-icon="tail-in"]', attribute: 'data-icon' },
+} as const;
+
+/**
+ * Up to `limit` of the open chat's latest messages, oldest first, each as
+ * "[time, date] Name: text" (or "Owner:" / "Them:" when WhatsApp doesn't say who). WhatsApp only
+ * draws the messages on screen, so this scrolls up a screen at a time and keeps each message as it
+ * goes by, until it has enough or the chat has no older ones.
+ */
+export async function readChat(browser: BrowserPort, limit: number): Promise<string[]> {
+  if (!browser.extract || !browser.scroll) return lastMessages(browser, limit);
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const seen = new Map<string, ChatRow>();
+  const collect = async () => {
+    const rows = await browser.extract?.({ selector: WA.rows }, 100_000, ROW_PARTS);
+    const order: string[] = [];
+    for (const r of rows ?? []) {
+      if (!r.id) continue;
+      order.push(r.id);
+      // Keep the version drawn on screen: off screen, a row's text is empty.
+      if (!seen.has(r.id) || (r.text && !seen.get(r.id)?.text)) seen.set(r.id, r);
+    }
+    return order;
+  };
+  // A chat that just opened fills in over a second or so: wait until it stops growing.
+  let order = await collect();
+  for (let i = 0; i < 8; i++) {
+    await pause(500);
+    const now = await collect();
+    if (now.length === order.length && now.length > 0) break;
+    order = now;
+  }
+  await browser.scroll({ selector: WA.rows }, 'bottom');
+  let stuck = 0;
+  const written = () => [...seen.values()].filter((r) => r.text).length;
+  for (let round = 0; written() < limit && stuck < 4 && round < 300; round++) {
+    const moved = await browser.scroll({ selector: WA.rows }, 'up');
+    // At the top WhatsApp fetches older messages; give it a moment.
+    await pause(moved ? 350 : 1200);
+    const before = written();
+    order = await collect();
+    stuck = moved || written() > before ? 0 : stuck + 1;
+  }
+  // Back to the newest messages, where the owner expects the chat to be.
+  await browser.scroll({ selector: WA.rows }, 'bottom');
+
+  let side = '';
+  const lines: string[] = [];
+  for (const id of order) {
+    const r = seen.get(id);
+    if (!r) continue;
+    if (r.tail) side = r.tail === 'tail-out' ? 'Owner' : 'Them';
+    if (!r.text) continue;
+    const head = r.meta?.trim() || (side ? `${side}:` : '');
+    lines.push(`${head} ${r.text}`.trim());
+  }
+  return lines.slice(-limit);
+}
+
 // ── webmail ───────────────────────────────────────────────────────────────
 
 export type Webmail = 'gmail' | 'outlook' | 'outlook-work';
