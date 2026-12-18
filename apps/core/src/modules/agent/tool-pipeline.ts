@@ -8,7 +8,7 @@ import {
 import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { Ports } from '../../platform/adapters.js';
-import { OwnAddresses } from '../../platform/agent-extensions.js';
+import { OwnAddresses, ToolEvents } from '../../platform/agent-extensions.js';
 import { PrismaService } from '../../platform/prisma.service.js';
 import { ApprovalsService } from '../approvals/approvals.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -64,6 +64,7 @@ export class ToolPipeline {
     private readonly prisma: PrismaService,
     private readonly ports: Ports,
     private readonly own: OwnAddresses,
+    private readonly events: ToolEvents,
   ) {}
 
   /** A message to the owner's own WhatsApp, email or Discord is a note to them, not one in their name. */
@@ -213,6 +214,19 @@ export class ToolPipeline {
         this.#log.warn(`${tool.id} returned output that doesn't match its schema`);
       await this.tasks.finishToolCall(tc.id, 'Succeeded', output);
       await this.audit.record('tool.succeeded', { toolId: tool.id, toolCallId: tc.id }, 'friday');
+      const summary = await this.#safe(
+        () => tool.describe?.(input, ctx) ?? Promise.resolve(tool.id),
+        tool.id,
+      );
+      await this.events.done({
+        tenantId: ctx.tenantId,
+        memberId: ctx.memberId,
+        toolId: tool.id,
+        risk: tool.risk,
+        input,
+        output,
+        summary,
+      });
       return { kind: 'result', output };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
