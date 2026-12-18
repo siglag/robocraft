@@ -5,6 +5,9 @@ import {
   type MarketEntryDto,
   MarketEntryInput,
   type MarketEntryPatch,
+  type MarketEventDto,
+  MarketEventInput,
+  MarketEventKind,
   MarketKind,
 } from '@friday/contracts';
 import {
@@ -17,7 +20,13 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import { Ports } from '../../platform/adapters.js';
-import { ContextContributors, ToolCatalog } from '../../platform/agent-extensions.js';
+import {
+  addressKey,
+  ContextContributors,
+  ToolCatalog,
+  type ToolDone,
+  ToolEvents,
+} from '../../platform/agent-extensions.js';
 import { RealtimeHub } from '../../platform/realtime-hub.js';
 import { TenantContext } from '../../platform/tenant-context.js';
 import { TaskRepository } from '../agent/task.repository.js';
@@ -93,11 +102,45 @@ export class MarketService implements OnModuleInit {
     private readonly contributors: ContextContributors,
     private readonly tasks: TaskRepository,
     private readonly tenancy: TenancyService,
+    private readonly toolEvents: ToolEvents,
   ) {}
 
   onModuleInit(): void {
     this.#registerTools();
     this.contributors.register(25, () => this.#context());
+    this.toolEvents.on((done) => this.#logMessage(done));
+  }
+
+  async events(id: string): Promise<MarketEventDto[]> {
+    await this.get(id);
+    return this.repo.events(id, 200);
+  }
+
+  async addEvent(id: string, input: MarketEventInput, actor: string): Promise<MarketEventDto> {
+    await this.get(id);
+    const { kind, text } = MarketEventInput.parse(input);
+    const ev = await this.repo.addEvent(id, kind, text, 'owner');
+    await this.audit.record('market.logged', { id, kind }, actor);
+    await this.#changed();
+    return ev;
+  }
+
+  /**
+   * Friday sent something to a saved client, lead or competitor (WhatsApp, email, Discord…): put it
+   * in their history, so what was said to whom is never lost.
+   */
+  async #logMessage(done: ToolDone): Promise<void> {
+    if (done.risk !== 'T1_MESSAGE') return;
+    const to = (done.input as { to?: unknown } | null)?.to;
+    if (typeof to !== 'string') return;
+    const keys = to
+      .split(/[,;]/)
+      .map((t) => addressKey(t))
+      .filter(Boolean);
+    const matches = await this.repo.byAddress(done.tenantId, keys, addressKey);
+    for (const m of matches)
+      await this.repo.addEvent(m.id, 'message', done.summary, 'auto', done.tenantId);
+    if (matches.length) await this.#changed();
   }
 
   list(kind?: MarketKind, query?: string): Promise<MarketEntryDto[]> {
@@ -203,6 +246,7 @@ export class MarketService implements OnModuleInit {
       title: 'Market',
       lines: [
         `Saved: ${counts.client} clients, ${counts.lead} leads, ${counts.competitor} competitors. Look them up with market.search before answering about one.`,
+        'Each one has a history. Before you contact a client or lead, or answer about how things stand with them, read it (market.history). After something happens with them (a call, an order, a payment, a promise, a complaint, what you agreed), log it in a line (market.log). Messages you send to their saved number or email are logged on their own.',
         ...(competitors.length
           ? [
               `Competitors: ${competitors.slice(0, 15).join(', ')}${competitors.length > 15 ? ', …' : ''}.`,
@@ -244,6 +288,50 @@ export class MarketService implements OnModuleInit {
           );
           return { entries, total: all.length };
         },
+      }),
+    );
+
+    this.tools.register(
+      defineTool({
+        id: 'market.history',
+        description:
+          "A client's, lead's or competitor's full record: their details, notes, and everything that happened with them (messages, calls, orders, payments, notes), newest first.",
+        risk: 'T0_READ',
+        latency: 'fast',
+        input: z.object({
+          kind: MarketKind.optional(),
+          name: z.string().min(1).max(120),
+          limit: z.number().int().min(1).max(200).default(30),
+        }),
+        output: z.object({ entry: z.unknown(), history: z.array(z.unknown()) }),
+        run: async ({ kind, name, limit }) => {
+          const e = await this.#find(name, kind);
+          return { entry: e, history: await this.repo.events(e.id, limit) };
+        },
+      }),
+    );
+
+    this.tools.register(
+      defineTool({
+        id: 'market.log',
+        description:
+          "Add a line to a client's, lead's or competitor's history: what happened or was agreed (a call, an order, a payment, a promise, a complaint, a note). One event per call, in plain words with the details that matter (amounts, dates, what they asked).",
+        risk: 'T1_REVERSIBLE',
+        latency: 'fast',
+        input: z.object({
+          kind: MarketKind.optional(),
+          name: z.string().min(1).max(120),
+          event: MarketEventKind.default('note'),
+          text: z.string().min(1).max(4000),
+        }),
+        output: z.object({ logged: z.literal(true), name: z.string() }),
+        run: async ({ kind, name, event, text }) => {
+          const e = await this.#find(name, kind);
+          await this.repo.addEvent(e.id, event, text, 'friday');
+          await this.#changed();
+          return { logged: true as const, name: e.name };
+        },
+        describe: async ({ name, text }) => `Note for ${name}: ${clip(text, 120)}`,
       }),
     );
 
@@ -315,6 +403,25 @@ export class MarketService implements OnModuleInit {
           `Look for new ${kind === 'competitor' ? 'competitors' : 'clients'}${brief ? `: ${brief}` : ''}`,
       }),
       (task) => task.origin !== 'trigger',
+    );
+  }
+
+  /** By name: exact first, then the only partial match. */
+  async #find(name: string, kind?: MarketKind): Promise<MarketEntryDto> {
+    for (const k of kind ? [kind] : (['client', 'lead', 'competitor'] as const)) {
+      const e = await this.repo.byName(k, name);
+      if (e) return e;
+    }
+    const close = (await this.repo.list(kind, name, 5)).filter((e) =>
+      e.name.toLowerCase().includes(name.trim().toLowerCase()),
+    );
+    if (close.length === 1 && close[0]) return close[0];
+    if (close.length > 1)
+      throw new Error(
+        `Several match "${name}": ${close.map((e) => e.name).join(', ')}. Use the full name.`,
+      );
+    throw new Error(
+      `No client, lead or competitor called "${name}". Save them first with market.save.`,
     );
   }
 

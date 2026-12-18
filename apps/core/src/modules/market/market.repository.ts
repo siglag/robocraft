@@ -2,6 +2,8 @@ import {
   type MarketEntryDto,
   type MarketEntryInput,
   type MarketEntryPatch,
+  type MarketEventDto,
+  type MarketEventKind,
   MarketFact,
   type MarketKind,
 } from '@friday/contracts';
@@ -168,6 +170,50 @@ export class MarketRepository {
     return r.count > 0;
   }
 
+  /** A client's history, newest first. */
+  async events(entryId: string, limit = 50): Promise<MarketEventDto[]> {
+    const rows = await this.prisma.db.marketEvent.findMany({
+      where: { entryId, tenantId: this.tenant.tenantId },
+      orderBy: { at: 'desc' },
+      take: limit,
+    });
+    return rows.map(eventDto);
+  }
+
+  async addEvent(
+    entryId: string,
+    kind: MarketEventKind,
+    text: string,
+    source: MarketEventDto['source'],
+    tenantId = this.tenant.tenantId,
+  ): Promise<MarketEventDto> {
+    const row = await this.prisma.db.marketEvent.create({
+      data: { tenantId, entryId, kind, text: text.trim().slice(0, 4000), source },
+    });
+    // Touch the entry so the most recently active clients list first.
+    await this.prisma.db.marketEntry.updateMany({
+      where: { id: entryId, tenantId },
+      data: { updatedAt: new Date() },
+    });
+    return eventDto(row);
+  }
+
+  /** Entries with any of these phone numbers or emails (compared by `key`). */
+  async byAddress(
+    tenantId: string,
+    keys: readonly string[],
+    key: (raw: string) => string,
+  ): Promise<{ id: string; name: string }[]> {
+    if (keys.length === 0) return [];
+    const rows = await this.prisma.db.marketEntry.findMany({
+      where: { tenantId, OR: [{ phone: { not: null } }, { email: { not: null } }] },
+      select: { id: true, name: true, phone: true, email: true },
+    });
+    return rows.filter(
+      (r) => (r.phone && keys.includes(key(r.phone))) || (r.email && keys.includes(key(r.email))),
+    );
+  }
+
   async memberIds(): Promise<string[]> {
     const rows = await this.prisma.db.member.findMany({
       where: { tenantId: this.tenant.tenantId },
@@ -178,6 +224,20 @@ export class MarketRepository {
 }
 
 const Facts = z.array(MarketFact).catch([]);
+
+const eventDto = (r: {
+  id: string;
+  kind: string;
+  text: string;
+  source: string;
+  at: Date;
+}): MarketEventDto => ({
+  id: r.id,
+  kind: r.kind as MarketEventKind,
+  text: r.text,
+  source: r.source as MarketEventDto['source'],
+  at: r.at.toISOString(),
+});
 
 export function toDto(r: Row): MarketEntryDto {
   return {
