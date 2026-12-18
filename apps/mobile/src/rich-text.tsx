@@ -1,6 +1,18 @@
 import type { ReactNode } from 'react';
 import { Linking, ScrollView, Text, type TextStyle, View } from 'react-native';
+import { Photo, useFileUri, useViewer } from './media';
 import { font, radius, theme as t, type } from './theme';
+
+/** A picture Friday put in its words, shown in place; tap for full screen. */
+function ReplyPhoto({ src, alt }: { src: string; alt: string }) {
+  const uri = useFileUri()(src);
+  const view = useViewer();
+  const picture = {
+    uri,
+    name: alt || decodeURIComponent(src.split('?')[0]?.split('/').pop() ?? ''),
+  };
+  return <Photo picture={picture} onPress={() => view([picture], 0)} />;
+}
 
 /**
  * The Markdown Friday writes, drawn natively: headings, **bold**, *italic*, `code`, links,
@@ -17,6 +29,7 @@ type Block =
   | { kind: 'quote'; text: string }
   | { kind: 'code'; text: string }
   | { kind: 'table'; rows: string[][] }
+  | { kind: 'img'; alt: string; src: string }
   | { kind: 'hr' };
 
 function parse(src: string): Block[] {
@@ -53,6 +66,13 @@ function parse(src: string): Block[] {
     }
     if (!line.trim()) {
       flush();
+      continue;
+    }
+    // A picture on a line of its own: a web address, or a file Friday keeps (/files/…).
+    const img = /^\s*!\[([^\]]*)\]\((https:\/\/\S+|\/files\/\S+)\)\s*$/.exec(line);
+    if (img) {
+      flush();
+      out.push({ kind: 'img', alt: img[1] ?? '', src: img[2] ?? '' });
       continue;
     }
     const h = /^(#{1,4})\s+(.*)$/.exec(line);
@@ -96,6 +116,8 @@ function blocks(src: string, style?: TextStyle): ReactNode[] {
     switch (b.kind) {
       case 'p':
         return <Inline key={key} text={b.text} style={style} />;
+      case 'img':
+        return <ReplyPhoto key={key} src={b.src} alt={b.alt} />;
       case 'h':
         return (
           <Inline
