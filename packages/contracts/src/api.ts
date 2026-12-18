@@ -95,6 +95,10 @@ export const ApprovalDto = z.object({
   needsConfirmation: z.boolean(),
   createdAt: z.iso.datetime(),
   expiresAt: z.iso.datetime(),
+  /** Everything Friday asks to do, in full: each field of the action (To, Text, Files…). */
+  details: z.array(z.object({ label: z.string(), value: z.string() })).optional(),
+  /** Once decided: what happened when it ran (done, or the error). */
+  outcome: z.string().nullable().optional(),
 });
 export type ApprovalDto = z.infer<typeof ApprovalDto>;
 
