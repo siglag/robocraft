@@ -420,7 +420,7 @@ export class OnboardingService implements OnModuleInit, OnApplicationBootstrap {
       );
     } else if (active && p.state !== 'Essentials') {
       lines.unshift(
-        'You are still getting to know this person. Help with whatever they ask first. If the conversation is calm, ask one of the next questions at the end of your reply.',
+        "You are still getting to know this person. Help with whatever they ask first. Now and then, when the conversation is calm and you haven't asked one recently, ask one of the next questions after your answer. Never ask in two replies in a row, never ask one they skipped or ignored again in the same conversation, and never when they are busy with a task.",
       );
     } else {
       lines.unshift(
@@ -493,7 +493,7 @@ const LABELS: Record<string, string> = {
   'tools.watch':
     'How often to check WhatsApp, email and Discord for new messages (minutes, or off)',
   'tools.watchRules': 'What to do with new messages',
-  'member.name': 'Call them',
+  'member.name': 'Their name (use it rarely)',
   'member.language': 'Language',
   'member.humor': 'Humor',
   'member.quietHours': 'Do not contact them',
