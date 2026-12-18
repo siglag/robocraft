@@ -1,5 +1,11 @@
 import type { ApprovalDto } from '@friday/contracts';
-import { CheckIcon as Check, ClockIcon as Clock, XIcon as X } from '@phosphor-icons/react';
+import {
+  CaretDownIcon as CaretDown,
+  CheckIcon as Check,
+  ClockIcon as Clock,
+  XIcon as X,
+} from '@phosphor-icons/react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { HoldButton } from './HoldButton';
@@ -43,6 +49,8 @@ export function ApprovalCard({
   onConfirm?: (d: 'approve' | 'reject') => void;
 }) {
   const open = !['Approved', 'Rejected', 'Expired'].includes(approval.state);
+  const [expanded, setExpanded] = useState(false);
+  const details = approval.details ?? [];
   const confirming = approval.state === 'Confirming';
   const amount = money(approval.amount, approval.currency);
   const decide = confirming ? onConfirm : onDecide;
@@ -90,9 +98,53 @@ export function ApprovalCard({
         </span>
       </div>
 
-      <p className="mt-3 text-base leading-snug font-medium text-balance" dir="auto">
-        {approval.summary}
-      </p>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((v) => !v)}
+        className="group mt-3 flex w-full items-start gap-2 rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="flex-1 text-base leading-snug font-medium text-balance" dir="auto">
+          {approval.summary}
+        </span>
+        {details.length > 0 && (
+          <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
+            {expanded ? 'Less' : 'Details'}
+            <CaretDown
+              aria-hidden
+              className={cn('size-3.5 transition-transform', expanded && 'rotate-180')}
+            />
+          </span>
+        )}
+      </button>
+      {expanded && details.length > 0 && (
+        <dl className="mt-3 border-t border-border/60">
+          {details.map((d) => (
+            <div
+              key={d.label}
+              className="grid gap-1 border-b border-border/60 py-3 sm:grid-cols-[8rem_1fr] sm:gap-4"
+            >
+              <dt className="text-xs font-medium text-muted-foreground">{d.label}</dt>
+              <dd className="text-sm break-words whitespace-pre-wrap" dir="auto">
+                {d.value}
+              </dd>
+            </div>
+          ))}
+          {approval.outcome && (
+            <div className="grid gap-1 py-3 sm:grid-cols-[8rem_1fr] sm:gap-4">
+              <dt className="text-xs font-medium text-muted-foreground">Result</dt>
+              <dd
+                className={cn(
+                  'text-sm break-words whitespace-pre-wrap',
+                  approval.outcome.startsWith('Failed') && 'text-destructive',
+                )}
+              >
+                {approval.outcome}
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
       {amount && (
         <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{amount}</p>
       )}
