@@ -113,6 +113,9 @@ function LiveCall() {
           >
             {status}
           </Text>
+          {call.note && call.lines.length > 0 && (
+            <Text style={[type.footnote, { color: t.bad }]}>{call.note}</Text>
+          )}
         </View>
       </View>
 
