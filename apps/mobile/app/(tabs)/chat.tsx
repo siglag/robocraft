@@ -1,26 +1,43 @@
 import {
   type ChatState,
   chatReducer,
-  elapsed,
   emptyChat,
   type LiveTurn,
   liveStatus,
   type TimelineItem,
   timeline,
 } from '@friday/api-client';
-import type { MessageDto } from '@friday/contracts';
+import type { MessageDto, SendMode } from '@friday/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUp, Square } from 'lucide-react-native';
+import {
+  ArrowUp,
+  Clock,
+  CornerDownRight,
+  Info,
+  RotateCcw,
+  Share2,
+  Square,
+} from 'lucide-react-native';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { AppState, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Alert,
+  AppState,
+  FlatList,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useClient, useServerEvents } from '../../src/client';
 import { haptic } from '../../src/haptics';
 import { RichText } from '../../src/rich-text';
-import { radius, theme as t, type } from '../../src/theme';
-import { IconButton, Mark, Press, Screen } from '../../src/ui';
-import { useNow, WorkLog } from '../../src/work-log';
+import { font, radius, theme as t, type } from '../../src/theme';
+import { Press, Screen } from '../../src/ui';
+import { Shimmer, TurnWork } from '../../src/work-log';
 
 const uuid = () =>
   'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -83,10 +100,23 @@ function useChat(threadId: string) {
   });
 
   const post = useCallback(
-    (text: string) => {
+    (text: string, mode?: SendMode) => {
       const clientId = uuid();
-      if (!send({ type: 'message.send', threadId, clientMessageId: clientId, text })) return false;
-      dispatch({ type: 'sending', clientId, text, at: new Date().toISOString() });
+      const sent = send({
+        type: 'message.send',
+        threadId,
+        clientMessageId: clientId,
+        text,
+        ...(mode ? { mode } : {}),
+      });
+      if (!sent) return false;
+      dispatch({
+        type: 'sending',
+        clientId,
+        text,
+        at: new Date().toISOString(),
+        ...(mode ? { mode } : {}),
+      });
       return true;
     },
     [send, threadId],
@@ -108,42 +138,57 @@ export default function Chat() {
   const [text, setText] = useState('');
   const live = state.live;
 
-  const submit = (body = text.trim()) => {
+  const submit = (mode?: SendMode, body = text.trim()) => {
     if (!body || !threadId) return;
-    if (post(body)) {
+    if (post(body, mode)) {
       haptic.tick();
       setText('');
     }
   };
+  /** Long-press on Send while Friday works: choose how the message lands. */
+  const chooseMode = () => {
+    if (!live || !text.trim()) return;
+    haptic.firm();
+    Alert.alert('Send while Friday works', undefined, [
+      { text: 'Steer now', onPress: () => submit('steer') },
+      { text: 'Queue: after this turn', onPress: () => submit('queue') },
+      { text: 'Restart turn with this', style: 'destructive', onPress: () => submit('restart') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
 
-  // Newest first: the list is inverted so it opens at the latest message, with no jump.
-  const data = [...timeline(state)].reverse();
-  const empty = loaded && data.length === 0;
-  const canSend = connected && !!text.trim();
+  const items = timeline(state);
+  // Waiting messages sit above the composer; the feed shows the conversation.
+  const waiting = items.filter(
+    (i): i is Extract<TimelineItem, { kind: 'outgoing' }> =>
+      i.kind === 'outgoing' && i.state === 'queued',
+  );
+  const feed = items.filter((i) => !(i.kind === 'outgoing' && i.state === 'queued')).reverse();
+  const empty = loaded && items.length === 0;
+  const hasText = !!text.trim();
 
   return (
     <Screen>
       <KeyboardAvoidingView behavior="padding" automaticOffset style={{ flex: 1 }}>
         {empty ? (
-          <Welcome onPick={submit} disabled={!connected} />
+          <Welcome onPick={(s) => submit(undefined, s)} disabled={!connected} />
         ) : (
           <FlatList
             inverted
-            data={data}
+            data={feed}
             keyExtractor={(i) => i.key}
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12, gap: 18 }}
-            renderItem={({ item }) => <Row item={item} />}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 }}
+            renderItem={({ item, index }) => (
+              <Row item={item} nextIsUser={isUser(feed[index - 1])} />
+            )}
           />
         )}
+
         <View style={styles.composerBar}>
-          {live && <WorkingBar turn={live} onStop={stop} />}
-          {state.error && !live && (
-            <Text style={[type.footnote, { color: t.bad, paddingHorizontal: 6 }]}>
-              {state.error}
-            </Text>
-          )}
+          {waiting.length > 0 && <Queue items={waiting} />}
+          {state.error && !live && <Text style={styles.error}>{state.error}</Text>}
           <View style={styles.composer}>
             <TextInput
               value={text}
@@ -153,35 +198,40 @@ export default function Chat() {
                 !connected
                   ? 'Reconnecting…'
                   : live
-                    ? 'Add something while Friday works'
-                    : 'Message Friday'
+                    ? 'Steer Friday, or hold send for more'
+                    : 'Ask Friday anything'
               }
-              placeholderTextColor={t.faint}
+              placeholderTextColor={t.muted}
               selectionColor={t.brand}
               cursorColor={t.brand}
               style={styles.input}
               testID="composer"
             />
-            {live && !text.trim() ? (
-              <IconButton
-                icon={Square}
+            {live && !hasText ? (
+              <RoundButton
                 label="Stop Friday"
-                kind="secondary"
-                size={34}
+                kind="danger"
                 disabled={!connected || live.stopping}
                 onPress={stop}
                 testID="stop"
-              />
+              >
+                <Square size={14} color={t.bad} fill={t.bad} />
+              </RoundButton>
             ) : (
-              <IconButton
-                icon={ArrowUp}
+              <RoundButton
                 label={live ? 'Send to Friday while it works' : 'Send'}
-                kind={canSend ? 'primary' : 'secondary'}
-                size={34}
-                disabled={!canSend}
+                kind={connected && hasText ? 'primary' : 'off'}
+                disabled={!connected || !hasText}
                 onPress={() => submit()}
+                onLongPress={chooseMode}
                 testID="send"
-              />
+              >
+                <ArrowUp
+                  size={19}
+                  color={connected && hasText ? t.brandInk : t.faint}
+                  strokeWidth={2.4}
+                />
+              </RoundButton>
             )}
           </View>
         </View>
@@ -190,144 +240,165 @@ export default function Chat() {
   );
 }
 
-/** What Friday is doing now, for how long, and Stop. */
-function WorkingBar({ turn, onStop }: { turn: LiveTurn; onStop: () => void }) {
-  const now = useNow(true);
-  const steps = turn.activity.length;
+const isUser = (i: TimelineItem | undefined) =>
+  !!i && (i.kind === 'outgoing' || (i.kind === 'message' && i.message.role === 'user'));
+
+function RoundButton(props: {
+  label: string;
+  kind: 'primary' | 'danger' | 'off';
+  disabled?: boolean;
+  onPress: () => void;
+  onLongPress?: () => void;
+  testID?: string;
+  children: React.ReactNode;
+}) {
+  const bg = props.kind === 'primary' ? t.brand : props.kind === 'danger' ? t.badSoft : t.raised;
+  return (
+    <Press
+      accessibilityLabel={props.label}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      {...(props.onLongPress ? { onLongPress: props.onLongPress, delayLongPress: 350 } : {})}
+      testID={props.testID}
+      scaleTo={0.92}
+      style={[styles.round, { backgroundColor: bg }]}
+    >
+      {props.children}
+    </Press>
+  );
+}
+
+const MODE: Record<SendMode, { icon: typeof Clock; label: string }> = {
+  steer: { icon: CornerDownRight, label: 'Next step' },
+  queue: { icon: Clock, label: 'After this turn' },
+  restart: { icon: RotateCcw, label: 'Restarting' },
+};
+
+/** Messages Friday hasn't taken in yet, and when it will. */
+function Queue({ items }: { items: Extract<TimelineItem, { kind: 'outgoing' }>[] }) {
   return (
     <Animated.View
       entering={FadeIn.duration(160)}
-      style={styles.working}
-      accessibilityRole="summary"
+      exiting={FadeOut.duration(120)}
+      layout={LinearTransition.duration(180)}
+      style={styles.queue}
     >
-      <View style={styles.liveDot} />
-      <Text
-        numberOfLines={1}
-        style={[type.footnote, { color: t.ink, fontWeight: '600', flexShrink: 1 }]}
-      >
-        {liveStatus(turn)}…
+      <Text style={styles.queueTitle}>
+        {items.length} queued {items.length === 1 ? 'message' : 'messages'}
       </Text>
-      <Text style={[type.footnote, { color: t.muted }]}>
-        {elapsed(now - Date.parse(turn.startedAt))}
-        {steps ? ` · ${steps} ${steps === 1 ? 'step' : 'steps'}` : ''}
-      </Text>
-      <Press onPress={onStop} disabled={turn.stopping} style={styles.stop}>
-        <Text style={[type.footnote, { color: t.ink, fontWeight: '600' }]}>
-          {turn.stopping ? 'Stopping…' : 'Stop'}
-        </Text>
-      </Press>
+      {items.slice(-3).map((i) => {
+        const m = MODE[i.mode];
+        return (
+          <View key={i.key} style={styles.queueRow}>
+            <m.icon size={13} color={t.muted} />
+            <Text numberOfLines={1} style={styles.queueText}>
+              {i.text}
+            </Text>
+            <Text style={styles.queueMode}>{m.label}</Text>
+          </View>
+        );
+      })}
     </Animated.View>
   );
 }
 
-function Row({ item }: { item: TimelineItem }) {
+function Row({ item, nextIsUser }: { item: TimelineItem; nextIsUser: boolean }) {
   if (item.kind === 'live') return <LiveReply turn={item.turn} />;
-  if (item.kind === 'outgoing') return <Outgoing text={item.text} state={item.state} />;
-  return <Message message={item.message} />;
+  if (item.kind === 'outgoing')
+    return (
+      <UserBubble
+        text={item.text}
+        meta={item.state === 'failed' ? 'Not sent' : 'Sending…'}
+        failed={item.state === 'failed'}
+        faded={item.state === 'sending'}
+        grouped={nextIsUser}
+      />
+    );
+  return <Message message={item.message} grouped={nextIsUser} />;
 }
 
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
-function Message({ message: m }: { message: MessageDto }) {
+function UserBubble(props: {
+  text: string;
+  meta: string;
+  grouped: boolean;
+  faded?: boolean;
+  failed?: boolean;
+}) {
+  return (
+    <Animated.View
+      entering={FadeIn.duration(160)}
+      style={{ alignItems: 'flex-end', marginBottom: props.grouped ? 6 : 14 }}
+    >
+      <View
+        style={[
+          styles.bubble,
+          props.faded && { opacity: 0.6 },
+          props.failed && { borderWidth: 1, borderColor: t.bad },
+        ]}
+      >
+        <Text style={styles.bubbleText} selectable>
+          {props.text}
+        </Text>
+      </View>
+      <Text style={[styles.meta, { marginRight: 2 }, props.failed && { color: t.bad }]}>
+        {props.meta}
+      </Text>
+    </Animated.View>
+  );
+}
+
+function Message({ message: m, grouped }: { message: MessageDto; grouped: boolean }) {
   if (m.role === 'notice')
     return (
       <View style={styles.notice}>
-        <Text style={[type.footnote, { color: t.muted, textAlign: 'center' }]}>{m.text}</Text>
+        <Info size={13} color={t.muted} />
+        <Text style={styles.noticeText}>{m.text}</Text>
       </View>
     );
   if (m.role === 'user')
-    return (
-      <View style={{ alignItems: 'flex-end', gap: 3 }}>
-        <View style={styles.mine}>
-          <Text style={[type.body, { color: t.brandInk }]} selectable>
-            {m.text}
-          </Text>
-        </View>
-        <Text style={[type.caption, { color: t.faint }]}>{time(m.createdAt)}</Text>
-      </View>
-    );
-  // Friday's words sit on the page, full width, like a person writing to you.
+    return <UserBubble text={m.text} meta={time(m.createdAt)} grouped={grouped} />;
+  // Friday's words sit on the page, full width; its work folds above them.
   return (
-    <View>
-      <WorkLog activity={m.activity ?? []} durationMs={m.durationMs} />
+    <View style={styles.assistant}>
+      <TurnWork activity={m.activity ?? []} durationMs={m.durationMs} />
       {!!m.text && <RichText text={m.text} />}
       {m.stopped && (
-        <Text style={[type.footnote, { color: t.muted, marginTop: 4 }]}>
-          {m.text ? 'You stopped Friday here.' : 'You stopped Friday before it answered.'}
+        <Text style={[styles.meta, { marginTop: 6 }]}>
+          {m.text ? 'Stopped' : 'Stopped before answering'}
         </Text>
       )}
-      <Text style={[type.caption, { color: t.faint, marginTop: 4 }]}>{time(m.createdAt)}</Text>
+      <View style={styles.assistantMeta}>
+        <Text style={styles.meta}>{time(m.createdAt)}</Text>
+        {!!m.text && (
+          <Pressable
+            accessibilityLabel="Share reply"
+            hitSlop={10}
+            onPress={() => void Share.share({ message: m.text })}
+            style={({ pressed }) => [styles.metaButton, pressed && { backgroundColor: t.raised }]}
+          >
+            <Share2 size={13} color={t.muted} />
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
 
 function LiveReply({ turn }: { turn: LiveTurn }) {
+  const status = liveStatus(turn);
   return (
-    <View>
-      <WorkLog activity={turn.activity} live />
-      {turn.text ? (
-        <RichText text={`${turn.text} ▍`} />
-      ) : (
-        turn.activity.length === 0 && <Thinking />
-      )}
-    </View>
-  );
-}
-
-function Outgoing({ text, state }: { text: string; state: 'sending' | 'queued' | 'failed' }) {
-  return (
-    <View style={{ alignItems: 'flex-end', gap: 3 }}>
-      <View
-        style={[
-          styles.mine,
-          state === 'queued' && styles.queued,
-          state === 'sending' && { opacity: 0.7 },
-          state === 'failed' && { backgroundColor: t.badSoft },
-        ]}
-      >
-        <Text style={[type.body, { color: state === 'queued' ? t.ink : t.brandInk }]} selectable>
-          {text}
-        </Text>
-      </View>
-      <Text style={[type.caption, { color: state === 'failed' ? t.bad : t.faint }]}>
-        {state === 'queued'
-          ? 'Queued: Friday reads it before its next step'
-          : state === 'failed'
-            ? 'Not sent'
-            : 'Sending…'}
-      </Text>
-    </View>
-  );
-}
-
-/** Friday is working on a reply: three soft dots. Still dots under reduced motion. */
-function Thinking() {
-  const reduced = useReducedMotion();
-  return (
-    <View
-      style={{ flexDirection: 'row', gap: 5, paddingVertical: 10 }}
-      accessibilityLabel="Friday is thinking"
-    >
-      {[0, 160, 320].map((delay) => (
-        <Animated.View
-          key={delay}
-          style={[
-            styles.dot,
-            !reduced && {
-              animationName: {
-                '0%': { opacity: 0.25 },
-                '40%': { opacity: 1 },
-                '80%': { opacity: 0.25 },
-              },
-              animationDuration: 1100,
-              animationDelay: delay,
-              animationIterationCount: 'infinite',
-              animationTimingFunction: 'ease-in-out',
-            },
-          ]}
-        />
-      ))}
+    <View style={styles.assistant}>
+      <TurnWork
+        activity={turn.activity}
+        live
+        startedAt={turn.startedAt}
+        status={turn.text ? undefined : status}
+      />
+      {turn.text ? <RichText text={`${turn.text} ▍`} /> : null}
+      {turn.stopping && <Shimmer style={{ color: t.muted, marginTop: 4 }} text="Stopping" />}
     </View>
   );
 }
@@ -335,15 +406,16 @@ function Thinking() {
 function Welcome({ onPick, disabled }: { onPick: (s: string) => void; disabled: boolean }) {
   return (
     <View style={styles.welcome}>
-      <Mark size={56} />
-      <Text style={[type.largeTitle, { color: t.ink, marginTop: 20 }]}>Hi, I'm Friday</Text>
-      <Text style={[type.callout, { color: t.muted, textAlign: 'center', maxWidth: 300 }]}>
-        Ask me about the business, tell me what to remember, or tap the phone to talk.
-      </Text>
-      <View style={{ gap: 8, marginTop: 24, alignSelf: 'stretch' }}>
+      <View style={{ maxWidth: 320, alignItems: 'center', gap: 8 }}>
+        <Text style={styles.welcomeTitle}>What can Friday do for you?</Text>
+        <Text style={styles.welcomeBody}>
+          Ask about the business, tell it what to remember, or tap the phone to talk.
+        </Text>
+      </View>
+      <View style={{ marginTop: 24, alignSelf: 'stretch' }}>
         {STARTERS.map((s) => (
           <Press key={s} onPress={() => onPick(s)} disabled={disabled} style={styles.starter}>
-            <Text style={[type.callout, { color: t.ink }]}>{s}</Text>
+            <Text style={styles.starterText}>{s}</Text>
           </Press>
         ))}
       </View>
@@ -352,71 +424,94 @@ function Welcome({ onPick, disabled }: { onPick: (s: string) => void; disabled: 
 }
 
 const styles = StyleSheet.create({
-  mine: {
-    alignSelf: 'flex-end',
-    maxWidth: '82%',
-    backgroundColor: t.brand,
+  bubble: {
+    maxWidth: '85%',
+    backgroundColor: t.bubble,
     borderRadius: 20,
-    borderBottomRightRadius: 6,
     paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingVertical: 10,
   },
-  queued: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: t.muted,
+  bubbleText: { ...type.body, lineHeight: 23, color: t.ink },
+  meta: {
+    marginTop: 4,
+    fontFamily: font.medium,
+    fontSize: 12,
+    lineHeight: 16,
+    color: t.muted,
+    fontVariant: ['tabular-nums'],
+  },
+  assistant: { paddingHorizontal: 4, marginBottom: 20 },
+  assistantMeta: { marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   notice: {
-    alignSelf: 'center',
-    maxWidth: '90%',
-    backgroundColor: t.card,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-  },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: t.muted, opacity: 0.25 },
-  composerBar: { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 10, gap: 8 },
-  working: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: t.card,
-    borderColor: t.line,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.md,
-    paddingLeft: 12,
-    paddingRight: 4,
-    paddingVertical: 4,
+    marginBottom: 14,
+    paddingHorizontal: 4,
   },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.brand },
-  stop: {
-    marginLeft: 'auto',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.sm,
-    backgroundColor: t.raised,
-  },
+  noticeText: { ...type.footnote, flex: 1, color: t.muted },
+  composerBar: { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 10, gap: 8 },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 8,
+    backgroundColor: t.composer,
+    borderColor: t.line,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 27,
+    paddingLeft: 18,
+    paddingRight: 7,
+    paddingVertical: 7,
+  },
+  input: { ...type.body, flex: 1, color: t.ink, maxHeight: 140, paddingVertical: 7 },
+  round: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  error: { ...type.footnote, color: t.bad, paddingHorizontal: 8 },
+  queue: {
     backgroundColor: t.card,
     borderColor: t.line,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 24,
-    paddingLeft: 16,
-    paddingRight: 6,
-    paddingVertical: 6,
+    borderRadius: radius.lg,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 6,
   },
-  input: { ...type.body, flex: 1, color: t.ink, maxHeight: 132, paddingVertical: 5 },
-  welcome: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
+  queueTitle: { fontFamily: font.medium, fontSize: 12, color: t.muted },
+  queueRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  queueText: { ...type.callout, fontSize: 14, flex: 1, color: t.ink },
+  queueMode: { fontFamily: font.medium, fontSize: 12, color: t.faint },
+  welcome: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  welcomeTitle: {
+    fontFamily: font.bold,
+    fontSize: 18,
+    lineHeight: 23,
+    color: t.ink,
+    textAlign: 'center',
+  },
+  welcomeBody: {
+    ...type.footnote,
+    fontSize: 14,
+    lineHeight: 20,
+    color: t.muted,
+    textAlign: 'center',
+  },
   starter: {
-    backgroundColor: t.card,
-    borderColor: t.line,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.md,
-    paddingHorizontal: 16,
     paddingVertical: 14,
+    paddingHorizontal: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: t.line,
   },
+  starterText: { ...type.callout, color: t.ink },
 });

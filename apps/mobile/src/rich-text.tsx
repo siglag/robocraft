@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Linking, ScrollView, Text, type TextStyle, View } from 'react-native';
-import { radius, theme as t, type } from './theme';
+import { font, radius, theme as t, type } from './theme';
 
 /**
  * The Markdown Friday writes, drawn natively: headings, **bold**, *italic*, `code`, links,
@@ -103,7 +103,7 @@ function blocks(src: string, style?: TextStyle): ReactNode[] {
             text={b.text}
             style={{
               ...(b.level <= 2 ? type.headline : type.callout),
-              fontWeight: '700',
+              fontFamily: font.bold,
               marginTop: 4,
               ...style,
             }}
@@ -176,7 +176,7 @@ function Table({ rows }: { rows: string[][] }) {
               <View key={ci} style={{ width: 150, paddingHorizontal: 10, paddingVertical: 8 }}>
                 <Inline
                   text={r[ci] ?? ''}
-                  style={{ ...type.footnote, ...(ri === 0 ? { fontWeight: '700' } : {}) }}
+                  style={{ ...type.footnote, ...(ri === 0 ? { fontFamily: font.bold } : {}) }}
                 />
               </View>
             ))}
@@ -199,7 +199,7 @@ function Inline({ text, style }: { text: string; style?: TextStyle }) {
         const k = i;
         if (p.startsWith('**') && p.endsWith('**'))
           return (
-            <Text key={k} style={{ fontWeight: '700' }}>
+            <Text key={k} style={{ fontFamily: font.bold }}>
               {p.slice(2, -2)}
             </Text>
           );
