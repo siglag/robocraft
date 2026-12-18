@@ -12,7 +12,7 @@ import {
 import { type ColorValue, Text, View } from 'react-native';
 import { useCall } from '../../src/call';
 import { useClient, useServerEvents } from '../../src/client';
-import { theme as t, type } from '../../src/theme';
+import { font, theme as t, type } from '../../src/theme';
 import { IconButton } from '../../src/ui';
 
 const icon =
@@ -46,7 +46,7 @@ export default function TabsLayout() {
         tabBarStyle: { backgroundColor: t.paper, borderTopColor: t.line },
         tabBarActiveTintColor: t.ink,
         tabBarInactiveTintColor: t.faint,
-        tabBarLabelStyle: { ...type.caption, fontWeight: '500' },
+        tabBarLabelStyle: { ...type.caption, fontFamily: font.medium },
         tabBarBadgeStyle: { backgroundColor: t.brand, color: t.brandInk, ...type.caption },
         sceneStyle: { backgroundColor: t.paper },
       }}

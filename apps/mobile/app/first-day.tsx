@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useCall } from '../src/call';
 import { useClient } from '../src/client';
-import { useTheme } from '../src/theme';
+import { font, useTheme } from '../src/theme';
 import { Button, Card, Screen } from '../src/ui';
 
 type Lang = 'en' | 'ar';
@@ -62,7 +62,7 @@ export default function FirstDay() {
                   { borderColor: c.done ? t.good : c.id === chapter?.id ? t.brand : t.line },
                 ]}
               >
-                <Text style={{ color: t.ink, fontWeight: '600', fontSize: 12 }}>
+                <Text style={{ color: t.ink, fontFamily: font.semibold, fontSize: 12 }}>
                   {c.done ? '🏅 ' : ''}
                   {meta?.title[lang]}
                 </Text>
@@ -91,7 +91,7 @@ export default function FirstDay() {
         ) : (
           <Card style={{ alignItems: 'center', borderColor: t.good }}>
             <Text style={{ fontSize: 40 }}>🎉</Text>
-            <Text style={{ color: t.ink, fontSize: 18, fontWeight: '600' }}>
+            <Text style={{ color: t.ink, fontSize: 18, fontFamily: font.semibold }}>
               Friday's first day is done.
             </Text>
             <Text style={{ color: t.muted }}>
@@ -102,7 +102,7 @@ export default function FirstDay() {
 
         {p.proposedRules.length > 0 && (
           <Card style={{ borderColor: t.brand, gap: 10 }}>
-            <Text style={{ color: t.ink, fontWeight: '700', fontSize: 16 }}>
+            <Text style={{ color: t.ink, fontFamily: font.bold, fontSize: 16 }}>
               Friday wants to confirm these rules
             </Text>
             <Text style={{ color: t.muted }}>Nothing changes until you confirm.</Text>
@@ -151,7 +151,7 @@ function TrustMeter({ percent }: { percent: number }) {
   return (
     <View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-        <Text style={{ color: t.ink, fontWeight: '600' }}>Trust meter</Text>
+        <Text style={{ color: t.ink, fontFamily: font.semibold }}>Trust meter</Text>
         <Text style={{ color: t.muted }}>
           {label} · {Math.round(percent)}%
         </Text>
@@ -215,7 +215,7 @@ function QuestionCard(props: {
           <Text style={{ color: t.muted, fontSize: 12 }}>{rtl ? 'English' : 'عربي'}</Text>
         </Pressable>
       </View>
-      <Text style={[{ color: t.ink, fontSize: 20, fontWeight: '600' }, align]}>
+      <Text style={[{ color: t.ink, fontSize: 20, fontFamily: font.semibold }, align]}>
         {copyFor(q, lang, props.humor)}
       </Text>
 
@@ -231,7 +231,7 @@ function QuestionCard(props: {
                 { borderColor: pressed ? t.brand : t.line, backgroundColor: t.paper },
               ]}
             >
-              <Text style={[{ color: t.ink, fontWeight: '600', fontSize: 16 }, align]}>
+              <Text style={[{ color: t.ink, fontFamily: font.semibold, fontSize: 16 }, align]}>
                 {o.label[lang]}
               </Text>
             </Pressable>
@@ -239,7 +239,7 @@ function QuestionCard(props: {
         </View>
       ) : slider ? (
         <View style={{ gap: 12 }}>
-          <Text style={{ color: t.ink, fontSize: 32, fontWeight: '700', textAlign: 'center' }}>
+          <Text style={{ color: t.ink, fontSize: 32, fontFamily: font.bold, textAlign: 'center' }}>
             {num.toLocaleString()} <Text style={{ color: t.muted, fontSize: 16 }}>{unit}</Text>
           </Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>

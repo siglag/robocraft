@@ -39,11 +39,20 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     'expo-secure-store',
+    // DM Sans, embedded: the family names are the file names (theme.ts `font`).
+    [
+      'expo-font',
+      {
+        fonts: ['400Regular', '500Medium', '600SemiBold', '700Bold'].map(
+          (w) => `./node_modules/@expo-google-fonts/dm-sans/${w}/DMSans_${w}.ttf`,
+        ),
+      },
+    ],
     ['expo-local-authentication', {}],
     ['expo-notifications', { icon: './assets/notification-icon.png', color: '#4a8df5' }],
     [
       'expo-splash-screen',
-      { image: './assets/splash.png', imageWidth: 96, backgroundColor: '#0a0a0c' },
+      { image: './assets/splash.png', imageWidth: 96, backgroundColor: '#0a0a0a' },
     ],
     '@livekit/react-native-expo-plugin',
     '@config-plugins/react-native-webrtc',

@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { EASE_OUT, radius, theme as t, type } from './theme';
+import { EASE_OUT, font, radius, theme as t, type } from './theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -242,7 +242,9 @@ export function Field({
   const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
-      {label && <Text style={[type.footnote, { color: t.muted, fontWeight: '500' }]}>{label}</Text>}
+      {label && (
+        <Text style={[type.footnote, { color: t.muted, fontFamily: font.medium }]}>{label}</Text>
+      )}
       <TextInput
         ref={ref}
         placeholderTextColor={t.faint}

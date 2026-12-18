@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@config-plugins/react-native-webrtc": "15.0.2",
+    "@expo-google-fonts/dm-sans": "0.4.2",
     "@expo-google-fonts/readex-pro": "0.4.1",
     "@friday/api-client": "workspace:*",
     "@friday/contracts": "workspace:*",

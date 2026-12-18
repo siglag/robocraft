@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { haptic } from './haptics';
 import { API_URL } from './session';
-import { theme as t, type } from './theme';
+import { font, theme as t, type } from './theme';
 import { IconButton, Press, Row } from './ui';
 
 export const sampleUrl = (id: string) => `${API_URL}/voices/${id}/sample.mp3`;
@@ -115,7 +115,7 @@ export function VoicePicker(props: {
             paddingVertical: 10,
           }}
         >
-          <Text style={[type.footnote, { color: t.brand, fontWeight: '600' }]}>
+          <Text style={[type.footnote, { color: t.brand, fontFamily: font.semibold }]}>
             Hear all {VOICES.length} voices
           </Text>
           <ChevronDown size={14} color={t.brand} />

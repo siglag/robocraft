@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { money } from '../src/approval-card';
 import { useCall } from '../src/call';
 import { haptic } from '../src/haptics';
-import { radius, theme as t, type } from '../src/theme';
+import { font, radius, theme as t, type } from '../src/theme';
 import { Button, Card, IconButton, Mark, Press } from '../src/ui';
 
 export default function CallScreen() {
@@ -159,7 +159,7 @@ function LiveCall() {
           const recent = index >= lines.length - 2;
           return item.who === 'you' ? (
             <Text style={[type.callout, { color: t.muted, opacity: recent ? 1 : 0.5 }]}>
-              <Text style={{ fontWeight: '600' }}>You </Text>
+              <Text style={{ fontFamily: font.semibold }}>You </Text>
               {item.text}
             </Text>
           ) : (
@@ -339,7 +339,13 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'flex-end',
   },
-  caption: { fontSize: 22, lineHeight: 30, fontWeight: '500', letterSpacing: -0.2, color: t.ink },
+  caption: {
+    fontSize: 22,
+    lineHeight: 30,
+    fontFamily: font.medium,
+    letterSpacing: -0.2,
+    color: t.ink,
+  },
   composer: {
     flexDirection: 'row',
     alignItems: 'center',
