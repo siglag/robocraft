@@ -9,9 +9,16 @@ import {
   timeline,
 } from '@friday/api-client';
 import type { MessageDto } from '@friday/contracts';
+import {
+  ArrowDownIcon as ArrowDown,
+  ArrowUpIcon as ArrowUp,
+  CheckIcon as Check,
+  CopyIcon as Copy,
+  InfoIcon as Info,
+  SquareIcon as Square,
+} from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { ArrowDown, ArrowUp, Check, Copy, Info, Square } from 'lucide-react';
 import {
   type FormEvent,
   type KeyboardEvent,

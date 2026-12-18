@@ -1,4 +1,14 @@
 import type { MeDto } from '@friday/contracts';
+import {
+  SignOutIcon as LogOut,
+  ChatCircleIcon as MessageSquare,
+  PackageIcon as Package,
+  PencilLineIcon as PenLine,
+  PhoneIcon as Phone,
+  SlidersHorizontalIcon as Settings2,
+  SparkleIcon as Sparkles,
+  UsersIcon as Users,
+} from '@phosphor-icons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createFileRoute,
@@ -8,16 +18,6 @@ import {
   useNavigate,
   useRouterState,
 } from '@tanstack/react-router';
-import {
-  LogOut,
-  MessageSquare,
-  Package,
-  PenLine,
-  Phone,
-  Settings2,
-  Sparkles,
-  Users,
-} from 'lucide-react';
 import { Logo } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';

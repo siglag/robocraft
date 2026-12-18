@@ -1,10 +1,10 @@
 import {
-  CircleCheckIcon,
+  CheckCircleIcon as CircleCheckIcon,
   InfoIcon,
-  Loader2Icon,
-  OctagonXIcon,
-  TriangleAlertIcon,
-} from 'lucide-react';
+  CircleNotchIcon as Loader2Icon,
+  XCircleIcon as OctagonXIcon,
+  WarningIcon as TriangleAlertIcon,
+} from '@phosphor-icons/react';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
 const Toaster = ({ ...props }: ToasterProps) => {

@@ -1,16 +1,16 @@
 import { elapsed, workSummary } from '@friday/api-client';
 import type { ActivityItem } from '@friday/contracts';
 import {
-  Ban,
-  Check,
-  ChevronRight,
-  Hand,
-  Hourglass,
-  Loader2,
-  type LucideIcon,
-  Wrench,
-  X,
-} from 'lucide-react';
+  ProhibitIcon as Ban,
+  CheckIcon as Check,
+  CaretRightIcon as ChevronRight,
+  HandIcon as Hand,
+  HourglassIcon as Hourglass,
+  CircleNotchIcon as Loader2,
+  type Icon as LucideIcon,
+  WrenchIcon as Wrench,
+  XIcon as X,
+} from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 

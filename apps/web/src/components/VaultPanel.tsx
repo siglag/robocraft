@@ -1,11 +1,17 @@
 import type { VaultEntryInput } from '@friday/contracts';
+import {
+  CreditCardIcon as CreditCard,
+  KeyIcon as KeyRound,
+  LockIcon as Lock,
+  TrashIcon as Trash2,
+} from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, KeyRound, Lock, Trash2 } from 'lucide-react';
 import { type FormEvent, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input as TextInput } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '../lib/api';
+import { Row, RowNote } from './page';
 
 type Kind = 'card' | 'login';
 
@@ -54,25 +60,21 @@ export function VaultPanel() {
   };
 
   return (
-    <div className="space-y-3">
-      <ul className="space-y-2">
-        {entries.data?.length === 0 && (
-          <li className="text-sm text-muted-foreground">Nothing saved yet.</li>
-        )}
-        {entries.data?.map((e) => (
-          <li key={e.id} className="flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm">
-            {e.kind === 'card' ? (
-              <CreditCard className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+    <>
+      {entries.data?.length === 0 && kind === null && <RowNote>Nothing saved yet.</RowNote>}
+      {entries.data?.map((e) => (
+        <Row
+          key={e.id}
+          leading={
+            e.kind === 'card' ? (
+              <CreditCard className="size-5 shrink-0 text-muted-foreground" aria-hidden />
             ) : (
-              <KeyRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            )}
-            <span className="min-w-0 flex-1">
-              <span className="font-medium">{e.label}</span>
-              <span className="ms-2 text-muted-foreground">
-                {e.hint}
-                {e.site ? ` · ${e.site}` : ''}
-              </span>
-            </span>
+              <KeyRound className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            )
+          }
+          title={e.label}
+          description={`${e.hint}${e.site ? ` · ${e.site}` : ''}`}
+          control={
             <Button
               variant="ghost"
               size="icon-sm"
@@ -81,12 +83,12 @@ export function VaultPanel() {
             >
               <Trash2 aria-hidden />
             </Button>
-          </li>
-        ))}
-      </ul>
+          }
+        />
+      ))}
 
       {kind === null ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 py-3.5">
           <Button variant="outline" onClick={() => setKind('card')}>
             <CreditCard aria-hidden /> Add a card
           </Button>
@@ -95,10 +97,10 @@ export function VaultPanel() {
           </Button>
         </div>
       ) : (
-        <form
-          onSubmit={submit}
-          className="grid gap-3 rounded-lg border bg-background p-4 sm:grid-cols-2"
-        >
+        <form onSubmit={submit} className="grid gap-4 py-4 sm:grid-cols-2">
+          <h3 className="text-sm font-semibold sm:col-span-2">
+            {kind === 'card' ? 'New card' : 'New login'}
+          </h3>
           <Input
             name="label"
             label="Name it"
@@ -143,7 +145,7 @@ export function VaultPanel() {
           )}
           <div className="flex gap-2 sm:col-span-2">
             <Button type="submit" disabled={add.isPending}>
-              Save
+              {kind === 'card' ? 'Save card' : 'Save login'}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setKind(null)}>
               Cancel
@@ -151,7 +153,7 @@ export function VaultPanel() {
           </div>
         </form>
       )}
-    </div>
+    </>
   );
 }
 

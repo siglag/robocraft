@@ -1,5 +1,10 @@
 import { DEFAULT_VOICE, VOICES, type VoiceSettings } from '@friday/contracts';
-import { Check, Pause, Play, Sparkles } from 'lucide-react';
+import {
+  CheckIcon as Check,
+  PauseIcon as Pause,
+  PlayIcon as Play,
+  SparkleIcon as Sparkles,
+} from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { API_URL } from '../lib/session';
@@ -8,7 +13,7 @@ import { API_URL } from '../lib/session';
 export const sampleUrl = (id: string) => `${API_URL}/voices/${id}/sample.mp3`;
 
 /**
- * Every voice as a card: play its preview, tap the card to make it Friday's voice on calls.
+ * Every voice as a row: play its preview, tap the row to make it Friday's voice on calls.
  * One preview plays at a time.
  */
 export function VoicePicker(props: {
@@ -34,33 +39,27 @@ export function VoicePicker(props: {
   };
 
   return (
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <>
       {VOICES.map((v) => {
         const selected = v.id === chosen;
         const isPlaying = playing === v.id;
         return (
-          <div
-            key={v.id}
-            className={cn(
-              'group relative flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors',
-              selected ? 'border-primary ring-1 ring-primary/40' : 'hover:border-foreground/25',
-            )}
-          >
+          <div key={v.id} className="flex items-center gap-3 py-2">
             <button
               type="button"
               onClick={() => toggle(v.id)}
               aria-label={isPlaying ? `Stop ${v.name}` : `Play ${v.name}`}
               className={cn(
-                'flex size-10 shrink-0 items-center justify-center rounded-full transition-colors',
+                'flex size-8 shrink-0 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                 isPlaying
                   ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-foreground hover:bg-primary/15',
+                  : 'bg-secondary text-foreground hover:bg-accent',
               )}
             >
               {isPlaying ? (
-                <Pause className="size-4" />
+                <Pause weight="fill" className="size-3.5" />
               ) : (
-                <Play className="size-4 translate-x-px" />
+                <Play weight="fill" className="size-3.5 translate-x-px" />
               )}
             </button>
             <button
@@ -69,24 +68,36 @@ export function VoicePicker(props: {
               aria-label={`Use ${v.name}`}
               disabled={props.disabled}
               onClick={() => !selected && props.onChange(v.id)}
-              className="min-w-0 flex-1 text-start after:absolute after:inset-0 after:content-[''] disabled:cursor-not-allowed"
+              className="-my-2 flex min-w-0 flex-1 items-center gap-3 rounded-md py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
             >
-              <span className="flex items-center gap-1.5 font-medium">
-                {v.name}
-                {v.expressive && (
-                  <Sparkles className="size-3.5 text-amber-400" aria-label="Expressive" />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5 text-sm font-medium">
+                  {v.name}
+                  {v.expressive && (
+                    <Sparkles
+                      weight="fill"
+                      className="size-3.5 text-warning"
+                      aria-label="Expressive"
+                    />
+                  )}
+                </span>
+                <span className="block truncate text-[13px] text-muted-foreground" title={v.note}>
+                  {v.note}
+                </span>
+              </span>
+              <span
+                aria-hidden
+                className={cn(
+                  'flex size-[18px] shrink-0 items-center justify-center rounded-full border',
+                  selected ? 'border-primary bg-primary text-primary-foreground' : 'border-input',
                 )}
+              >
+                {selected && <Check weight="bold" className="size-2.5" />}
               </span>
-              <span className="block truncate text-xs text-muted-foreground">{v.note}</span>
             </button>
-            {selected && (
-              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                <Check className="size-3" aria-hidden />
-              </span>
-            )}
           </div>
         );
       })}
-    </div>
+    </>
   );
 }

@@ -5,9 +5,9 @@ import {
   type Question,
   questionById,
 } from '@friday/contracts';
+import { CheckIcon as Check, PhoneIcon as Phone } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { Check, Phone } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

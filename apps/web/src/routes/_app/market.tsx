@@ -4,21 +4,21 @@ import {
   type MarketEntryInput,
   type MarketKind,
 } from '@friday/contracts';
+import {
+  ArrowSquareOutIcon as ExternalLink,
+  GlobeIcon as Globe,
+  CircleNotchIcon as Loader2,
+  EnvelopeSimpleIcon as Mail,
+  MapPinIcon as MapPin,
+  PhoneIcon as Phone,
+  PlusIcon as Plus,
+  ArrowsClockwiseIcon as RefreshCw,
+  MagnifyingGlassIcon as Search,
+  SparkleIcon as Sparkles,
+  UsersIcon as Users,
+} from '@phosphor-icons/react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import {
-  ExternalLink,
-  Globe,
-  Loader2,
-  Mail,
-  MapPin,
-  Phone,
-  Plus,
-  RefreshCw,
-  Search,
-  Sparkles,
-  Users,
-} from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

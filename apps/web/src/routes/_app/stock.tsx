@@ -1,7 +1,13 @@
 import type { PurchaseOrderDto, StockItemDto, StockItemInput } from '@friday/contracts';
+import {
+  ArrowSquareOutIcon as ExternalLink,
+  PackageIcon as Package,
+  PencilSimpleIcon as Pencil,
+  PlusIcon as Plus,
+  TruckIcon as Truck,
+} from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { ExternalLink, Package, Pencil, Plus, Truck } from 'lucide-react';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
