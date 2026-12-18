@@ -210,23 +210,48 @@ function Chat() {
   );
   const shown = items.filter((i) => !(i.kind === 'outgoing' && i.state === 'queued'));
 
-  // Stay pinned to the newest line while it streams, unless the owner scrolled up to read.
+  // Stay pinned to the newest line: on arrival (coming back to the chat starts at the bottom),
+  // while a reply streams, and while pictures load and push the page taller. Scrolling up to read
+  // unpins; scrolling back down pins again.
+  const feed = useRef<HTMLDivElement>(null);
+  const pinned = useRef(true);
   const last = items.at(-1);
   const scrollKey = `${items.length}:${live?.text.length ?? 0}:${live?.activity.length ?? 0}:${last?.key}`;
-  useLayoutEffect(() => {
-    if (!scrollKey) return;
+  const pin = useCallback(() => {
     const el = document.scrollingElement;
-    if (el && atEnd) el.scrollTop = el.scrollHeight;
-  }, [scrollKey, atEnd]);
-  useEffect(() => {
+    if (el && pinned.current) el.scrollTop = el.scrollHeight;
+  }, []);
+  useLayoutEffect(() => {
+    if (scrollKey) pin();
+  }, [scrollKey, pin]);
+  useLayoutEffect(() => {
+    // Arriving: start at the newest message, whatever position the router remembered.
+    pinned.current = true;
+    pin();
+    const grow = new ResizeObserver(pin);
+    if (feed.current) grow.observe(feed.current);
+    let lastTop = document.scrollingElement?.scrollTop ?? 0;
+    // The router may restore an old position just after arrival; that isn't the owner scrolling.
+    const settled = performance.now() + 1000;
     const onScroll = () => {
       const el = document.scrollingElement;
-      if (el) setAtEnd(el.scrollHeight - el.scrollTop - el.clientHeight < 120);
+      if (!el) return;
+      const nearEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+      // Only the owner moving up unpins; the page growing under us doesn't.
+      if (performance.now() < settled) pin();
+      else if (el.scrollTop < lastTop - 4 && !nearEnd) pinned.current = false;
+      else if (nearEnd) pinned.current = true;
+      lastTop = el.scrollTop;
+      setAtEnd(nearEnd);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    return () => {
+      grow.disconnect();
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [pin]);
   const toEnd = () => {
+    pinned.current = true;
     const el = document.scrollingElement;
     el?.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   };
@@ -296,7 +321,7 @@ function Chat() {
           </div>
         </div>
       )}
-      <div className="flex-1 pb-6" data-testid="messages" aria-live="polite">
+      <div ref={feed} className="flex-1 pb-6" data-testid="messages" aria-live="polite">
         {loaded && items.length === 0 && (
           <Welcome disabled={!connected} onPick={(s) => submit(undefined, s)} />
         )}
