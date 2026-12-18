@@ -19,6 +19,7 @@ import {
 import { IncomingCall } from '../modules/incoming-call';
 import { useClient, useServerEvents } from './client';
 import { unlockToConfirm } from './confirm';
+import { allowMicrophone } from './mic';
 import { onCallNotificationResponse } from './push';
 
 export type CallPhase = 'idle' | 'ringing' | 'connecting' | 'live' | 'ended';
@@ -149,9 +150,24 @@ export function CallProvider({ children }: { children: ReactNode }) {
             }
           })();
         });
+        const micAllowed = await allowMicrophone();
         await r.connect(join.livekit.url, join.livekit.token);
-        await r.localParticipant.setMicrophoneEnabled(true);
-        patch({ phase: 'live' });
+        // Without the microphone the call still connects (you can hear Friday), but say so
+        // plainly instead of leaving Friday listening to silence.
+        let micOn = micAllowed;
+        if (micAllowed) {
+          try {
+            await r.localParticipant.setMicrophoneEnabled(true);
+          } catch {
+            micOn = false;
+          }
+        }
+        patch({
+          phase: 'live',
+          note: micOn
+            ? null
+            : "Friday can't hear you: allow the microphone for Friday in your phone's settings.",
+        });
         return;
       }
       const b = new BrainClient(socketUrl('/brain'), join.callSessionId, {
