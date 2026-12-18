@@ -12,12 +12,88 @@ import {
 import {
   type BrowserContext,
   chromium,
+  type ElementHandle,
   type Frame,
   type Locator,
   type Page,
 } from 'playwright-core';
 
 const run = promisify(execFile);
+
+/** Playwright refuses to send a file of more than 50 MB in one message; past this, send it in pieces. */
+const BUFFER_LIMIT = 45 * 1024 * 1024;
+const CHUNK = 4 * 1024 * 1024;
+
+/** A WSL path on a Windows drive (/mnt/c/...) as Windows sees it, or undefined. */
+const windowsPathOf = (path: string): string | undefined => {
+  const m = /^\/mnt\/([a-z])\/(.+)$/.exec(path);
+  return m ? `${m[1]?.toUpperCase()}:\\${m[2]?.replaceAll('/', '\\')}` : undefined;
+};
+
+/**
+ * Picks a file the Windows browser can read itself, by its Windows path, the way the
+ * file dialog would: no bytes cross the debugging socket, so size doesn't matter.
+ */
+async function attachByWindowsPath(page: Page, input: ElementHandle, path: string): Promise<void> {
+  const mark = `friday-upload-${Date.now()}`;
+  await input.evaluate((el, m) => (el as Element).setAttribute('data-friday-upload', m), mark);
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+    const { nodeId } = await cdp.send('DOM.querySelector', {
+      nodeId: root.nodeId,
+      selector: `[data-friday-upload="${mark}"]`,
+    });
+    if (!nodeId) throw new Error("Couldn't find the file field");
+    await cdp.send('DOM.setFileInputFiles', { nodeId, files: [path] });
+  } finally {
+    await cdp.detach().catch(() => {});
+    await input
+      .evaluate((el) => (el as Element).removeAttribute('data-friday-upload'))
+      .catch(() => {});
+  }
+}
+
+/**
+ * Hands a large file to a file input by sending its bytes into the page piece by piece,
+ * then setting the input's files there, as a person picking the file would.
+ */
+async function attachInChunks(
+  page: Page,
+  input: ElementHandle,
+  file: { name: string; mimeType: string; buffer: Buffer },
+): Promise<void> {
+  const key = `__fridayUpload${Date.now()}`;
+  await page.evaluate((k) => {
+    (window as unknown as Record<string, Uint8Array[]>)[k] = [];
+  }, key);
+  for (let at = 0; at < file.buffer.length; at += CHUNK) {
+    const part = file.buffer.subarray(at, at + CHUNK).toString('base64');
+    await page.evaluate(
+      ([k, b64]) => {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        (window as unknown as Record<string, Uint8Array[]>)[k]?.push(bytes);
+      },
+      [key, part] as const,
+    );
+  }
+  await input.evaluate(
+    (el, [k, name, type]) => {
+      const store = window as unknown as Record<string, Uint8Array[] | undefined>;
+      const parts = store[k] ?? [];
+      delete store[k];
+      const transfer = new DataTransfer();
+      transfer.items.add(new File(parts as BlobPart[], name, { type }));
+      const field = el as HTMLInputElement;
+      field.files = transfer.files;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    [key, file.name, file.mimeType] as const,
+  );
+}
 
 export interface BrowserOptions {
   /**
@@ -121,6 +197,12 @@ export class PlaywrightBrowser implements BrowserPort {
         .evaluate((el) => el instanceof HTMLInputElement && el.type === 'file')
         .catch(() => false);
       if (isInput) {
+        if (buffer.length > BUFFER_LIMIT) {
+          const handle = await field.elementHandle({ timeout });
+          if (!handle) throw new Error("Couldn't find the file field");
+          await this.#attachLarge(page, handle, filePath, { name, mimeType, buffer });
+          return;
+        }
         await field.setInputFiles({ name, mimeType, buffer }, { timeout });
         return;
       }
@@ -129,8 +211,25 @@ export class PlaywrightBrowser implements BrowserPort {
         page.waitForEvent('filechooser', { timeout: 10_000 }),
         field.click({ timeout: 10_000 }),
       ]);
+      if (buffer.length > BUFFER_LIMIT) {
+        await this.#attachLarge(page, chooser.element(), filePath, { name, mimeType, buffer });
+        return;
+      }
       await chooser.setFiles({ name, mimeType, buffer }, { timeout });
     });
+  }
+
+  /** Past Playwright's message cap: by Windows path when the browser can read the file, else in pieces. */
+  async #attachLarge(
+    page: Page,
+    input: ElementHandle,
+    filePath: string,
+    file: { name: string; mimeType: string; buffer: Buffer },
+  ): Promise<void> {
+    const windowsPath = this.options.mode === 'windows' ? windowsPathOf(filePath) : undefined;
+    if (windowsPath) await attachByWindowsPath(page, input, windowsPath);
+    else if (this.options.mode === 'local') await input.setInputFiles(filePath);
+    else await attachInChunks(page, input, file);
   }
 
   waitFor(target: PageTarget, timeoutMs = 15_000): Promise<boolean> {
