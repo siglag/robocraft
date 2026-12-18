@@ -167,7 +167,13 @@ export class FilesService implements OnModuleInit {
       }
     }
     return {
-      output: { ...rest, shownInChat: attachments.map((a) => a.name) },
+      output: {
+        ...rest,
+        shownInChat: attachments.map((a) => a.name),
+        ...(attachments.length > 0 && {
+          note: 'The owner sees these at the end of your reply. Do not paste links to them.',
+        }),
+      },
       attachments,
     };
   }
