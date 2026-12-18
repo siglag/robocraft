@@ -1,5 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Phone, PhoneOff, Send } from 'lucide-react-native';
+import {
+  PhoneIcon as Phone,
+  PhoneDisconnectIcon as PhoneOff,
+  PaperPlaneRightIcon as Send,
+} from 'phosphor-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -8,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { money } from '../src/approval-card';
 import { useCall } from '../src/call';
 import { haptic } from '../src/haptics';
-import { radius, theme as t, type } from '../src/theme';
+import { font, radius, theme as t, type } from '../src/theme';
 import { Button, Card, IconButton, Mark, Press } from '../src/ui';
 
 export default function CallScreen() {
@@ -159,7 +163,7 @@ function LiveCall() {
           const recent = index >= lines.length - 2;
           return item.who === 'you' ? (
             <Text style={[type.callout, { color: t.muted, opacity: recent ? 1 : 0.5 }]}>
-              <Text style={{ fontWeight: '600' }}>You </Text>
+              <Text style={{ fontFamily: font.semibold }}>You </Text>
               {item.text}
             </Text>
           ) : (
@@ -239,7 +243,7 @@ function RoundAction(props: {
         scaleTo={0.92}
         style={[styles.round, { backgroundColor: props.color }]}
       >
-        <Icon size={30} color="#fff" strokeWidth={2.25} />
+        <Icon size={30} color="#fff" />
       </Press>
       <Text style={[type.footnote, { color: t.muted }]}>{props.label}</Text>
     </View>
@@ -339,7 +343,13 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'flex-end',
   },
-  caption: { fontSize: 22, lineHeight: 30, fontWeight: '500', letterSpacing: -0.2, color: t.ink },
+  caption: {
+    fontSize: 22,
+    lineHeight: 30,
+    fontFamily: font.medium,
+    letterSpacing: -0.2,
+    color: t.ink,
+  },
   composer: {
     flexDirection: 'row',
     alignItems: 'center',

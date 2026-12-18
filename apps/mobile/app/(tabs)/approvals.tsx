@@ -1,6 +1,6 @@
 import type { ApprovalDto } from '@friday/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Inbox } from 'lucide-react-native';
+import { TrayIcon as Inbox } from 'phosphor-react-native';
 import { FlatList, RefreshControl } from 'react-native';
 import { ApprovalCard } from '../../src/approval-card';
 import { useClient } from '../../src/client';

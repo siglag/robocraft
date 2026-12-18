@@ -1,4 +1,4 @@
-import type { ActivityItem, MessageDto, ServerToClient } from '@friday/contracts';
+import type { ActivityItem, MessageDto, SendMode, ServerToClient } from '@friday/contracts';
 
 /**
  * The chat screen's state, the same on the web and the phone: messages show the moment they're
@@ -11,6 +11,7 @@ export interface Outgoing {
   readonly clientId: string;
   readonly text: string;
   readonly at: string;
+  readonly mode?: SendMode;
   readonly failed?: boolean;
 }
 
@@ -28,6 +29,8 @@ export interface ChatState {
   readonly outgoing: readonly Outgoing[];
   /** Ids of messages sent mid-turn that Friday hasn't read yet. */
   readonly queued: readonly string[];
+  /** How each of them waits (missing: steer). */
+  readonly modes: Readonly<Record<string, SendMode>>;
   readonly live: LiveTurn | null;
   readonly error: string | null;
 }
@@ -36,13 +39,14 @@ export const emptyChat: ChatState = {
   messages: [],
   outgoing: [],
   queued: [],
+  modes: {},
   live: null,
   error: null,
 };
 
 export type ChatAction =
   | { type: 'loaded'; messages: readonly MessageDto[] }
-  | { type: 'sending'; clientId: string; text: string; at: string }
+  | { type: 'sending'; clientId: string; text: string; at: string; mode?: SendMode }
   | { type: 'stopping' }
   | { type: 'event'; event: ServerToClient };
 
@@ -77,8 +81,15 @@ export function chatReducer(state: ChatState, action: ChatAction, threadId: stri
         error: null,
         outgoing: [
           ...state.outgoing,
-          { clientId: action.clientId, text: action.text, at: action.at },
+          {
+            clientId: action.clientId,
+            text: action.text,
+            at: action.at,
+            ...(action.mode ? { mode: action.mode } : {}),
+          },
         ],
+        live:
+          action.mode === 'restart' && state.live ? { ...state.live, stopping: true } : state.live,
       };
     case 'stopping':
       return state.live ? { ...state, live: { ...state.live, stopping: true } } : state;
@@ -96,14 +107,18 @@ function onEvent(state: ChatState, e: ServerToClient, threadId: string): ChatSta
         outgoing: state.outgoing.filter((o) => o.clientId !== e.clientMessageId),
         messages: withMessage(state.messages, e.message),
         queued: e.queued ? [...state.queued, e.message.id] : state.queued,
+        modes: e.queued && e.mode ? { ...state.modes, [e.message.id]: e.mode } : state.modes,
       };
     case 'message.created':
       if (e.message.threadId !== threadId) return state;
       return { ...state, messages: withMessage(state.messages, e.message) };
     case 'turn.started':
       if (e.threadId !== threadId) return state;
+      // A new turn takes in everything that was waiting.
       return {
         ...state,
+        queued: [],
+        modes: {},
         live: { turnId: e.turnId, startedAt: e.startedAt, text: '', activity: [] },
       };
     case 'turn.snapshot':
@@ -111,6 +126,7 @@ function onEvent(state: ChatState, e: ServerToClient, threadId: string): ChatSta
       return {
         ...state,
         queued: e.queued,
+        modes: e.queuedModes ?? {},
         live: { turnId: e.turnId, startedAt: e.startedAt, text: e.text, activity: e.activity },
       };
     case 'message.delta': {
@@ -156,6 +172,8 @@ export type TimelineItem =
       readonly text: string;
       /** Sent mid-turn and not read yet, or not stored yet. */
       readonly state: 'sending' | 'queued' | 'failed';
+      /** How a queued message waits. */
+      readonly mode: SendMode;
     };
 
 /**
@@ -170,13 +188,20 @@ export function timeline(state: ChatState): TimelineItem[] {
   if (state.live) items.push({ kind: 'live', key: `live:${state.live.turnId}`, turn: state.live });
   for (const m of state.messages)
     if (queued.has(m.id))
-      items.push({ kind: 'outgoing', key: m.id, text: m.text, state: 'queued' });
+      items.push({
+        kind: 'outgoing',
+        key: m.id,
+        text: m.text,
+        state: 'queued',
+        mode: state.modes[m.id] ?? 'steer',
+      });
   for (const o of state.outgoing)
     items.push({
       kind: 'outgoing',
       key: `out:${o.clientId}`,
       text: o.text,
       state: o.failed ? 'failed' : state.live ? 'queued' : 'sending',
+      mode: o.mode ?? 'steer',
     });
   return items;
 }

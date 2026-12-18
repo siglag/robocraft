@@ -104,6 +104,20 @@ export class ConversationRepository {
     });
   }
 
+  /** Moves messages to now: queued ones belong where Friday takes them up, not where sent. */
+  async touch(ids: readonly string[]): Promise<MessageDto[]> {
+    const now = new Date();
+    await this.prisma.db.message.updateMany({
+      where: { id: { in: [...ids] }, tenantId: this.tenant.tenantId },
+      data: { createdAt: now },
+    });
+    const rows = await this.prisma.db.message.findMany({
+      where: { id: { in: [...ids] }, tenantId: this.tenant.tenantId },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map(toDto);
+  }
+
   /** Newest `limit` messages, oldest first. */
   async recent(threadId: string, limit: number, before?: Date): Promise<MessageDto[]> {
     const rows = await this.prisma.db.message.findMany({

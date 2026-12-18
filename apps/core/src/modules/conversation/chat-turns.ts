@@ -1,4 +1,4 @@
-import type { ActivityItem, MessageDto, ServerToClient } from '@friday/contracts';
+import type { ActivityItem, MessageDto, SendMode, ServerToClient } from '@friday/contracts';
 import { Injectable, Logger } from '@nestjs/common';
 import { RealtimeHub } from '../../platform/realtime-hub.js';
 import { TenantContext } from '../../platform/tenant-context.js';
@@ -15,7 +15,7 @@ interface Turn {
   text: string;
   readonly activity: Map<string, ActivityItem>;
   /** Sent while Friday works, not yet read by it. */
-  pending: MessageDto[];
+  pending: { message: MessageDto; mode: SendMode }[];
 }
 
 /**
@@ -36,17 +36,25 @@ export class ChatTurns {
   ) {}
 
   /** Stores the owner's message, then starts a turn or hands it to the one running. */
-  async send(memberId: string, threadId: string, text: string, clientMessageId: string) {
+  async send(
+    memberId: string,
+    threadId: string,
+    text: string,
+    clientMessageId: string,
+    mode: SendMode = 'steer',
+  ) {
     const message = await this.threads.add(threadId, 'user', text);
     const running = this.#turns.get(threadId);
-    if (running) running.pending.push(message);
+    if (running) running.pending.push({ message, mode });
     this.#emit(memberId, {
       type: 'message.accepted',
       clientMessageId,
       message,
-      ...(running ? { queued: true } : {}),
+      ...(running ? { queued: true, mode } : {}),
     });
     if (!running) this.#start(memberId, threadId, [message]);
+    // Start over with it: stop this turn; what's pending starts the next one.
+    else if (mode === 'restart') running.controller.abort();
   }
 
   cancel(threadId: string, memberId: string): void {
@@ -75,7 +83,8 @@ export class ChatTurns {
       startedAt: t.startedAt,
       text: t.text,
       activity: [...t.activity.values()],
-      queued: t.pending.map((m) => m.id),
+      queued: t.pending.map((p) => p.message.id),
+      queuedModes: Object.fromEntries(t.pending.map((p) => [p.message.id, p.mode])),
     };
   }
 
@@ -86,6 +95,24 @@ export class ChatTurns {
 
   #emit(memberId: string, event: ServerToClient): void {
     this.hub.send(memberId, event);
+  }
+
+  /** Messages that waited for the turn to end: placed after its reply, then answered. */
+  #startQueued(scope: { tenantId: string; memberId: string }, waiting: MessageDto[]): void {
+    const threadId = waiting[0]?.threadId;
+    if (!threadId) return;
+    void this.tenant
+      .run(scope, async () => {
+        const moved = await this.threads.touch(waiting.map((m) => m.id));
+        for (const message of moved)
+          this.#emit(scope.memberId, { type: 'message.created', message });
+        this.#start(scope.memberId, threadId, moved);
+      })
+      .catch((error: unknown) =>
+        this.#log.error(
+          `queued turn failed: ${error instanceof Error ? error.stack : String(error)}`,
+        ),
+      );
   }
 
   #start(memberId: string, threadId: string, users: MessageDto[]): void {
@@ -118,8 +145,10 @@ export class ChatTurns {
             this.#emit(memberId, { type: 'turn.activity', threadId, turnId, item });
           },
           steer: () => {
-            const taken = turn.pending;
-            turn.pending = [];
+            // Only messages meant to steer, and none once the turn is being restarted.
+            if (turn.controller.signal.aborted) return [];
+            const taken = turn.pending.filter((p) => p.mode === 'steer').map((p) => p.message);
+            turn.pending = turn.pending.filter((p) => p.mode !== 'steer');
             if (taken.length)
               this.#emit(memberId, {
                 type: 'turn.steered',
@@ -144,7 +173,10 @@ export class ChatTurns {
         this.#turns.delete(threadId);
         // Sent after Friday's last step: answer them in a turn of their own.
         if (turn.pending.length)
-          this.tenant.run(scope, () => this.#start(memberId, threadId, turn.pending));
+          this.#startQueued(
+            scope,
+            turn.pending.map((p) => p.message),
+          );
       });
   }
 }

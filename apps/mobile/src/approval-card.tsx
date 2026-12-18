@@ -1,7 +1,7 @@
 import type { ApprovalDto } from '@friday/contracts';
-import { Check, X } from 'lucide-react-native';
+import { CheckIcon as Check, XIcon as X } from 'phosphor-react-native';
 import { StyleSheet, Text, View } from 'react-native';
-import { radius, theme as t, type } from './theme';
+import { font, radius, theme as t, type } from './theme';
 import { Button, Card } from './ui';
 
 const tierLabel: Record<string, string> = {
@@ -40,13 +40,13 @@ export function ApprovalCard(props: {
     <Card style={[{ gap: 10 }, confirming && { borderColor: t.brand, borderWidth: 1.5 }]}>
       <View style={styles.row}>
         <View style={styles.chip}>
-          <Text style={[type.caption, { color: t.muted, fontWeight: '500' }]}>
+          <Text style={[type.caption, { color: t.muted, fontFamily: font.medium }]}>
             {tierLabel[a.riskTier] ?? a.riskTier}
           </Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <View style={[styles.dot, { backgroundColor: tone }]} />
-          <Text style={[type.caption, { color: tone, fontWeight: '600' }]}>
+          <Text style={[type.caption, { color: tone, fontFamily: font.semibold }]}>
             {open && !confirming ? 'Waiting for you' : a.state}
           </Text>
         </View>

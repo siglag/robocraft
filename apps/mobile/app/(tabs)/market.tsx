@@ -2,17 +2,17 @@ import { MARKET_KINDS, type MarketEntryDto, type MarketKind } from '@friday/cont
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import {
-  Globe,
-  Mail,
-  MapPin,
-  Phone,
-  Plus,
-  RefreshCw,
-  Search,
-  Sparkles,
-  Users,
-  X,
-} from 'lucide-react-native';
+  GlobeIcon as Globe,
+  EnvelopeSimpleIcon as Mail,
+  MapPinIcon as MapPin,
+  PhoneIcon as Phone,
+  PlusIcon as Plus,
+  ArrowsClockwiseIcon as RefreshCw,
+  MagnifyingGlassIcon as Search,
+  SparkleIcon as Sparkles,
+  UsersIcon as Users,
+  XIcon as X,
+} from 'phosphor-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -30,7 +30,7 @@ import {
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useClient, useServerEvents } from '../../src/client';
 import { haptic } from '../../src/haptics';
-import { radius, theme as t, type } from '../../src/theme';
+import { font, radius, theme as t, type } from '../../src/theme';
 import { Button, EmptyState, Field, IconButton, Press, Screen } from '../../src/ui';
 
 const EMPTY: Record<MarketKind, { title: string; body: string }> = {
@@ -105,7 +105,12 @@ export default function Market() {
                 }}
                 style={[styles.segment, on && { backgroundColor: t.raised }]}
               >
-                <Text style={[type.footnote, { color: on ? t.ink : t.muted, fontWeight: '600' }]}>
+                <Text
+                  style={[
+                    type.footnote,
+                    { color: on ? t.ink : t.muted, fontFamily: font.semibold },
+                  ]}
+                >
                   {m.plural}
                   {n > 0 ? <Text style={{ color: t.faint }}> {n}</Text> : null}
                 </Text>
@@ -356,7 +361,9 @@ function EntryDetail({
           </Text>
           {e.facts.map((f) => (
             <View key={`${f.label}:${f.value}`} style={{ gap: 2 }}>
-              <Text style={[type.footnote, { color: t.muted, fontWeight: '600' }]}>{f.label}</Text>
+              <Text style={[type.footnote, { color: t.muted, fontFamily: font.semibold }]}>
+                {f.label}
+              </Text>
               <Text style={[type.callout, { color: t.ink }]}>{f.value}</Text>
             </View>
           ))}
@@ -524,7 +531,7 @@ function FindNew({ kind, onClose }: { kind: MarketKind; onClose: () => void }) {
           style={{ minHeight: 90, textAlignVertical: 'top' }}
         />
         <View style={{ gap: 6 }}>
-          <Text style={[type.footnote, { color: t.muted, fontWeight: '500' }]}>How many</Text>
+          <Text style={[type.footnote, { color: t.muted, fontFamily: font.medium }]}>How many</Text>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {[3, 5, 10].map((n) => (
               <Button

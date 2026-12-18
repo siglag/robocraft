@@ -1,11 +1,18 @@
 import { DEFAULT_VOICE, VOICES, type VoiceSettings } from '@friday/contracts';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { AudioLines, Check, ChevronDown, Pause, Play, Sparkles } from 'lucide-react-native';
+import {
+  WaveformIcon as AudioLines,
+  CheckIcon as Check,
+  CaretDownIcon as ChevronDown,
+  PauseIcon as Pause,
+  PlayIcon as Play,
+  SparkleIcon as Sparkles,
+} from 'phosphor-react-native';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { haptic } from './haptics';
 import { API_URL } from './session';
-import { theme as t, type } from './theme';
+import { font, theme as t, type } from './theme';
 import { IconButton, Press, Row } from './ui';
 
 export const sampleUrl = (id: string) => `${API_URL}/voices/${id}/sample.mp3`;
@@ -98,7 +105,7 @@ export function VoicePicker(props: {
                     {v.note}
                   </Text>
                 </View>
-                {selected && <Check size={18} color={t.brand} strokeWidth={2.5} />}
+                {selected && <Check size={18} color={t.brand} weight="bold" />}
               </Press>
             </View>
           );
@@ -115,7 +122,7 @@ export function VoicePicker(props: {
             paddingVertical: 10,
           }}
         >
-          <Text style={[type.footnote, { color: t.brand, fontWeight: '600' }]}>
+          <Text style={[type.footnote, { color: t.brand, fontFamily: font.semibold }]}>
             Hear all {VOICES.length} voices
           </Text>
           <ChevronDown size={14} color={t.brand} />
