@@ -49,7 +49,14 @@ export class ChatHandler {
           if (!owner || owner.memberId !== memberId)
             return send({ type: 'error', code: 'forbidden', message: 'Not your thread' });
           if (msg.type === 'message.cancel') return this.turns.cancel(threadId, memberId);
-          await this.turns.send(memberId, threadId, msg.text, msg.clientMessageId, msg.mode);
+          await this.turns.send(
+            memberId,
+            threadId,
+            msg.text,
+            msg.clientMessageId,
+            msg.mode,
+            msg.attachments,
+          );
         })
         .catch((error: unknown) => {
           this.#log.error(`chat failed: ${error instanceof Error ? error.stack : String(error)}`);

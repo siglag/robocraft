@@ -27,6 +27,8 @@ import { ConversationController } from './conversation/conversation.controller.j
 import { ConversationRepository } from './conversation/conversation.repository.js';
 import { ConversationService } from './conversation/conversation.service.js';
 import { EscalationService } from './escalation/escalation.service.js';
+import { FilesController } from './files/files.controller.js';
+import { FilesService } from './files/files.service.js';
 import { InventoryController } from './inventory/inventory.controller.js';
 import { InventoryRepository } from './inventory/inventory.repository.js';
 import { InventoryService } from './inventory/inventory.service.js';
@@ -108,6 +110,14 @@ export class ApprovalsModule {}
 export class InventoryModule {}
 
 @Module({
+  imports: [TenancyModule],
+  controllers: [FilesController],
+  providers: [FilesService],
+  exports: [FilesService],
+})
+export class FilesModule {}
+
+@Module({
   imports: [
     TenancyModule,
     AuditModule,
@@ -116,6 +126,7 @@ export class InventoryModule {}
     ConversationModule,
     NotificationsModule,
     InventoryModule,
+    FilesModule,
   ],
   controllers: [ChatTurnsController],
   providers: [TaskRepository, ToolPipeline, ContextBuilder, AgentRuntime, ChatTurns, ChatHandler],
@@ -205,6 +216,7 @@ export const FEATURE_MODULES = [
   ApprovalsModule,
   OnboardingModule,
   InventoryModule,
+  FilesModule,
   AgentModule,
   CallsModule,
   EscalationModule,
