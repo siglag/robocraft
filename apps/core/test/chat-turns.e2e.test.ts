@@ -158,6 +158,14 @@ describe('chat turns: live steps, steering and Stop', () => {
     expect(first).toBeTruthy();
     expect((ws.events as Event[]).some((e) => e.type === 'turn.steered')).toBe(false);
     await ws.next<Event>((e) => e.type === 'message.done' && e.message.text === 'Bye!', 10_000);
+    // Saved in the order it was answered: after "Counted.", before "Bye!".
+    const history = await h.http<MessageDto[]>(token, 'GET', `/threads/${threadId}/messages`);
+    expect(history.slice(-4).map((m) => m.text)).toEqual([
+      'count slowly',
+      'Counted.',
+      'and then say bye',
+      'Bye!',
+    ]);
     ws.close();
   });
 

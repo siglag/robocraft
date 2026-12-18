@@ -97,6 +97,24 @@ export class ChatTurns {
     this.hub.send(memberId, event);
   }
 
+  /** Messages that waited for the turn to end: placed after its reply, then answered. */
+  #startQueued(scope: { tenantId: string; memberId: string }, waiting: MessageDto[]): void {
+    const threadId = waiting[0]?.threadId;
+    if (!threadId) return;
+    void this.tenant
+      .run(scope, async () => {
+        const moved = await this.threads.touch(waiting.map((m) => m.id));
+        for (const message of moved)
+          this.#emit(scope.memberId, { type: 'message.created', message });
+        this.#start(scope.memberId, threadId, moved);
+      })
+      .catch((error: unknown) =>
+        this.#log.error(
+          `queued turn failed: ${error instanceof Error ? error.stack : String(error)}`,
+        ),
+      );
+  }
+
   #start(memberId: string, threadId: string, users: MessageDto[]): void {
     const turn: Turn = {
       tenantId: this.tenant.tenantId,
@@ -155,12 +173,9 @@ export class ChatTurns {
         this.#turns.delete(threadId);
         // Sent after Friday's last step: answer them in a turn of their own.
         if (turn.pending.length)
-          this.tenant.run(scope, () =>
-            this.#start(
-              memberId,
-              threadId,
-              turn.pending.map((p) => p.message),
-            ),
+          this.#startQueued(
+            scope,
+            turn.pending.map((p) => p.message),
           );
       });
   }
