@@ -1,6 +1,6 @@
+import { PencilLineIcon as PenLine } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { PenLine } from 'lucide-react';
 import { useState } from 'react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ApprovalCard } from '../../components/ApprovalCard';
@@ -26,7 +26,7 @@ function Approvals() {
   const error = decide.error ?? confirm.error;
 
   return (
-    <section className="mx-auto max-w-3xl">
+    <section className="mx-auto flex max-w-3xl flex-col gap-6">
       <PageHeader
         title="Approvals"
         description="What Friday wants to do that needs your yes. It asks here first, then sends a notification, then calls."
@@ -38,8 +38,12 @@ function Approvals() {
           </TabsList>
         </Tabs>
       </PageHeader>
-      {error && <p className="mb-3 text-sm text-destructive">{error.message}</p>}
-      <div className="space-y-3">
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error.message}
+        </p>
+      )}
+      <div className="border-t *:border-b *:border-border/60 *:last:border-b-0">
         {list.data?.length === 0 && (
           <EmptyState icon={<PenLine />} title="Nothing needs you right now">
             {show === 'open' ? 'When something does, it shows up here.' : 'No decisions yet.'}

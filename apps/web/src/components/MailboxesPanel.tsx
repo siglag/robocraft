@@ -1,11 +1,19 @@
 import type { MailboxDto } from '@friday/contracts';
+import {
+  CheckIcon as Check,
+  GlobeIcon as Globe,
+  LinkIcon as Link2,
+  EnvelopeSimpleIcon as Mail,
+  PlusIcon as Plus,
+  TrashIcon as Trash2,
+  WarningIcon as TriangleAlert,
+} from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Globe, Link2, Mail, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api } from '../lib/api';
+import { Row } from './page';
 
 const STATUS: Record<MailboxDto['status'], { label: string; icon: typeof Check; tone: string }> = {
   connected: { label: 'Connected', icon: Check, tone: 'text-success' },
@@ -52,26 +60,25 @@ export function MailboxesPanel() {
   const canConnect = boxes.data?.canConnect ?? false;
 
   return (
-    <div className="space-y-4">
-      {list.length > 0 && (
-        <ul className="divide-y rounded-lg border">
-          {list.map((m) => {
-            const s = STATUS[m.status];
-            return (
-              <li key={m.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
-                <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-secondary">
-                  <Mail aria-hidden className="size-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{m.address}</div>
-                  <div className="truncate text-xs text-muted-foreground" dir="auto">
-                    {m.purpose}
-                  </div>
-                </div>
-                <Badge variant="outline" className={`gap-1 font-normal ${s.tone}`}>
+    <>
+      {list.map((m) => {
+        const s = STATUS[m.status];
+        return (
+          <Row
+            key={m.id}
+            leading={<Mail aria-hidden className="size-5 shrink-0 text-muted-foreground" />}
+            title={<span className="block truncate">{m.address}</span>}
+            description={
+              <span className="flex flex-wrap items-center gap-x-2">
+                <span dir="auto">{m.purpose}</span>
+                <span className={`inline-flex items-center gap-1 ${s.tone}`}>
                   <s.icon aria-hidden className="size-3" />
                   {s.label}
-                </Badge>
+                </span>
+              </span>
+            }
+            control={
+              <>
                 {canConnect && m.status !== 'connected' && (
                   <Button
                     size="sm"
@@ -84,7 +91,7 @@ export function MailboxesPanel() {
                   </Button>
                 )}
                 <Button
-                  size="icon"
+                  size="icon-sm"
                   variant="ghost"
                   aria-label={`Remove ${m.address}`}
                   disabled={remove.isPending}
@@ -92,44 +99,46 @@ export function MailboxesPanel() {
                 >
                   <Trash2 aria-hidden />
                 </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+              </>
+            }
+          />
+        );
+      })}
 
-      <form onSubmit={submit} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-        <Input
-          type="email"
-          inputMode="email"
-          autoComplete="off"
-          placeholder="name@gmail.com"
-          aria-label="Email address"
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-        />
-        <Input
-          placeholder="What it's for: orders, personal…"
-          aria-label="What it's for"
-          value={purpose}
-          onChange={(e) => setPurpose(e.target.value)}
-          dir="auto"
-        />
-        <Button type="submit" disabled={add.isPending || !address.trim() || !purpose.trim()}>
-          <Plus aria-hidden />
-          Add
-        </Button>
-      </form>
-      {(add.error ?? connect.error ?? remove.error) && (
-        <p className="text-sm text-destructive">
-          {(add.error ?? connect.error ?? remove.error)?.message}
+      <div className="flex flex-col gap-2 py-3.5">
+        <form onSubmit={submit} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+          <Input
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            placeholder="name@gmail.com"
+            aria-label="Email address"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+          />
+          <Input
+            placeholder="What it's for: orders, personal…"
+            aria-label="What it's for"
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value)}
+            dir="auto"
+          />
+          <Button type="submit" variant="outline" disabled={add.isPending}>
+            <Plus aria-hidden />
+            Add mailbox
+          </Button>
+        </form>
+        {(add.error ?? connect.error ?? remove.error) && (
+          <p role="alert" className="text-sm text-destructive">
+            {(add.error ?? connect.error ?? remove.error)?.message}
+          </p>
+        )}
+        <p className="text-xs text-muted-foreground">
+          {canConnect
+            ? 'Sign in once per address and Friday reads, drafts and sends through Gmail directly. Until then it uses Gmail in its browser.'
+            : 'Friday uses Gmail in its browser for these. Direct Gmail sign-in turns on when the server has a Google sign-in client.'}
         </p>
-      )}
-      <p className="text-xs text-muted-foreground">
-        {canConnect
-          ? 'Sign in once per address and Friday reads, drafts and sends through Gmail directly. Until then it uses Gmail in its browser.'
-          : 'Friday uses Gmail in its browser for these. Direct Gmail sign-in turns on when the server has a Google sign-in client.'}
-      </p>
-    </div>
+      </div>
+    </>
   );
 }

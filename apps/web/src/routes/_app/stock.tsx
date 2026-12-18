@@ -1,7 +1,13 @@
 import type { PurchaseOrderDto, StockItemDto, StockItemInput } from '@friday/contracts';
+import {
+  ArrowSquareOutIcon as ExternalLink,
+  PackageIcon as Package,
+  PencilSimpleIcon as Pencil,
+  PlusIcon as Plus,
+  TruckIcon as Truck,
+} from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { ExternalLink, Package, Pencil, Plus, Truck } from 'lucide-react';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,7 +30,7 @@ import {
 } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { money } from '../../components/ApprovalCard';
-import { EmptyState, PageHeader } from '../../components/page';
+import { EmptyState, PageHeader, Section } from '../../components/page';
 import { api } from '../../lib/api';
 import { useMe } from '../_app';
 
@@ -71,7 +77,7 @@ function Stock() {
   const low = items.filter((i) => i.low).length;
 
   return (
-    <section className="mx-auto max-w-4xl">
+    <section className="mx-auto flex max-w-4xl flex-col gap-10">
       <PageHeader
         title="Stock"
         description={
@@ -94,14 +100,14 @@ function Stock() {
       )}
 
       {items.length > 0 && (
-        <div className="overflow-hidden rounded-xl border bg-card">
+        <div className="border-t">
           <Table data-testid="stock-items">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="ps-4">Item</TableHead>
+                <TableHead className="ps-0">Item</TableHead>
                 <TableHead className="hidden md:table-cell">Supplier</TableHead>
                 <TableHead className="w-24 sm:w-44">On hand</TableHead>
-                <TableHead className="w-px pe-4">
+                <TableHead className="w-px pe-0">
                   <span className="sr-only">Actions</span>
                 </TableHead>
               </TableRow>
@@ -122,20 +128,17 @@ function Stock() {
       )}
 
       {orders.length > 0 && (
-        <>
-          <h2 className="mt-10 mb-3 text-base font-semibold">On the way</h2>
-          <ul className="space-y-2">
-            {orders.map((o) => (
-              <OrderRow
-                key={o.id}
-                order={o}
-                busy={receive.isPending || cancel.isPending}
-                onReceive={() => receive.mutate(o.id)}
-                onCancel={() => cancel.mutate(o.id)}
-              />
-            ))}
-          </ul>
-        </>
+        <Section title="On the way" description="Ordered, not here yet.">
+          {orders.map((o) => (
+            <OrderRow
+              key={o.id}
+              order={o}
+              busy={receive.isPending || cancel.isPending}
+              onReceive={() => receive.mutate(o.id)}
+              onCancel={() => cancel.mutate(o.id)}
+            />
+          ))}
+        </Section>
       )}
 
       {editing && (
@@ -185,7 +188,7 @@ function ItemRow({
       .join(' · ') || 'No supplier yet';
   return (
     <TableRow>
-      <TableCell className="ps-4">
+      <TableCell className="ps-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-medium whitespace-normal" dir="auto">
             {i.name}
@@ -219,7 +222,7 @@ function ItemRow({
           </div>
         )}
       </TableCell>
-      <TableCell className="pe-4">
+      <TableCell className="pe-0">
         <div className="flex justify-end gap-1.5">
           <Button variant="outline" size="sm" onClick={onOrder} aria-label={`Order ${i.name}`}>
             <Truck aria-hidden />
@@ -246,10 +249,7 @@ function OrderRow({
   onCancel: () => void;
 }) {
   return (
-    <li
-      className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3"
-      data-testid="purchase-order"
-    >
+    <div className="flex flex-wrap items-center gap-3 py-3.5" data-testid="purchase-order">
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium" dir="auto">
           {fmt(o.qty)} {o.unit} {o.itemName}
@@ -275,9 +275,9 @@ function OrderRow({
         It arrived
       </Button>
       <Button size="sm" variant="outline" disabled={busy} onClick={onCancel}>
-        Cancel
+        Cancel order
       </Button>
-    </li>
+    </div>
   );
 }
 

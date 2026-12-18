@@ -2,7 +2,6 @@ import { SignInBody, SignUpBody } from '@friday/contracts';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
@@ -79,18 +78,18 @@ function SignIn() {
         </p>
       </section>
 
-      <Card className="animate-rise">
-        <CardHeader>
-          <CardTitle className="text-lg">
+      <section className="animate-rise md:border-s md:ps-16">
+        <header className="mb-6 flex flex-col gap-1">
+          <h2 className="text-lg font-semibold">
             {mode === 'sign-up' ? 'Create your account' : 'Welcome back'}
-          </CardTitle>
-          <CardDescription>
+          </h2>
+          <p className="text-sm text-muted-foreground">
             {mode === 'sign-up'
               ? "Set up your business, then Friday's first day begins."
               : 'Sign in to pick up where you left off.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </p>
+        </header>
+        <div>
           <Tabs
             value={mode}
             onValueChange={(v) => {
@@ -166,8 +165,8 @@ function SignIn() {
               </div>
             </>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </main>
   );
 }

@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { RealtimeHub } from '../../platform/realtime-hub.js';
 import { TenantContext } from '../../platform/tenant-context.js';
 import { AgentRuntime } from '../agent/agent-runtime.service.js';
+import { FilesService } from '../files/files.service.js';
 import { ConversationRepository } from './conversation.repository.js';
 
 interface Turn {
@@ -33,6 +34,7 @@ export class ChatTurns {
     private readonly agent: AgentRuntime,
     private readonly threads: ConversationRepository,
     private readonly tenant: TenantContext,
+    private readonly files: FilesService,
   ) {}
 
   /** Stores the owner's message, then starts a turn or hands it to the one running. */
@@ -42,8 +44,16 @@ export class ChatTurns {
     text: string,
     clientMessageId: string,
     mode: SendMode = 'steer',
+    attachmentIds: readonly string[] = [],
   ) {
-    const message = await this.threads.add(threadId, 'user', text);
+    const attachments = attachmentIds.length ? await this.files.attachments(attachmentIds) : [];
+    const message = await this.threads.add(
+      threadId,
+      'user',
+      text,
+      undefined,
+      attachments.length ? { attachments } : undefined,
+    );
     const running = this.#turns.get(threadId);
     if (running) running.pending.push({ message, mode });
     this.#emit(memberId, {

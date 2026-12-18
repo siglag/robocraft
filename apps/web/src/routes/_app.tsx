@@ -1,4 +1,14 @@
 import type { MeDto } from '@friday/contracts';
+import {
+  SignOutIcon as LogOut,
+  ChatCircleIcon as MessageSquare,
+  PackageIcon as Package,
+  PencilLineIcon as PenLine,
+  PhoneIcon as Phone,
+  SlidersHorizontalIcon as Settings2,
+  SparkleIcon as Sparkles,
+  UsersIcon as Users,
+} from '@phosphor-icons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createFileRoute,
@@ -8,16 +18,6 @@ import {
   useNavigate,
   useRouterState,
 } from '@tanstack/react-router';
-import {
-  LogOut,
-  MessageSquare,
-  Package,
-  PenLine,
-  Phone,
-  Settings2,
-  Sparkles,
-  Users,
-} from 'lucide-react';
 import { Logo } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -148,8 +148,8 @@ function Frame({ me }: { me: MeDto }) {
           </SidebarGroup>
         </SidebarContent>
         <SidebarFooter className="gap-3 p-3">
-          <div className="flex items-center gap-2.5 overflow-hidden rounded-lg border bg-card px-2.5 py-2 group-data-[collapsible=icon]:hidden">
-            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-secondary text-xs font-semibold uppercase">
+          <div className="flex items-center gap-2.5 overflow-hidden px-2 py-2 group-data-[collapsible=icon]:hidden">
+            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold uppercase">
               {me.member.displayName.slice(0, 2)}
             </span>
             <div className="min-w-0 flex-1 leading-tight">

@@ -1,4 +1,11 @@
-import { Keyboard, Mic, MicOff, Phone, PhoneOff, SendHorizontal } from 'lucide-react';
+import {
+  KeyboardIcon as Keyboard,
+  MicrophoneIcon as Mic,
+  MicrophoneSlashIcon as MicOff,
+  PhoneIcon as Phone,
+  PhoneDisconnectIcon as PhoneOff,
+  PaperPlaneRightIcon as SendHorizontal,
+} from '@phosphor-icons/react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useCall } from '../lib/call';
 import { ApprovalCard } from './ApprovalCard';

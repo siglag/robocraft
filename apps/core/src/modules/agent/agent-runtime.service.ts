@@ -1,12 +1,13 @@
 import {
   type AnyToolDefinition,
+  type LlmMedia,
   type LlmMessage,
   LlmPort,
   type LlmToolCall,
   type LlmToolSpec,
   QueuePort,
 } from '@friday/adapter-kit';
-import type { ActivityItem, MessageDto } from '@friday/contracts';
+import type { ActivityItem, Attachment, MessageDto } from '@friday/contracts';
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { z } from 'zod';
 import { Ports } from '../../platform/adapters.js';
@@ -16,6 +17,7 @@ import { RealtimeHub } from '../../platform/realtime-hub.js';
 import { TenantContext } from '../../platform/tenant-context.js';
 import { ApprovalsService } from '../approvals/approvals.service.js';
 import { ConversationService } from '../conversation/conversation.service.js';
+import { FilesService } from '../files/files.service.js';
 import { MemberNotifier } from '../notifications/member-notifier.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { ContextBuilder } from './context-builder.js';
@@ -45,6 +47,23 @@ export interface TurnHooks {
 interface RunHooks {
   onActivity?(item: ActivityItem): void;
   steer?(): readonly MessageDto[];
+  /** A tool handed back files to show in chat. */
+  onAttach?(files: readonly Attachment[]): void;
+}
+
+/** The pictures and PDFs on messages, as files the model can look at. */
+function mediaOf(messages: readonly MessageDto[], pathOf: (id: string) => string): LlmMedia[] {
+  return messages.flatMap((m) =>
+    (m.attachments ?? [])
+      .filter((a) => /^image\/(png|jpeg|gif|webp)$|^application\/pdf$/.test(a.mime))
+      .map((a) => ({ name: a.name, mime: a.mime, path: pathOf(a.id) })),
+  );
+}
+
+/** A message's text, with the files it carried named (the model sees the pictures themselves). */
+export function withFileNames(m: MessageDto): string {
+  const files = (m.attachments ?? []).map((a) => `[attached: ${a.name} (${a.mime})]`);
+  return [m.text, ...files].filter((s) => s.trim()).join('\n');
 }
 
 /** "web.research" → "Web research". */
@@ -84,7 +103,7 @@ export function detailOf(input: unknown): string | null {
 
 /** Messages sent mid-turn, as the model sees them. */
 export function steerNote(messages: readonly MessageDto[]): string {
-  const body = messages.map((m) => m.text).join('\n\n');
+  const body = messages.map(withFileNames).join('\n\n');
   return `[The owner sent this while you were working. Take it into account and carry on.]\n${body}`;
 }
 
@@ -112,6 +131,7 @@ export class AgentRuntime implements OnApplicationBootstrap {
     private readonly hub: RealtimeHub,
     private readonly tenant: TenantContext,
     private readonly outbox: OutboxService,
+    private readonly files: FilesService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -163,7 +183,7 @@ export class AgentRuntime implements OnApplicationBootstrap {
     const history = (await this.conversation.repo.recent(threadId, HISTORY + users.length)).filter(
       (m) => !ids.has(m.id),
     );
-    const goal = users.map((u) => u.text).join('\n\n');
+    const goal = users.map(withFileNames).join('\n\n');
     const task = await this.tasks.create({
       memberId,
       threadId,
@@ -171,7 +191,12 @@ export class AgentRuntime implements OnApplicationBootstrap {
       profile: 'chat',
       goal,
     });
-    const transcript: LlmMessage[] = [...toLlmHistory(history), { role: 'user', text: goal }];
+    const media = mediaOf(users, (id) => this.files.pathOf(id));
+    const transcript: LlmMessage[] = [
+      ...toLlmHistory(history),
+      { role: 'user', text: goal, ...(media.length ? { media } : {}) },
+    ];
+    const shown: Attachment[] = [];
     const started = Date.now();
     const activity = new Map<string, ActivityItem>();
     let streamed = '';
@@ -181,6 +206,9 @@ export class AgentRuntime implements OnApplicationBootstrap {
         hooks.onActivity?.(item);
       },
       ...(hooks.steer ? { steer: hooks.steer } : {}),
+      onAttach: (files) => {
+        shown.push(...files);
+      },
     };
     let text: string;
     let stopped = false;
@@ -215,6 +243,7 @@ export class AgentRuntime implements OnApplicationBootstrap {
       activity: [...activity.values()],
       durationMs: Date.now() - started,
       ...(stopped ? { stopped: true } : {}),
+      ...(shown.length ? { attachments: shown } : {}),
     });
   }
 
@@ -428,17 +457,24 @@ export class AgentRuntime implements OnApplicationBootstrap {
                   ? { status: 'waiting', note: `Waiting for your OK: ${outcome.summary}` }
                   : { status: 'background', note: 'Carrying on in the background' }),
           });
-          transcript.push({
-            role: 'tool',
-            callId: call.callId,
-            toolId: call.toolId,
-            output: outcomeForModel(outcome),
-          });
+          let output = outcomeForModel(outcome);
+          if (outcome.kind === 'result') {
+            const taken = await this.files.fromToolOutput(output);
+            output = taken.output;
+            if (taken.attachments.length) hooks.onAttach?.(taken.attachments);
+          }
+          transcript.push({ role: 'tool', callId: call.callId, toolId: call.toolId, output });
         }
         // Messages the owner sent meanwhile: read now, and keep going with them in mind.
         const steered = hooks.steer?.() ?? [];
-        if (steered.length) transcript.push({ role: 'user', text: steerNote(steered) });
-        else if (calls.length === 0) break;
+        if (steered.length) {
+          const media = mediaOf(steered, (id) => this.files.pathOf(id));
+          transcript.push({
+            role: 'user',
+            text: steerNote(steered),
+            ...(media.length ? { media } : {}),
+          });
+        } else if (calls.length === 0) break;
       }
     } catch (error) {
       if (signal?.aborted) {
@@ -551,11 +587,12 @@ export function toLlmHistory(messages: readonly MessageDto[]): LlmMessage[] {
   const out: { role: 'user' | 'assistant'; text: string }[] = [];
   for (const m of messages) {
     const role = m.role === 'user' ? 'user' : 'assistant';
-    if (!m.text.trim()) continue; // a reply stopped before it said anything
+    const text = withFileNames(m);
+    if (!text.trim()) continue; // a reply stopped before it said anything
     if (out.length === 0 && role === 'assistant') continue;
     const last = out.at(-1);
-    if (last && last.role === role) last.text = `${last.text}\n\n${m.text}`;
-    else out.push({ role, text: m.text });
+    if (last && last.role === role) last.text = `${last.text}\n\n${text}`;
+    else out.push({ role, text });
   }
   return out;
 }

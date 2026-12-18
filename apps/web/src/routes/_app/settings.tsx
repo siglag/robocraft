@@ -4,15 +4,12 @@ import {
   type VoiceSettings,
   type VoiceSettingsInput,
 } from '@friday/contracts';
+import { MinusIcon as Minus, PlusIcon as Plus, TrashIcon as Trash2 } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { Minus, Plus, Trash2 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Select,
   SelectContent,
@@ -20,9 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
 import { MailboxesPanel } from '../../components/MailboxesPanel';
-import { PageHeader } from '../../components/page';
+import { PageHeader, Row, RowNote, Section } from '../../components/page';
 import { VaultPanel } from '../../components/VaultPanel';
 import { VoicePicker } from '../../components/VoicePicker';
 import { api } from '../../lib/api';
@@ -82,104 +78,111 @@ function Settings() {
   });
 
   return (
-    <section className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto flex max-w-3xl flex-col gap-10">
       <PageHeader
         title="Settings"
         description="How Friday works for you: what it checks, when, and what it may do alone."
       />
 
-      <Panel
+      <Section
         title="Daily check"
         description="Friday looks over the business, does what it may do alone, and asks about the rest."
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => review.mutate()} disabled={review.isPending}>
-            Run it now
-          </Button>
-          <Separator
-            orientation="vertical"
-            className="mx-1 hidden h-6 data-vertical:self-center sm:block"
-          />
-          <span className="text-sm text-muted-foreground">Every day at</span>
-          <Select value={String(hour)} onValueChange={(v) => setHour(Number(v))}>
-            <SelectTrigger className="w-24" aria-label="Hour">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {HOURS.map((h) => (
-                <SelectItem key={h} value={String(h)}>
-                  {String(h).padStart(2, '0')}:00
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button variant="outline" onClick={() => daily.mutate(true)}>
-            Schedule
-          </Button>
-          <Button variant="ghost" onClick={() => daily.mutate(false)}>
-            Turn off
-          </Button>
-        </div>
-      </Panel>
+        <Row
+          title="Check now"
+          description="The report arrives in Chat."
+          control={
+            <Button variant="outline" onClick={() => review.mutate()} disabled={review.isPending}>
+              {review.isPending ? 'Starting…' : 'Run the check'}
+            </Button>
+          }
+        />
+        <Row
+          title="Every day"
+          description="Friday runs the check on its own at this hour."
+          control={
+            <>
+              <Select value={String(hour)} onValueChange={(v) => setHour(Number(v))}>
+                <SelectTrigger className="w-24" aria-label="Hour">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {HOURS.map((h) => (
+                    <SelectItem key={h} value={String(h)}>
+                      {String(h).padStart(2, '0')}:00
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button onClick={() => daily.mutate(true)}>Schedule</Button>
+              <Button variant="ghost" onClick={() => daily.mutate(false)}>
+                Turn off
+              </Button>
+            </>
+          }
+        />
+      </Section>
 
-      <Panel
+      <Section
+        title="New messages"
+        description="Friday checks WhatsApp and Gmail for unread messages, and Discord for mentions, then handles them the way you told it in setup."
+      >
+        <Row
+          title="How often"
+          control={
+            <>
+              <Select
+                value={String(watch.data?.everyMinutes ?? 0)}
+                onValueChange={(v) => setWatch.mutate(Number(v))}
+                disabled={!watch.data || setWatch.isPending}
+              >
+                <SelectTrigger className="w-44" aria-label="How often to check">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="0">Don't check</SelectItem>
+                  <SelectItem value="5">Every 5 minutes</SelectItem>
+                  <SelectItem value="15">Every 15 minutes</SelectItem>
+                  <SelectItem value="60">Every hour</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button
+                variant="outline"
+                onClick={() => checkNow.mutate()}
+                disabled={!watch.data?.everyMinutes || checkNow.isPending}
+              >
+                {checkNow.isPending ? 'Checking…' : 'Check messages now'}
+              </Button>
+            </>
+          }
+        />
+      </Section>
+
+      <Section
         title="Mailboxes"
         description="Your email addresses and what each is for. Friday reads and writes from the one that fits: quotes from sales, family from personal."
       >
         <MailboxesPanel />
-      </Panel>
+      </Section>
 
-      <Panel
+      <Section
         title="Voice on calls"
         description="Which voice Friday speaks with, and how fast. You can also tell it on a call: “slow down”, “keep it shorter”. It remembers."
       >
         <VoiceOnCalls />
-      </Panel>
+      </Section>
 
-      <Panel
-        title="New messages"
-        description="Friday checks WhatsApp and Gmail for unread messages, and Discord for mentions, then handles them the way you told it in setup."
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={String(watch.data?.everyMinutes ?? 0)}
-            onValueChange={(v) => setWatch.mutate(Number(v))}
-            disabled={!watch.data || setWatch.isPending}
-          >
-            <SelectTrigger className="w-48" aria-label="How often to check">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="0">Don't check</SelectItem>
-              <SelectItem value="5">Every 5 minutes</SelectItem>
-              <SelectItem value="15">Every 15 minutes</SelectItem>
-              <SelectItem value="60">Every hour</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button
-            variant="outline"
-            onClick={() => checkNow.mutate()}
-            disabled={!watch.data?.everyMinutes || checkNow.isPending}
-          >
-            {checkNow.isPending ? 'Checking…' : 'Check now'}
-          </Button>
-        </div>
-      </Panel>
-
-      <Panel
+      <Section
         title="Routines"
         description='Ask Friday in chat, e.g. "every evening at 9, send me a summary of the day on WhatsApp".'
       >
-        <ul className="divide-y rounded-lg border">
-          {routines.data?.length === 0 && (
-            <li className="px-3 py-3 text-sm text-muted-foreground">No routines yet.</li>
-          )}
-          {routines.data?.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-              <span className="min-w-0 flex-1" dir="auto">
-                <span className="font-medium">{r.title}</span>
-                <span className="ms-2 text-muted-foreground">{r.when}</span>
-              </span>
+        {routines.data?.length === 0 && <RowNote>No routines yet.</RowNote>}
+        {routines.data?.map((r) => (
+          <Row
+            key={r.id}
+            title={<span dir="auto">{r.title}</span>}
+            description={r.when}
+            control={
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -188,45 +191,32 @@ function Settings() {
               >
                 <Trash2 aria-hidden />
               </Button>
-            </li>
-          ))}
-        </ul>
-      </Panel>
+            }
+          />
+        ))}
+      </Section>
 
-      <Panel
+      <Section
         title="Cards and logins"
         description="What Friday may pay with and sign in to on your behalf."
       >
         <VaultPanel />
-      </Panel>
+      </Section>
 
-      <Panel
+      <Section
         title="What Friday may do on its own"
         description="Set during the first day, or when Friday asks. Until you confirm, it asks before spending money or writing to anyone."
       >
-        <ul className="divide-y rounded-lg border">
-          {rules.data?.length === 0 && (
-            <li className="px-3 py-3 text-sm text-muted-foreground">
-              No rules yet: Friday uses the safe defaults.
-            </li>
-          )}
-          {rules.data?.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm">
-              <Badge
-                variant={
-                  r.state === 'Active'
-                    ? 'success'
-                    : r.state === 'Proposed'
-                      ? 'warning'
-                      : 'secondary'
-                }
-              >
-                {r.state}
-              </Badge>
-              <span className="min-w-0 flex-1 basis-56" dir="auto">
-                {r.sentence ?? `${r.riskTier}: ${r.mode}`}
-              </span>
-              {r.state === 'Proposed' && (
+        {rules.data?.length === 0 && (
+          <RowNote>No rules yet: Friday uses the safe defaults.</RowNote>
+        )}
+        {rules.data?.map((r) => (
+          <Row
+            key={r.id}
+            title={<span dir="auto">{r.sentence ?? `${r.riskTier}: ${r.mode}`}</span>}
+            description={<RuleState state={r.state} />}
+            control={
+              r.state === 'Proposed' && (
                 <>
                   <Button size="sm" onClick={() => rule.mutate({ id: r.id, ok: true })}>
                     Confirm
@@ -236,41 +226,52 @@ function Settings() {
                     variant="outline"
                     onClick={() => rule.mutate({ id: r.id, ok: false })}
                   >
-                    No
+                    Not this
                   </Button>
                 </>
-              )}
+              )
+            }
+          />
+        ))}
+      </Section>
+
+      <Section title="Activity" description="Everything Friday did, and who decided.">
+        <ol className="max-h-96 overflow-y-auto text-sm *:border-b *:border-border/60 *:last:border-b-0">
+          {audit.data?.map((a) => (
+            <li
+              key={`${a.at}-${a.action}-${JSON.stringify(a.data).length}`}
+              className="flex items-baseline gap-4 py-2.5"
+            >
+              <span className="w-16 shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                {new Date(a.at).toLocaleTimeString(undefined, {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
+              <span className="min-w-0 flex-1 truncate font-mono text-xs" title={a.action}>
+                {a.action}
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {actorName(a.actor, me?.member.id)}
+              </span>
             </li>
           ))}
-        </ul>
-      </Panel>
+        </ol>
+      </Section>
+    </div>
+  );
+}
 
-      <Panel title="Activity" description="Everything Friday did, and who decided.">
-        <ScrollArea className="h-80 rounded-lg border">
-          <ul className="divide-y text-sm">
-            {audit.data?.map((a) => (
-              <li
-                key={`${a.at}-${a.action}-${JSON.stringify(a.data).length}`}
-                className="flex gap-4 px-3 py-2"
-              >
-                <span className="w-16 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
-                  {new Date(a.at).toLocaleTimeString(undefined, {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </span>
-                <span className="min-w-0 flex-1 truncate font-mono text-xs leading-5">
-                  {a.action}
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {actorName(a.actor, me?.member.id)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </ScrollArea>
-      </Panel>
-    </section>
+/** A rule's state as a word with its dot: never colour alone. */
+function RuleState({ state }: { state: string }) {
+  const tone =
+    state === 'Active' ? 'bg-success' : state === 'Proposed' ? 'bg-warning' : 'bg-muted-foreground';
+  const word = state === 'Active' ? 'On' : state === 'Proposed' ? 'Waiting for you' : state;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className={`size-1.5 rounded-full ${tone}`} />
+      {word}
+    </span>
   );
 }
 
@@ -296,39 +297,44 @@ function VoiceOnCalls() {
   const step = (d: number) =>
     set.mutate({ speed: Number((speed + d * VOICE_SPEED.step).toFixed(1)) });
   return (
-    <div className="flex flex-col gap-4">
+    <>
       <VoicePicker
         value={chosen}
         disabled={!voice.data}
         onChange={(v) => set.mutate({ voice: v })}
       />
-      <div className="flex items-center gap-3">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Speak slower"
-          disabled={speed <= VOICE_SPEED.min}
-          onClick={() => step(-1)}
-        >
-          <Minus />
-        </Button>
-        <span className="w-14 text-center text-sm font-medium tabular-nums">
-          {speed.toFixed(1)}×
-        </span>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Speak faster"
-          disabled={speed >= VOICE_SPEED.max}
-          onClick={() => step(1)}
-        >
-          <Plus />
-        </Button>
-        <span className="text-sm text-muted-foreground">
-          {speed < 0.85 ? 'Slower' : speed < 0.95 ? 'Relaxed' : speed < 1.05 ? 'Natural' : 'Faster'}
-        </span>
-      </div>
-    </div>
+      <Row
+        title="Speed"
+        description={
+          speed < 0.85 ? 'Slower' : speed < 0.95 ? 'Relaxed' : speed < 1.05 ? 'Natural' : 'Faster'
+        }
+        control={
+          <>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Speak slower"
+              disabled={speed <= VOICE_SPEED.min}
+              onClick={() => step(-1)}
+            >
+              <Minus />
+            </Button>
+            <span className="w-14 text-center text-sm font-medium tabular-nums">
+              {speed.toFixed(1)}×
+            </span>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Speak faster"
+              disabled={speed >= VOICE_SPEED.max}
+              onClick={() => step(1)}
+            >
+              <Plus />
+            </Button>
+          </>
+        }
+      />
+    </>
   );
 }
 
@@ -336,24 +342,4 @@ function VoiceOnCalls() {
 function actorName(actor: string, myId: string | undefined): string {
   if (actor.startsWith('member:')) return actor === `member:${myId}` ? 'You' : 'Team';
   return actor === 'system' ? 'System' : 'Friday';
-}
-
-function Panel({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
-  );
 }

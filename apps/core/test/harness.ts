@@ -1,5 +1,8 @@
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { ServerToClient } from '@friday/contracts';
 import supplierDemo from '@friday/plugin-supplier-demo';
 import { createFakes, type LlmScript } from '@friday/test-kit';
@@ -70,6 +73,8 @@ export async function startHarness(llmScript: LlmScript): Promise<Harness> {
     ESCALATION_PUSH_AFTER_S: '0',
     ESCALATION_RING_AFTER_S: '60',
     RING_TIMEOUT_S: '30',
+    // A dot-folder, like the real ~/.friday/files.
+    FILES_DIR: join(mkdtempSync(join(tmpdir(), 'friday-files-')), '.friday'),
   });
   const app = await createApp(config, {
     plugins: [fakes.plugin, supplierDemo],

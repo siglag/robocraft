@@ -2,7 +2,7 @@ import type { ApprovalDto } from '@friday/contracts';
 import { CheckIcon as Check, XIcon as X } from 'phosphor-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import { font, radius, theme as t, type } from './theme';
-import { Button, Card } from './ui';
+import { Block, Button } from './ui';
 
 const tierLabel: Record<string, string> = {
   T0_READ: 'Read',
@@ -37,7 +37,7 @@ export function ApprovalCard(props: {
             ? t.warn
             : t.faint;
   return (
-    <Card style={[{ gap: 10 }, confirming && { borderColor: t.brand, borderWidth: 1.5 }]}>
+    <Block style={{ gap: 10 }}>
       <View style={styles.row}>
         <View style={styles.chip}>
           <Text style={[type.caption, { color: t.muted, fontFamily: font.medium }]}>
@@ -89,7 +89,7 @@ export function ApprovalCard(props: {
           />
         </View>
       )}
-    </Card>
+    </Block>
   );
 }
 

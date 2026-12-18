@@ -1,4 +1,10 @@
-import type { ActivityItem, MessageDto, SendMode, ServerToClient } from '@friday/contracts';
+import type {
+  ActivityItem,
+  Attachment,
+  MessageDto,
+  SendMode,
+  ServerToClient,
+} from '@friday/contracts';
 
 /**
  * The chat screen's state, the same on the web and the phone: messages show the moment they're
@@ -13,6 +19,7 @@ export interface Outgoing {
   readonly at: string;
   readonly mode?: SendMode;
   readonly failed?: boolean;
+  readonly attachments?: readonly Attachment[];
 }
 
 export interface LiveTurn {
@@ -46,7 +53,14 @@ export const emptyChat: ChatState = {
 
 export type ChatAction =
   | { type: 'loaded'; messages: readonly MessageDto[] }
-  | { type: 'sending'; clientId: string; text: string; at: string; mode?: SendMode }
+  | {
+      type: 'sending';
+      clientId: string;
+      text: string;
+      at: string;
+      mode?: SendMode;
+      attachments?: readonly Attachment[];
+    }
   | { type: 'stopping' }
   | { type: 'event'; event: ServerToClient };
 
@@ -86,6 +100,7 @@ export function chatReducer(state: ChatState, action: ChatAction, threadId: stri
             text: action.text,
             at: action.at,
             ...(action.mode ? { mode: action.mode } : {}),
+            ...(action.attachments?.length ? { attachments: action.attachments } : {}),
           },
         ],
         live:
@@ -174,6 +189,7 @@ export type TimelineItem =
       readonly state: 'sending' | 'queued' | 'failed';
       /** How a queued message waits. */
       readonly mode: SendMode;
+      readonly attachments: readonly Attachment[];
     };
 
 /**
@@ -194,6 +210,7 @@ export function timeline(state: ChatState): TimelineItem[] {
         text: m.text,
         state: 'queued',
         mode: state.modes[m.id] ?? 'steer',
+        attachments: m.attachments ?? [],
       });
   for (const o of state.outgoing)
     items.push({
@@ -202,6 +219,7 @@ export function timeline(state: ChatState): TimelineItem[] {
       text: o.text,
       state: o.failed ? 'failed' : state.live ? 'queued' : 'sending',
       mode: o.mode ?? 'steer',
+      attachments: o.attachments ?? [],
     });
   return items;
 }

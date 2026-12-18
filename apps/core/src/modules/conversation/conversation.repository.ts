@@ -1,4 +1,4 @@
-import type { ActivityItem, MessageDto } from '@friday/contracts';
+import type { ActivityItem, Attachment, MessageDto } from '@friday/contracts';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma.service.js';
@@ -11,6 +11,8 @@ export interface ReplyMeta {
   activity?: ActivityItem[];
   durationMs?: number;
   stopped?: boolean;
+  /** Pictures and files on the message (the owner's, or ones Friday showed). */
+  attachments?: Attachment[];
 }
 
 const toDto = (m: {
@@ -31,6 +33,7 @@ const toDto = (m: {
     ...(meta.activity?.length ? { activity: meta.activity } : {}),
     ...(typeof meta.durationMs === 'number' ? { durationMs: meta.durationMs } : {}),
     ...(meta.stopped ? { stopped: true } : {}),
+    ...(meta.attachments?.length ? { attachments: meta.attachments } : {}),
   };
 };
 

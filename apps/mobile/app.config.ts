@@ -9,7 +9,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'Friday',
   slug: 'friday',
   scheme: 'friday',
-  version: '0.5.0',
+  version: '0.6.0',
   orientation: 'portrait',
   // Dark only, like the website: the same surfaces, the same blue.
   userInterfaceStyle: 'dark',
@@ -18,7 +18,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   platforms: ['android'],
   android: {
     package: 'app.friday.android',
-    versionCode: 5,
+    versionCode: 6,
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-foreground.png',
       monochromeImage: './assets/adaptive-monochrome.png',
@@ -39,6 +39,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     'expo-secure-store',
+    // Pictures and files to send in chat. The system picker needs no camera or storage access.
+    [
+      'expo-image-picker',
+      {
+        photosPermission: 'Friday opens your photos so you can send pictures in chat.',
+        cameraPermission: false,
+        microphonePermission: false,
+      },
+    ],
+    'expo-document-picker',
     // DM Sans, embedded: the family names are the file names (theme.ts `font`).
     [
       'expo-font',

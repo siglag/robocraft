@@ -103,7 +103,7 @@ export default function Market() {
                   haptic.tick();
                   setKind(m.kind);
                 }}
-                style={[styles.segment, on && { backgroundColor: t.raised }]}
+                style={[styles.segment, on && { borderBottomColor: t.ink }]}
               >
                 <Text
                   style={[
@@ -152,7 +152,7 @@ export default function Market() {
       <FlatList
         data={entries}
         keyExtractor={(e) => e.id}
-        contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 96, flexGrow: 1 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 96, flexGrow: 1 }}
         refreshControl={
           <RefreshControl
             refreshing={list.isRefetching && !list.isPlaceholderData}
@@ -339,7 +339,7 @@ function EntryDetail({
           </View>
         )}
 
-        <View style={[styles.box, { padding: 14, gap: 10 }]}>
+        <View style={[styles.box, { paddingTop: 16, gap: 10 }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={[type.headline, { color: t.ink, flex: 1 }]}>What Friday found</Text>
             {e.researching ? (
@@ -558,15 +558,20 @@ function FindNew({ kind, onClose }: { kind: MarketKind; onClose: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  // Underline tabs: the chosen one gets a line under it, nothing gets a box.
   segments: {
     flexDirection: 'row',
-    backgroundColor: t.card,
-    borderRadius: radius.md,
-    padding: 3,
-    borderWidth: StyleSheet.hairlineWidth,
+    gap: 20,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: t.line,
   },
-  segment: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: radius.sm },
+  segment: {
+    alignItems: 'center',
+    paddingVertical: 10,
+    marginBottom: -StyleSheet.hairlineWidth,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -580,10 +585,8 @@ const styles = StyleSheet.create({
   },
   card: {
     gap: 6,
-    padding: 14,
-    backgroundColor: t.card,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: t.line,
   },
   pill: {
@@ -605,17 +608,16 @@ const styles = StyleSheet.create({
     borderBottomColor: t.line,
   },
   box: {
-    backgroundColor: t.card,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: t.line,
-    overflow: 'hidden',
   },
   link: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 14,
+    minHeight: 48,
     paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: t.line,
   },
 });

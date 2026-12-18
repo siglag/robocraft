@@ -16,8 +16,15 @@ export interface LlmToolCall {
   readonly input: unknown;
 }
 
+/** A picture or document the person attached, as a local file the adapter reads. */
+export interface LlmMedia {
+  readonly name: string;
+  readonly mime: string;
+  readonly path: string;
+}
+
 export type LlmMessage =
-  | { readonly role: 'user'; readonly text: string }
+  | { readonly role: 'user'; readonly text: string; readonly media?: readonly LlmMedia[] }
   | {
       readonly role: 'assistant';
       readonly text: string;

@@ -32,6 +32,29 @@ export const ActivityItem = z.object({
 });
 export type ActivityItem = z.infer<typeof ActivityItem>;
 
+/**
+ * A file on a message: a picture, a PDF, a recording. `url` is a signed path on the API
+ * (prefix it with the API's address); it works in an <img> without a token.
+ */
+export const Attachment = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  mime: z.string(),
+  size: z.number().int().nonnegative(),
+  url: z.string(),
+});
+export type Attachment = z.infer<typeof Attachment>;
+
+/** What kind of preview a file gets. */
+export const mediaKind = (mime: string): 'image' | 'video' | 'audio' | 'file' =>
+  /^image\/(png|jpe?g|gif|webp|avif|bmp|svg\+xml)$/.test(mime)
+    ? 'image'
+    : mime.startsWith('video/')
+      ? 'video'
+      : mime.startsWith('audio/')
+        ? 'audio'
+        : 'file';
+
 export const MessageDto = z.object({
   id: z.uuid(),
   threadId: z.uuid(),
@@ -44,6 +67,8 @@ export const MessageDto = z.object({
   durationMs: z.number().int().nonnegative().optional(),
   /** Friday's replies: the owner stopped it before it finished. */
   stopped: z.boolean().optional(),
+  /** Pictures and files on the message, the owner's or Friday's. */
+  attachments: z.array(Attachment).optional(),
 });
 export type MessageDto = z.infer<typeof MessageDto>;
 

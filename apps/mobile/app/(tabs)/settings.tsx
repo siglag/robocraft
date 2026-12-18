@@ -68,7 +68,7 @@ export default function Settings() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 28, paddingBottom: 48 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 36, paddingBottom: 48 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 4 }}>
           <View
             style={{
@@ -232,23 +232,13 @@ function SpeakingSpeed() {
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
+        gap: 14,
+        minHeight: 56,
         paddingHorizontal: 16,
         paddingVertical: 10,
       }}
     >
-      <View
-        style={{
-          width: 30,
-          height: 30,
-          borderRadius: 8,
-          backgroundColor: t.brandSoft,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Volume2 size={17} color={t.brand} />
-      </View>
+      <Volume2 size={20} color={t.muted} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[type.body, { color: t.ink }]}>Speaking speed</Text>
         <Text style={[type.footnote, { color: t.muted, fontVariant: ['tabular-nums'] }]}>

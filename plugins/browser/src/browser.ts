@@ -232,6 +232,13 @@ export class PlaywrightBrowser implements BrowserPort {
     else await attachInChunks(page, input, file);
   }
 
+  screenshot(fullPage = false): Promise<Uint8Array> {
+    return this.#serial(async () => {
+      const page = await this.page();
+      return page.screenshot({ type: 'png', fullPage, timeout: 20_000 });
+    });
+  }
+
   waitFor(target: PageTarget, timeoutMs = 15_000): Promise<boolean> {
     return this.#serial(async () => {
       const page = await this.page();

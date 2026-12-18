@@ -21,6 +21,8 @@ export const AppConfig = z.object({
   ESCALATION_PUSH_AFTER_S: z.coerce.number().int().min(0).default(0),
   ESCALATION_RING_AFTER_S: z.coerce.number().int().min(0).default(60),
   ESCALATION_NEXT_MEMBER_AFTER_S: z.coerce.number().int().min(0).default(600),
+  /** Where chat pictures and files are kept. Defaults to ~/.friday/files. */
+  FILES_DIR: z.string().min(1).optional(),
   APPROVAL_TTL_HOURS: z.coerce.number().positive().default(24),
   RING_TIMEOUT_S: z.coerce.number().int().min(5).default(30),
   /** Where this server is reachable from outside (e.g. https://api.example.com), for sign-in redirects. */

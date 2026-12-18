@@ -1,3 +1,7 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   BrowserPort,
   defineAdapter,
@@ -7,6 +11,7 @@ import {
   type PageTarget,
   SpeechPort,
   shareableFile,
+  withMedia,
 } from '@friday/adapter-kit';
 import { z } from 'zod';
 import {
@@ -88,6 +93,30 @@ const browserTools = [
     input: z.object({ url: z.string().min(3).describe('A full URL or a domain like example.com') }),
     output: page,
     run: async ({ url }, ctx) => view(await (await ctx.port(BrowserPort)).open(url)),
+  }),
+  defineTool({
+    id: 'browser.screenshot',
+    description:
+      "Take a picture of the page open in Friday's browser and show it to the owner in chat. Use it when seeing the page helps: a product, a form you filled, a result, an error.",
+    risk: 'T0_READ',
+    latency: 'fast',
+    requires: [BrowserPort],
+    input: z.object({
+      fullPage: z.boolean().default(false).describe('The whole page, not just what is on screen'),
+    }),
+    output: z.unknown(),
+    run: async ({ fullPage }, ctx) => {
+      const browser = await ctx.port(BrowserPort);
+      if (!browser.screenshot) throw new Error("This browser can't take pictures");
+      const png = await browser.screenshot(fullPage);
+      const { title, url } = await browser.snapshot();
+      const dir = join(tmpdir(), 'friday-shots');
+      await mkdir(dir, { recursive: true });
+      const path = join(dir, `${randomUUID()}.png`);
+      await writeFile(path, png);
+      const host = url.replace(/^https?:\/\//, '').split('/')[0] ?? 'page';
+      return withMedia({ title, url }, [{ path, name: `${host}.png`, mime: 'image/png' }]);
+    },
   }),
   defineTool({
     id: 'browser.read',
