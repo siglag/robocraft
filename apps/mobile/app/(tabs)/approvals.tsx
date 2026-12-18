@@ -41,7 +41,7 @@ export default function Approvals() {
       <FlatList
         data={list.data ?? []}
         keyExtractor={(a) => a.id}
-        contentContainerStyle={{ padding: 16, gap: 12 }}
+        contentContainerStyle={{ padding: 16 }}
         refreshControl={
           <RefreshControl
             refreshing={list.isRefetching}

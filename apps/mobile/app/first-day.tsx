@@ -6,12 +6,13 @@ import {
   questionById,
 } from '@friday/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CaretRightIcon as CaretRight, SealCheckIcon as SealCheck } from 'phosphor-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useCall } from '../src/call';
 import { useClient } from '../src/client';
 import { font, useTheme } from '../src/theme';
-import { Button, Card, Screen } from '../src/ui';
+import { Block, Button, Screen } from '../src/ui';
 
 type Lang = 'en' | 'ar';
 
@@ -55,19 +56,18 @@ export default function FirstDay() {
           {p.chapters.map((c) => {
             const meta = CHAPTERS.find((x) => x.id === c.id);
             return (
-              <View
-                key={c.id}
-                style={[
-                  styles.chapter,
-                  { borderColor: c.done ? t.good : c.id === chapter?.id ? t.brand : t.line },
-                ]}
-              >
-                <Text style={{ color: t.ink, fontFamily: font.semibold, fontSize: 12 }}>
-                  {c.done ? '🏅 ' : ''}
+              <View key={c.id} style={styles.chapter}>
+                <Text
+                  style={{
+                    color: c.id === chapter?.id ? t.ink : t.muted,
+                    fontFamily: c.id === chapter?.id ? font.semibold : font.regular,
+                    fontSize: 13,
+                  }}
+                >
                   {meta?.title[lang]}
                 </Text>
-                <Text style={{ color: t.muted, fontSize: 12 }}>
-                  {c.answered}/{c.total}
+                <Text style={{ color: c.done ? t.good : t.faint, fontSize: 12 }}>
+                  {c.done ? 'Done' : `${c.answered} of ${c.total}`}
                 </Text>
               </View>
             );
@@ -89,19 +89,19 @@ export default function FirstDay() {
             onLang={setLang}
           />
         ) : (
-          <Card style={{ alignItems: 'center', borderColor: t.good }}>
-            <Text style={{ fontSize: 40 }}>🎉</Text>
+          <Block style={{ alignItems: 'center', gap: 8 }}>
+            <SealCheck size={32} color={t.good} />
             <Text style={{ color: t.ink, fontSize: 18, fontFamily: font.semibold }}>
               Friday's first day is done.
             </Text>
             <Text style={{ color: t.muted }}>
               It will still ask the odd question when a task needs it.
             </Text>
-          </Card>
+          </Block>
         )}
 
         {p.proposedRules.length > 0 && (
-          <Card style={{ borderColor: t.brand, gap: 10 }}>
+          <Block style={{ gap: 10 }}>
             <Text style={{ color: t.ink, fontFamily: font.bold, fontSize: 16 }}>
               Friday wants to confirm these rules
             </Text>
@@ -125,7 +125,7 @@ export default function FirstDay() {
                 </View>
               </View>
             ))}
-          </Card>
+          </Block>
         )}
 
         <Button
@@ -208,7 +208,7 @@ function QuestionCard(props: {
     slider && setNum((v) => Math.min(slider.max, Math.max(slider.min, v + n * slider.step)));
 
   return (
-    <Card style={{ gap: 14 }}>
+    <Block style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Text style={{ color: t.muted, fontSize: 12 }}>{props.chapterTitle}</Text>
         <Pressable onPress={() => props.onLang(rtl ? 'en' : 'ar')}>
@@ -220,7 +220,7 @@ function QuestionCard(props: {
       </Text>
 
       {q.options ? (
-        <View style={{ gap: 8 }}>
+        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: t.line }}>
           {q.options.map((o) => (
             <Pressable
               key={o.value}
@@ -228,12 +228,11 @@ function QuestionCard(props: {
               onPress={() => submit(o.value)}
               style={({ pressed }) => [
                 styles.option,
-                { borderColor: pressed ? t.brand : t.line, backgroundColor: t.paper },
+                { borderColor: t.line, opacity: pressed ? 0.6 : 1 },
               ]}
             >
-              <Text style={[{ color: t.ink, fontFamily: font.semibold, fontSize: 16 }, align]}>
-                {o.label[lang]}
-              </Text>
+              <Text style={[{ color: t.ink, fontSize: 16, flex: 1 }, align]}>{o.label[lang]}</Text>
+              <CaretRight size={16} color={t.faint} />
             </Pressable>
           ))}
         </View>
@@ -283,21 +282,21 @@ function QuestionCard(props: {
           {rtl ? 'بعدين' : 'Ask me later'}
         </Text>
       </Pressable>
-    </Card>
+    </Block>
   );
 }
 
 const styles = StyleSheet.create({
-  chapters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chapter: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    minWidth: '47%',
-    flexGrow: 1,
+  chapters: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
+  chapter: { width: '50%', gap: 2 },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 54,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  option: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14 },
   input: {
     borderWidth: 1,
     borderRadius: 12,

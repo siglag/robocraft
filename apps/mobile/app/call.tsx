@@ -13,7 +13,7 @@ import { money } from '../src/approval-card';
 import { useCall } from '../src/call';
 import { haptic } from '../src/haptics';
 import { font, radius, theme as t, type } from '../src/theme';
-import { Button, Card, IconButton, Mark, Press } from '../src/ui';
+import { Block, Button, IconButton, Mark, Press } from '../src/ui';
 
 export default function CallScreen() {
   const call = useCall();
@@ -117,7 +117,7 @@ function LiveCall() {
       </View>
 
       {call.confirm && (
-        <Card style={styles.confirm}>
+        <Block style={styles.confirm}>
           <Text style={[type.headline, { color: t.ink }]}>{call.confirm.summary}</Text>
           {call.confirm.amount !== null && (
             <Text style={[type.largeTitle, { color: t.ink, fontVariant: ['tabular-nums'] }]}>
@@ -144,7 +144,7 @@ function LiveCall() {
               style={{ flex: 1.4 }}
             />
           </View>
-        </Card>
+        </Block>
       )}
 
       <FlatList
@@ -330,10 +330,8 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   confirm: {
-    marginHorizontal: 16,
+    marginHorizontal: 24,
     marginBottom: 8,
-    borderColor: t.brand,
-    borderWidth: 1.5,
     gap: 10,
   },
   captions: {

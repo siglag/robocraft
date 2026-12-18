@@ -255,15 +255,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   addInput: { ...type.body, flex: 1, color: t.ink, maxHeight: 120, paddingVertical: 4 },
-  group: {
-    backgroundColor: t.card,
-    borderColor: t.line,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-  },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: t.line, marginLeft: 16 },
-  item: { paddingHorizontal: 16, paddingVertical: 14, gap: 4 },
+  group: { borderTopColor: t.line, borderTopWidth: StyleSheet.hairlineWidth },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: t.line },
+  item: { paddingVertical: 14, gap: 4 },
   editInput: {
     color: t.ink,
     backgroundColor: t.subtle,

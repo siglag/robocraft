@@ -152,29 +152,34 @@ export function IconButton(props: {
   );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+/**
+ * A block of content on the page: no box, no fill. A hairline above and room around it is all
+ * that sets it apart, so a list of them reads as one list.
+ */
+export function Block({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.block, style]}>{children}</View>;
 }
 
-/** A titled group of rows, like the system settings: one card, hairlines between rows. */
+/**
+ * A titled group of rows: a title and a line of help, then rows with hairlines between them. No
+ * box around it; the space between sections does the grouping.
+ */
 export function Section(props: { title?: string; footer?: string; children: ReactNode }) {
   const rows = Children.toArray(props.children).filter(Boolean);
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: 6 }}>
       {props.title && (
-        <Text style={[type.footnote, styles.sectionTitle, { color: t.muted }]}>{props.title}</Text>
+        <Text style={[type.headline, { color: t.ink, fontSize: 15 }]}>{props.title}</Text>
       )}
+      {props.footer && <Text style={[type.footnote, { color: t.muted }]}>{props.footer}</Text>}
       <View style={styles.group}>
         {rows.map((row, i) => (
           <View key={(row as { key?: string }).key ?? i}>
-            {i > 0 && <View style={styles.divider} />}
+            <View style={styles.divider} />
             {row}
           </View>
         ))}
       </View>
-      {props.footer && (
-        <Text style={[type.footnote, styles.sectionTitle, { color: t.faint }]}>{props.footer}</Text>
-      )}
     </View>
   );
 }
@@ -192,14 +197,9 @@ export function Row(props: {
   testID?: string;
 }) {
   const Icon = props.icon;
-  const tint = props.destructive ? t.bad : (props.tint ?? t.brand);
   const body = (
     <>
-      {Icon && (
-        <View style={[styles.rowIcon, { backgroundColor: `${tint}24` }]}>
-          <Icon size={17} color={tint} />
-        </View>
-      )}
+      {Icon && <Icon size={20} color={props.destructive ? t.bad : (props.tint ?? t.muted)} />}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[type.body, { color: props.destructive ? t.bad : t.ink }]}>{props.title}</Text>
         {props.subtitle && (
@@ -269,9 +269,7 @@ export function EmptyState(props: { icon: LucideIcon; title: string; body: strin
   const Icon = props.icon;
   return (
     <View style={styles.empty}>
-      <View style={styles.emptyIcon}>
-        <Icon size={26} color={t.brand} />
-      </View>
+      <Icon size={32} color={t.faint} />
       <Text style={[type.headline, { color: t.ink, textAlign: 'center' }]}>{props.title}</Text>
       <Text style={[type.callout, { color: t.muted, textAlign: 'center' }]}>{props.body}</Text>
     </View>
@@ -309,36 +307,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  card: {
-    backgroundColor: t.card,
-    borderColor: t.line,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    padding: 16,
+  block: {
+    borderTopColor: t.line,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 18,
   },
+  // Rows keep their own 16 inset, so the group reaches past the page's padding to line them up
+  // with the title above.
   group: {
-    backgroundColor: t.card,
-    borderColor: t.line,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
+    marginHorizontal: -16,
+    marginTop: 4,
   },
-  sectionTitle: { paddingHorizontal: 4 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: t.line, marginLeft: 16 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: t.line, marginHorizontal: 16 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 52,
+    gap: 14,
+    minHeight: 56,
     paddingHorizontal: 16,
     paddingVertical: 12,
-  },
-  rowIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   field: {
     ...type.body,
@@ -351,13 +338,4 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   empty: { alignItems: 'center', gap: 10, paddingHorizontal: 32, paddingTop: 72 },
-  emptyIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: t.brandSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
 });
