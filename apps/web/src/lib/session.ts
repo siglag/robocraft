@@ -1,7 +1,16 @@
 /** The signed-in session token, kept in localStorage (account sessions; dev tokens for samples). */
 const KEY = 'friday.token';
 
-export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+/**
+ * Where core is. Opened on this computer, core is next door; opened from anywhere else (the
+ * tunnel's public address), the page talks to core's public address instead.
+ */
+const opensLocally =
+  typeof location === 'undefined' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+export const API_URL: string =
+  import.meta.env.VITE_API_URL ??
+  (opensLocally ? undefined : import.meta.env.VITE_PUBLIC_API_URL) ??
+  'http://localhost:3000';
 
 export function getToken(): string | null {
   try {
