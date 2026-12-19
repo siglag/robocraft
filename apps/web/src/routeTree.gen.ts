@@ -19,6 +19,7 @@ import { Route as AppMarketRouteImport } from './routes/_app/market'
 import { Route as AppOverviewRouteImport } from './routes/_app/overview'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppStockRouteImport } from './routes/_app/stock'
+import { Route as AppPrototypesQueueRouteImport } from './routes/_app/prototypes/queue'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsActivityRouteImport } from './routes/_app/settings/activity'
 import { Route as AppSettingsAppearanceRouteImport } from './routes/_app/settings/appearance'
@@ -78,6 +79,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
 const AppStockRoute = AppStockRouteImport.update({
   id: '/stock',
   path: '/stock',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPrototypesQueueRoute = AppPrototypesQueueRouteImport.update({
+  id: '/prototypes/queue',
+  path: '/prototypes/queue',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/overview': typeof AppOverviewRoute
   '/settings': typeof AppSettingsRouteWithChildren
   '/stock': typeof AppStockRoute
+  '/prototypes/queue': typeof AppPrototypesQueueRoute
   '/settings/activity': typeof AppSettingsActivityRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
   '/settings/checks': typeof AppSettingsChecksRoute
@@ -167,6 +174,7 @@ export interface FileRoutesByTo {
   '/market': typeof AppMarketRoute
   '/overview': typeof AppOverviewRoute
   '/stock': typeof AppStockRoute
+  '/prototypes/queue': typeof AppPrototypesQueueRoute
   '/settings/activity': typeof AppSettingsActivityRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
   '/settings/checks': typeof AppSettingsChecksRoute
@@ -191,6 +199,7 @@ export interface FileRoutesById {
   '/_app/overview': typeof AppOverviewRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/stock': typeof AppStockRoute
+  '/_app/prototypes/queue': typeof AppPrototypesQueueRoute
   '/_app/settings/activity': typeof AppSettingsActivityRoute
   '/_app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/_app/settings/checks': typeof AppSettingsChecksRoute
@@ -215,6 +224,7 @@ export interface FileRouteTypes {
     | '/overview'
     | '/settings'
     | '/stock'
+    | '/prototypes/queue'
     | '/settings/activity'
     | '/settings/appearance'
     | '/settings/checks'
@@ -236,6 +246,7 @@ export interface FileRouteTypes {
     | '/market'
     | '/overview'
     | '/stock'
+    | '/prototypes/queue'
     | '/settings/activity'
     | '/settings/appearance'
     | '/settings/checks'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/_app/overview'
     | '/_app/settings'
     | '/_app/stock'
+    | '/_app/prototypes/queue'
     | '/_app/settings/activity'
     | '/_app/settings/appearance'
     | '/_app/settings/checks'
@@ -348,6 +360,13 @@ declare module '@tanstack/react-router' {
       path: '/stock'
       fullPath: '/stock'
       preLoaderRoute: typeof AppStockRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/prototypes/queue': {
+      id: '/_app/prototypes/queue'
+      path: '/prototypes/queue'
+      fullPath: '/prototypes/queue'
+      preLoaderRoute: typeof AppPrototypesQueueRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/': {
@@ -470,6 +489,7 @@ interface AppRouteChildren {
   AppOverviewRoute: typeof AppOverviewRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppStockRoute: typeof AppStockRoute
+  AppPrototypesQueueRoute: typeof AppPrototypesQueueRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -480,6 +500,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppOverviewRoute: AppOverviewRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppStockRoute: AppStockRoute,
+  AppPrototypesQueueRoute: AppPrototypesQueueRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
