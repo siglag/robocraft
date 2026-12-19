@@ -1,6 +1,5 @@
 import { BrainClient } from '@friday/api-client';
 import type { ApprovalDto, CallJoinDto } from '@friday/contracts';
-import { AndroidAudioTypePresets, AudioSession } from '@livekit/react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
@@ -20,6 +19,7 @@ import { IncomingCall } from '../modules/incoming-call';
 import { useClient, useServerEvents } from './client';
 import { unlockToConfirm } from './confirm';
 import { allowMicrophone } from './mic';
+import { AndroidAudioTypePresets, AudioSession } from './native-audio';
 import { onCallNotificationResponse } from './push';
 
 export type CallPhase = 'idle' | 'ringing' | 'connecting' | 'live' | 'ended';
@@ -103,9 +103,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const connect = useCallback(
-    async (join: CallJoinDto) => {
+    async (join: CallJoinDto, shown = false) => {
       patch({ phase: 'connecting', callSessionId: join.callSessionId, mode: join.mode });
-      router.push('/call');
+      if (!shown) router.push('/call');
       if (join.mode === 'livekit' && join.livekit) {
         // A call plays on the loudspeaker, so the transcript stays readable on screen.
         await AudioSession.configureAudio({
@@ -289,9 +289,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
     () => ({
       ...state,
       startCall: async () => {
+        // The call screen opens on the tap; it says "Connecting…" until the room is ready.
         setState({ ...idle, phase: 'connecting' });
+        router.push('/call');
         try {
-          await connect(await api.startCall());
+          await connect(await api.startCall(), true);
         } catch (e) {
           patch({ phase: 'ended', note: e instanceof Error ? e.message : String(e) });
         }

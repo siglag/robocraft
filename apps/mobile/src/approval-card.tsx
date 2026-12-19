@@ -1,13 +1,14 @@
-import type { ApprovalDto } from '@friday/contracts';
+import type { ApprovalDto, RiskTier } from '@friday/contracts';
 import { CaretDownIcon as CaretDown, CheckIcon as Check, XIcon as X } from 'phosphor-react-native';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { font, radius, theme as t, type } from './theme';
-import { Block, Button, Press } from './ui';
+import { Button, Press } from './ui';
 
-const tierLabel: Record<string, string> = {
+const tierLabel: Record<RiskTier, string> = {
   T0_READ: 'Read',
   T1_REVERSIBLE: 'Reversible',
+  T1_MESSAGE: 'Speaks for you',
   T2_FINANCIAL: 'Money',
   T3_LEGAL_IRREVERSIBLE: 'Legal · irreversible',
 };
@@ -37,19 +38,19 @@ export function ApprovalCard(props: {
         : confirming
           ? t.brand
           : open
-            ? t.warn
+            ? t.sky
             : t.faint;
   return (
-    <Block style={{ gap: 10 }}>
+    <View style={styles.card}>
       <View style={styles.row}>
         <View style={styles.chip}>
           <Text style={[type.caption, { color: t.muted, fontFamily: font.medium }]}>
-            {tierLabel[a.riskTier] ?? a.riskTier}
+            {tierLabel[a.riskTier]}
           </Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <View style={[styles.dot, { backgroundColor: tone }]} />
-          <Text style={[type.caption, { color: tone, fontFamily: font.semibold }]}>
+          <Text style={[type.caption, { color: open ? t.ink : tone, fontFamily: font.semibold }]}>
             {open && !confirming ? 'Waiting for you' : a.state}
           </Text>
         </View>
@@ -130,7 +131,7 @@ export function ApprovalCard(props: {
           />
           <Button
             title={confirming ? `Confirm ${amount ?? ''}`.trim() : 'Approve'}
-            kind="good"
+            kind="primary"
             icon={Check}
             busy={props.busy}
             onPress={() => (confirming ? props.onConfirm : props.onDecide)?.('approve')}
@@ -138,23 +139,30 @@ export function ApprovalCard(props: {
           />
         </View>
       )}
-    </Block>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  card: {
+    backgroundColor: t.card,
+    borderRadius: radius.lg,
+    padding: 18,
+    gap: 12,
+    marginBottom: 12,
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, justifyContent: 'space-between' },
   chip: {
-    backgroundColor: t.subtle,
+    backgroundColor: t.raised,
     borderRadius: radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 3,
   },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  details: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: t.line },
+  details: { backgroundColor: t.raised, borderRadius: radius.md, paddingHorizontal: 14 },
   detail: {
     gap: 3,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: t.line,
   },

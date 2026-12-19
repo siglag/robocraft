@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Tabs } from 'expo-router';
+import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs';
 import {
   BrainIcon as Brain,
   TrayIcon as Inbox,
@@ -7,18 +8,19 @@ import {
   ChatCircleIcon as MessageCircle,
   PhoneIcon as Phone,
   GearSixIcon as Settings,
+  SquaresFourIcon as Squares,
   UsersIcon as Users,
 } from 'phosphor-react-native';
 import { type ColorValue, Text, View } from 'react-native';
 import { useCall } from '../../src/call';
 import { useClient, useServerEvents } from '../../src/client';
-import { font, theme as t, type } from '../../src/theme';
-import { IconButton } from '../../src/ui';
+import { font, lift, radius, theme as t, type } from '../../src/theme';
+import { IconButton, Press } from '../../src/ui';
 
 const icon =
   (Icon: LucideIcon) =>
   ({ color, focused }: { color: ColorValue; focused: boolean }) => (
-    <Icon size={23} color={color as string} weight={focused ? 'fill' : 'regular'} />
+    <Icon size={21} color={color as string} weight={focused ? 'fill' : 'regular'} />
   );
 
 export default function TabsLayout() {
@@ -34,6 +36,7 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      tabBar={(props) => <PillBar {...props} />}
       screenOptions={{
         // Tabs are peers: switching never animates (it happens dozens of times a day).
         animation: 'none',
@@ -41,16 +44,14 @@ export default function TabsLayout() {
         headerShadowVisible: false,
         headerTintColor: t.ink,
         headerTitleAlign: 'left',
-        headerTitleStyle: { ...type.title, color: t.ink },
+        headerTitleStyle: { ...type.largeTitle, fontSize: 24, color: t.ink },
         tabBarHideOnKeyboard: true,
-        tabBarStyle: { backgroundColor: t.paper, borderTopColor: t.line },
         tabBarActiveTintColor: t.ink,
-        tabBarInactiveTintColor: t.faint,
-        tabBarLabelStyle: { ...type.caption, fontFamily: font.medium },
-        tabBarBadgeStyle: { backgroundColor: t.brand, color: t.brandInk, ...type.caption },
+        tabBarInactiveTintColor: t.muted,
         sceneStyle: { backgroundColor: t.paper },
       }}
     >
+      <Tabs.Screen name="today" options={{ title: 'Today', tabBarIcon: icon(Squares) }} />
       <Tabs.Screen
         name="chat"
         options={{
@@ -110,6 +111,106 @@ function CallButton() {
         onPress={() => void call.startCall()}
         testID="call-friday"
       />
+    </View>
+  );
+}
+
+/**
+ * The tabs as the website's pill nav: one rounded tray, the current tab a white pill with its
+ * name, the others just icons. The white pill slides between tabs.
+ */
+function PillBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  return (
+    <View
+      style={{
+        backgroundColor: t.paper,
+        paddingHorizontal: 16,
+        paddingTop: 8,
+        paddingBottom: Math.max(insets.bottom, 12),
+      }}
+    >
+      <View
+        accessibilityRole="tablist"
+        style={{
+          flexDirection: 'row',
+          backgroundColor: t.card,
+          borderRadius: radius.pill,
+          padding: 5,
+          gap: 2,
+          ...lift,
+        }}
+      >
+        {state.routes.map((route, index) => {
+          const options = descriptors[route.key]?.options;
+          const focused = state.index === index;
+          const label = options?.title ?? route.name;
+          const color = focused ? t.ink : t.muted;
+          const badge = options?.tabBarBadge;
+          return (
+            <Press
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityLabel={badge ? `${label}, ${badge} waiting` : label}
+              accessibilityState={{ selected: focused }}
+              testID={`tab-${route.name}`}
+              scaleTo={0.95}
+              onPress={() => {
+                const event = emitter.emit({
+                  type: 'tabPress',
+                  target: route.key,
+                  canPreventDefault: true,
+                });
+                if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+              }}
+              style={{
+                flexGrow: focused ? 3 : 1,
+                flexBasis: 0,
+                height: 46,
+                borderRadius: radius.pill,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                backgroundColor: focused ? t.raised : 'transparent',
+                ...(focused ? lift : null),
+              }}
+            >
+              {options?.tabBarIcon?.({ focused, color, size: 22 })}
+              {focused && (
+                <Text
+                  numberOfLines={1}
+                  style={[type.footnote, { color: t.ink, fontFamily: font.semibold }]}
+                >
+                  {label}
+                </Text>
+              )}
+              {badge !== undefined && (
+                <View
+                  style={{
+                    minWidth: 18,
+                    height: 18,
+                    borderRadius: 9,
+                    paddingHorizontal: 5,
+                    backgroundColor: t.ink,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    ...(focused ? null : { position: 'absolute', top: 4, right: '22%' }),
+                  }}
+                >
+                  <Text
+                    style={[
+                      type.caption,
+                      { color: t.brandInk, fontFamily: font.bold, fontSize: 11 },
+                    ]}
+                  >
+                    {badge}
+                  </Text>
+                </View>
+              )}
+            </Press>
+          );
+        })}
+      </View>
     </View>
   );
 }

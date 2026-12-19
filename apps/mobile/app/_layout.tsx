@@ -1,4 +1,10 @@
-import { registerGlobals } from '@livekit/react-native';
+import {
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  useFonts,
+} from '@expo-google-fonts/manrope';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Redirect, Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -9,6 +15,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { IncomingCall } from '../modules/incoming-call';
 import { CallProvider } from '../src/call';
 import { ClientProvider, useClient } from '../src/client';
+import { registerGlobals } from '../src/native-audio';
 import { appVersion, devicePushToken, setUpNotifications } from '../src/push';
 import { SessionProvider, useSession } from '../src/session';
 import { theme as t, type } from '../src/theme';
@@ -38,7 +45,15 @@ export default function RootLayout() {
 }
 
 function Gate() {
-  const { ready, token } = useSession();
+  const { ready: signedIn, token } = useSession();
+  // Embedded on Android (app.config.ts); loaded here for the browser preview.
+  const [fonts] = useFonts({
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+  });
+  const ready = signedIn && fonts;
   const segments = useSegments();
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync().catch(() => {});
@@ -47,7 +62,7 @@ function Gate() {
   const onSignIn = segments[0] === 'sign-in';
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       {!token && !onSignIn && <Redirect href="/sign-in" />}
       {token && <RegisterDevice />}
       <Stack
@@ -64,7 +79,13 @@ function Gate() {
         <Stack.Screen name="first-day" options={{ title: 'Teach Friday' }} />
         <Stack.Screen
           name="call"
-          options={{ presentation: 'fullScreenModal', headerShown: false, animation: 'fade' }}
+          // Drawn over the app: the screen grows out of a circle itself (src/reveal.tsx).
+          options={{
+            presentation: 'transparentModal',
+            headerShown: false,
+            animation: 'none',
+            contentStyle: { backgroundColor: 'transparent' },
+          }}
         />
       </Stack>
     </>

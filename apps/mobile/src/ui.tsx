@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { EASE_OUT, font, radius, theme as t, type } from './theme';
+import { EASE_OUT, font, lift, radius, theme as t, type } from './theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -69,12 +69,13 @@ export function Press({
 }
 
 type Kind = 'primary' | 'secondary' | 'ghost' | 'danger' | 'good';
+/** Black for the one main action, white for the rest, teal for done (DESIGN.md). */
 const fill: Record<Kind, { bg: string; fg: string }> = {
   primary: { bg: t.brand, fg: t.brandInk },
-  secondary: { bg: t.subtle, fg: t.ink },
+  secondary: { bg: t.raised, fg: t.ink },
   ghost: { bg: 'transparent', fg: t.ink },
   danger: { bg: t.badSoft, fg: t.bad },
-  good: { bg: t.good, fg: '#06180e' },
+  good: { bg: t.teal, fg: t.ink },
 };
 
 export function Button(props: {
@@ -99,7 +100,8 @@ export function Button(props: {
       onPress={props.onPress}
       style={[
         styles.button,
-        { backgroundColor: bg, minHeight: props.size === 'lg' ? 54 : 46 },
+        { backgroundColor: bg, minHeight: props.size === 'lg' ? 52 : 44 },
+        props.kind === 'secondary' && lift,
         props.style,
       ]}
     >
@@ -108,7 +110,7 @@ export function Button(props: {
       ) : (
         <>
           {Icon && <Icon size={18} color={fg} />}
-          <Text style={[type.headline, { color: fg }]} numberOfLines={1}>
+          <Text style={[type.callout, { color: fg, fontFamily: font.semibold }]} numberOfLines={1}>
             {props.title}
           </Text>
         </>
@@ -145,37 +147,37 @@ export function IconButton(props: {
         backgroundColor: bg,
         alignItems: 'center',
         justifyContent: 'center',
+        ...(props.kind === 'secondary' ? lift : null),
       }}
     >
-      <Icon size={Math.round(size * 0.5)} color={fg} />
+      <Icon size={Math.round(size * 0.45)} color={fg} />
     </Press>
   );
 }
 
-/**
- * A block of content on the page: no box, no fill. A hairline above and room around it is all
- * that sets it apart, so a list of them reads as one list.
- */
+/** A block of content on the page: a soft panel, like the website's. */
 export function Block({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.block, style]}>{children}</View>;
 }
 
 /**
- * A titled group of rows: a title and a line of help, then rows with hairlines between them. No
- * box around it; the space between sections does the grouping.
+ * A titled group of rows: a title and a line of help above a panel, rows inside it with hairlines
+ * between them, like the website's panels.
  */
 export function Section(props: { title?: string; footer?: string; children: ReactNode }) {
   const rows = Children.toArray(props.children).filter(Boolean);
   return (
     <View style={{ gap: 6 }}>
       {props.title && (
-        <Text style={[type.headline, { color: t.ink, fontSize: 15 }]}>{props.title}</Text>
+        <Text style={[type.headline, { color: t.ink, fontSize: 17, letterSpacing: -0.3 }]}>
+          {props.title}
+        </Text>
       )}
       {props.footer && <Text style={[type.footnote, { color: t.muted }]}>{props.footer}</Text>}
       <View style={styles.group}>
         {rows.map((row, i) => (
           <View key={(row as { key?: string }).key ?? i}>
-            <View style={styles.divider} />
+            {i > 0 && <View style={styles.divider} />}
             {row}
           </View>
         ))}
@@ -269,7 +271,9 @@ export function EmptyState(props: { icon: LucideIcon; title: string; body: strin
   const Icon = props.icon;
   return (
     <View style={styles.empty}>
-      <Icon size={32} color={t.faint} />
+      <View style={styles.emptyIcon}>
+        <Icon size={24} color={t.ink} />
+      </View>
       <Text style={[type.headline, { color: t.ink, textAlign: 'center' }]}>{props.title}</Text>
       <Text style={[type.callout, { color: t.muted, textAlign: 'center' }]}>{props.body}</Text>
     </View>
@@ -302,21 +306,21 @@ const styles = StyleSheet.create({
   button: {
     flexDirection: 'row',
     gap: 8,
-    borderRadius: radius.md,
-    paddingHorizontal: 18,
+    borderRadius: radius.pill,
+    paddingHorizontal: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
   block: {
-    borderTopColor: t.line,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 18,
+    backgroundColor: t.card,
+    borderRadius: radius.lg,
+    padding: 18,
   },
-  // Rows keep their own 16 inset, so the group reaches past the page's padding to line them up
-  // with the title above.
   group: {
-    marginHorizontal: -16,
-    marginTop: 4,
+    marginTop: 6,
+    backgroundColor: t.card,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
   },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: t.line, marginHorizontal: 16 },
   row: {
@@ -330,12 +334,22 @@ const styles = StyleSheet.create({
   field: {
     ...type.body,
     color: t.ink,
-    backgroundColor: t.card,
+    backgroundColor: t.raised,
     borderWidth: 1,
     borderRadius: radius.md,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     minHeight: 48,
   },
   empty: { alignItems: 'center', gap: 10, paddingHorizontal: 32, paddingTop: 72 },
+  emptyIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: t.raised,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+    ...lift,
+  },
 });

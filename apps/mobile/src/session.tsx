@@ -2,8 +2,19 @@ import { createApi } from '@friday/api-client';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
 const TOKEN = 'friday.token';
+
+/** The Android keystore on the phone; the browser's storage when the app runs on the web (preview). */
+const store =
+  Platform.OS === 'web'
+    ? {
+        getItemAsync: async (k: string) => globalThis.localStorage?.getItem(k) ?? null,
+        setItemAsync: async (k: string, v: string) => globalThis.localStorage?.setItem(k, v),
+        deleteItemAsync: async (k: string) => globalThis.localStorage?.removeItem(k),
+      }
+    : SecureStore;
 
 /** The server this build talks to, set when the app is built (FRIDAY_API_URL). */
 export const API_URL =
@@ -26,18 +37,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void (async () => {
-      const saved = await SecureStore.getItemAsync(TOKEN);
+      const saved = await store.getItemAsync(TOKEN);
       setToken(saved);
       setReady(true);
       // Renew on every open, so people who keep using Friday never sign in again.
       if (!saved?.startsWith('fa1.')) return;
       try {
         const fresh = await createApi({ baseUrl: API_URL, getToken: () => saved }).refreshSession();
-        await SecureStore.setItemAsync(TOKEN, fresh.token);
+        await store.setItemAsync(TOKEN, fresh.token);
         setToken(fresh.token);
       } catch (e) {
         if ((e as { status?: number }).status === 401) {
-          await SecureStore.deleteItemAsync(TOKEN);
+          await store.deleteItemAsync(TOKEN);
           setToken(null);
         }
         // Offline or the server is down: keep the session and try next time.
@@ -50,11 +61,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     token,
     apiUrl: API_URL,
     signIn: async (t) => {
-      await SecureStore.setItemAsync(TOKEN, t);
+      await store.setItemAsync(TOKEN, t);
       setToken(t);
     },
     signOut: async () => {
-      await SecureStore.deleteItemAsync(TOKEN);
+      await store.deleteItemAsync(TOKEN);
       setToken(null);
     },
   };

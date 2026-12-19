@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { money } from '../src/approval-card';
 import { useCall } from '../src/call';
 import { haptic } from '../src/haptics';
+import { CircleReveal } from '../src/reveal';
 import { font, radius, theme as t, type } from '../src/theme';
 import { Block, Button, IconButton, Mark, Press } from '../src/ui';
 
@@ -26,55 +27,64 @@ export default function CallScreen() {
     if (link.id) call.fromLink(link.id, link.action);
   }, [link.id, link.action]);
 
+  // The screen opens out of a circle in the middle and closes back into it (src/reveal.tsx).
+  const [closing, setClosing] = useState(false);
   useEffect(() => {
-    if (call.phase === 'idle' && router.canGoBack()) router.back();
+    if (call.phase === 'idle') setClosing(true);
   }, [call.phase]);
+  const closed = () => {
+    if (call.phase === 'ended') call.dismiss();
+    if (router.canGoBack()) router.back();
+  };
 
-  if (call.phase === 'ringing')
-    return (
-      <View
-        style={[styles.full, { paddingTop: insets.top + 72, paddingBottom: insets.bottom + 48 }]}
-      >
-        <View style={{ alignItems: 'center', gap: 10 }}>
-          <Pulse />
-          <Text style={[type.largeTitle, { color: t.ink, fontSize: 34, marginTop: 28 }]}>
-            Friday
-          </Text>
-          <Text style={[type.callout, { color: t.muted }]}>is calling you</Text>
-          {!!call.reason && (
-            <Text style={[type.callout, styles.reason]} numberOfLines={4}>
-              {call.reason}
-            </Text>
-          )}
-        </View>
-        <View style={styles.ringButtons}>
-          <RoundAction
-            label="Decline"
-            icon={PhoneOff}
-            color={t.bad}
-            onPress={() => {
-              haptic.firm();
-              void call.decline();
-            }}
-          />
-          <RoundAction
-            label="Answer"
-            icon={Phone}
-            color={t.good}
-            testID="answer"
-            onPress={() => {
-              haptic.success();
-              void call.answer();
-            }}
-          />
-        </View>
-      </View>
-    );
-
-  return <LiveCall />;
+  return (
+    <CircleReveal closing={closing} onClosed={closed}>
+      {call.phase === 'ringing' ? <Ringing /> : <LiveCall leave={() => setClosing(true)} />}
+    </CircleReveal>
+  );
 }
 
-function LiveCall() {
+function Ringing() {
+  const call = useCall();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.full, { paddingTop: insets.top + 72, paddingBottom: insets.bottom + 48 }]}>
+      <View style={{ alignItems: 'center', gap: 10 }}>
+        <Pulse />
+        <Text style={[type.largeTitle, { color: t.ink, fontSize: 34, marginTop: 28 }]}>Friday</Text>
+        <Text style={[type.callout, { color: t.muted }]}>is calling you</Text>
+        {!!call.reason && (
+          <Text style={[type.callout, styles.reason]} numberOfLines={4}>
+            {call.reason}
+          </Text>
+        )}
+      </View>
+      <View style={styles.ringButtons}>
+        <RoundAction
+          label="Decline"
+          icon={PhoneOff}
+          color={t.bad}
+          onPress={() => {
+            haptic.firm();
+            void call.decline();
+          }}
+        />
+        <RoundAction
+          label="Answer"
+          icon={Phone}
+          color={t.good}
+          testID="answer"
+          onPress={() => {
+            haptic.success();
+            void call.answer();
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+function LiveCall({ leave }: { leave: () => void }) {
   const call = useCall();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
@@ -82,10 +92,7 @@ function LiveCall() {
   const elapsed = useElapsed(call.phase === 'live');
   const ended = call.phase === 'ended';
 
-  const close = () => {
-    call.dismiss();
-    if (router.canGoBack()) router.back();
-  };
+  const close = leave;
   const send = (s: string) => {
     if (!s.trim()) return;
     call.say(s.trim());
@@ -221,6 +228,7 @@ function LiveCall() {
             onPress={() => {
               haptic.firm();
               void call.hangUp();
+              leave();
             }}
           />
         )}
