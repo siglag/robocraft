@@ -4,7 +4,11 @@ import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanst
 import type { ReactNode } from 'react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import css from '../styles.css?url';
+import stylesheet from '../styles.css?url';
+
+// In development the stylesheet gets a new address each time the server starts, so no copy a
+// browser or Cloudflare kept from an earlier run is ever used. Built files are content-hashed.
+const css = import.meta.env.DEV ? `${stylesheet}?v=${Date.now()}` : stylesheet;
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({

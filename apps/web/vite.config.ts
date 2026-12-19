@@ -23,6 +23,9 @@ export default defineConfig({
     strictPort: true,
     // Reached from the phone through the Cloudflare "friday" tunnel.
     allowedHosts: ['friday.siglag.com'],
+    // Nothing from the dev server may be cached: without a header Cloudflare adds a 4-hour
+    // browser TTL, and the phone kept an old stylesheet on top of new pages.
+    headers: { 'Cache-Control': 'no-store', 'Cloudflare-CDN-Cache-Control': 'no-store' },
     ...(onWindowsDrive ? { watch: { usePolling: true, interval: 500 } } : {}),
   },
 });
