@@ -26,7 +26,7 @@ function Approvals() {
   const error = decide.error ?? confirm.error;
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-6">
+    <section className="mx-auto flex max-w-3xl flex-col gap-6 pt-2">
       <PageHeader
         title="Approvals"
         description="What Friday wants to do that needs your yes. It asks here first, then sends a notification, then calls."
@@ -43,7 +43,7 @@ function Approvals() {
           {error.message}
         </p>
       )}
-      <div className="border-t *:border-b *:border-border/60 *:last:border-b-0">
+      <div className="flex flex-col gap-3">
         {list.data?.length === 0 && (
           <EmptyState icon={<PenLine />} title="Nothing needs you right now">
             {show === 'open' ? 'When something does, it shows up here.' : 'No decisions yet.'}

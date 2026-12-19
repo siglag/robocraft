@@ -28,6 +28,16 @@ import { useMe } from '../_app';
 export const Route = createFileRoute('/_app/settings')({ component: Settings });
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
+const HOUR_ITEMS = HOURS.map((h) => ({
+  value: String(h),
+  label: `${String(h).padStart(2, '0')}:00`,
+}));
+const WATCH_ITEMS = [
+  { value: '0', label: "Don't check" },
+  { value: '5', label: 'Every 5 minutes' },
+  { value: '15', label: 'Every 15 minutes' },
+  { value: '60', label: 'Every hour' },
+];
 
 function Settings() {
   const queryClient = useQueryClient();
@@ -103,14 +113,18 @@ function Settings() {
           description="Friday runs the check on its own at this hour."
           control={
             <>
-              <Select value={String(hour)} onValueChange={(v) => setHour(Number(v))}>
+              <Select
+                value={String(hour)}
+                onValueChange={(v) => setHour(Number(v))}
+                items={HOUR_ITEMS}
+              >
                 <SelectTrigger className="w-24" aria-label="Hour">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {HOURS.map((h) => (
-                    <SelectItem key={h} value={String(h)}>
-                      {String(h).padStart(2, '0')}:00
+                  {HOUR_ITEMS.map((h) => (
+                    <SelectItem key={h.value} value={h.value}>
+                      {h.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -136,15 +150,17 @@ function Settings() {
                 value={String(watch.data?.everyMinutes ?? 0)}
                 onValueChange={(v) => setWatch.mutate(Number(v))}
                 disabled={!watch.data || setWatch.isPending}
+                items={WATCH_ITEMS}
               >
                 <SelectTrigger className="w-44" aria-label="How often to check">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="0">Don't check</SelectItem>
-                  <SelectItem value="5">Every 5 minutes</SelectItem>
-                  <SelectItem value="15">Every 15 minutes</SelectItem>
-                  <SelectItem value="60">Every hour</SelectItem>
+                  {WATCH_ITEMS.map((w) => (
+                    <SelectItem key={w.value} value={w.value}>
+                      {w.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
               <Button

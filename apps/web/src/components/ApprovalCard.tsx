@@ -64,19 +64,19 @@ export function ApprovalCard({
   return (
     <article
       data-testid="approval"
-      className={cn('relative animate-rise py-6', !open && 'text-muted-foreground')}
+      className={cn('panel relative animate-rise p-5 sm:p-6', !open && 'text-ink-2')}
     >
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span
           className={cn(
             'inline-flex items-center gap-1.5 font-medium',
             approval.state === 'Approved'
-              ? 'text-success'
+              ? 'text-up'
               : approval.state === 'Rejected'
-                ? 'text-destructive'
+                ? 'text-down'
                 : open
-                  ? 'text-warning'
-                  : 'text-muted-foreground',
+                  ? 'text-ink [&>span:first-child]:bg-sky'
+                  : 'text-ink-2',
           )}
         >
           {approval.state === 'Approved' ? (
@@ -84,7 +84,7 @@ export function ApprovalCard({
           ) : approval.state === 'Rejected' ? (
             <X aria-hidden className="size-3.5" />
           ) : (
-            <span aria-hidden className="size-1.5 rounded-full bg-current" />
+            <span aria-hidden className="size-2 rounded-full bg-current" />
           )}
           {stateLabel[approval.state] ?? approval.state}
           <span className="sr-only"> ({approval.state})</span>
@@ -104,7 +104,10 @@ export function ApprovalCard({
         onClick={() => setExpanded((v) => !v)}
         className="group mt-3 flex w-full items-start gap-2 rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className="flex-1 text-base leading-snug font-medium text-balance" dir="auto">
+        <span
+          className="flex-1 text-[17px] leading-snug font-medium tracking-[-0.01em] text-balance"
+          dir="auto"
+        >
           {approval.summary}
         </span>
         {details.length > 0 && (
@@ -118,11 +121,11 @@ export function ApprovalCard({
         )}
       </button>
       {expanded && details.length > 0 && (
-        <dl className="mt-3 border-t border-border/60">
+        <dl className="mt-4 rounded-[18px] bg-white px-4 shadow-raised">
           {details.map((d) => (
             <div
               key={d.label}
-              className="grid gap-1 border-b border-border/60 py-3 sm:grid-cols-[8rem_1fr] sm:gap-4"
+              className="grid gap-1 border-b border-hairline py-3 last:border-b-0 sm:grid-cols-[8rem_1fr] sm:gap-4"
             >
               <dt className="text-xs font-medium text-muted-foreground">{d.label}</dt>
               <dd className="text-sm break-words whitespace-pre-wrap" dir="auto">
@@ -145,9 +148,7 @@ export function ApprovalCard({
           )}
         </dl>
       )}
-      {amount && (
-        <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{amount}</p>
-      )}
+      {amount && <p className="num mt-2 text-[40px] leading-none">{amount}</p>}
       {confirming && (
         <p className="mt-2 text-sm text-muted-foreground">
           You said yes on the call. Money only moves after you sign here.

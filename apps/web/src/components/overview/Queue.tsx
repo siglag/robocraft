@@ -40,6 +40,7 @@ function parts(a: ApprovalDto): { to: string | undefined; body: string } {
 
 /** How many decided items stay in the queue under the waiting ones. */
 const RECENT = 4;
+const EMPTY: ApprovalDto[] = [];
 
 /**
  * "Waiting on you": what Friday needs a yes for, newest first, then the last few decided. The
@@ -59,9 +60,15 @@ export function Queue() {
   const [flash, setFlash] = useState<Record<string, 'Approved' | 'Rejected'>>({});
 
   const decide = useMutation({
-    mutationFn: (v: { id: string; d: 'approve' | 'reject' }) => api.decide(v.id, v.d),
+    mutationFn: (v: { id: string; d: 'approve' | 'reject'; flash?: boolean }) =>
+      api.decide(v.id, v.d),
     onSuccess: (_, v) => {
       const state = v.d === 'approve' ? 'Approved' : 'Rejected';
+      if (!v.flash) {
+        startTransition(() => setDecided((d) => ({ ...d, [v.id]: state })));
+        void queryClient.invalidateQueries({ queryKey: ['overview'] });
+        return;
+      }
       setFlash((f) => ({ ...f, [v.id]: state }));
       // Hold the confirmation for a beat, then let the card leave inside a transition so
       // <ViewTransition> animates it out and the others into its place.
@@ -76,11 +83,16 @@ export function Queue() {
     },
   });
 
-  const all = (list.data ?? []).map((a) =>
-    decided[a.id] && !CLOSED.has(a.state)
-      ? { ...a, state: decided[a.id] as ApprovalDto['state'] }
-      : a,
-  );
+  // Server updates (Friday's live events) render as a transition too, so <ViewTransition>
+  // animates them the same way as a tap here.
+  const data = useDeferredValue(list.data ?? EMPTY);
+  const all = data.map((a): ApprovalDto => {
+    const mine = decided[a.id];
+    if (mine) return { ...a, state: mine };
+    // Hold a just-decided item in place while its button says what happened.
+    if (flash[a.id] && CLOSED.has(a.state)) return { ...a, state: 'Pending' };
+    return a;
+  });
   const matches = (a: ApprovalDto) =>
     !q ||
     a.summary.toLowerCase().includes(q) ||
@@ -158,7 +170,7 @@ export function Queue() {
                     a={a}
                     flash={flash[a.id]}
                     busy={decide.isPending && decide.variables?.id === a.id}
-                    onDecide={(d) => decide.mutate({ id: a.id, d })}
+                    onDecide={(d) => decide.mutate({ id: a.id, d, flash: d === 'approve' })}
                   />
                 ) : (
                   <Row

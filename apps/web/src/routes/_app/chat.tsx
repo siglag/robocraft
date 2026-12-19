@@ -478,7 +478,7 @@ function SendOption({
   onSelect: () => void;
 }) {
   return (
-    <DropdownMenuItem onSelect={onSelect}>
+    <DropdownMenuItem onClick={onSelect}>
       <span className="flex flex-col">
         <span className="font-medium">{title}</span>
         <span className="text-xs text-muted-foreground">{note}</span>
