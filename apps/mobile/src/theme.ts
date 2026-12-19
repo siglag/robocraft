@@ -15,15 +15,17 @@ const colors = {
   subtle: '#e2e3de',
   line: 'rgba(28,28,26,0.09)',
   ink: '#1c1c1a',
-  muted: '#62625f',
-  faint: '#9a9a95',
+  /** Text greys, at least 4.5:1 on the page (WCAG AA): muted 6.6:1, faint 4.5:1. */
+  muted: '#4f4f4c',
+  faint: '#686864',
   /** Primary actions are black pills. */
   brand: '#1c1c1a',
   brandText: '#1c1c1a',
   brandInk: '#fbfbf8',
   brandSoft: '#f3fbe1',
-  good: '#14a77a',
-  bad: '#c4473a',
+  /** Green and red as text, darkened to 4.5:1 on the page. */
+  good: '#0e7656',
+  bad: '#b44135',
   badSoft: '#fbe7e2',
   warn: '#b8860b',
   /** Signals. */

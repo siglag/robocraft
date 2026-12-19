@@ -55,7 +55,7 @@ export function CallOverlay() {
         <div className="flex items-center gap-4">
           <span className="relative inline-flex size-14 shrink-0 items-center justify-center">
             <span className="absolute inset-0 animate-breathe rounded-full bg-teal/30" />
-            <span className="relative inline-flex size-11 items-center justify-center rounded-full bg-teal text-white">
+            <span className="relative inline-flex size-11 items-center justify-center rounded-full bg-teal text-ink">
               <Phone className="size-5 animate-ring" aria-hidden />
             </span>
           </span>

@@ -78,7 +78,7 @@ function FirstDay() {
               )}
             >
               {c.done ? (
-                <Check className="size-3.5 text-success" aria-hidden />
+                <Check className="size-3.5 text-teal-text" aria-hidden />
               ) : (
                 <span className="text-xs tabular-nums">
                   {c.answered}/{c.total}
@@ -106,7 +106,7 @@ function FirstDay() {
         />
       ) : (
         <div className="panel animate-rise py-12 text-center">
-          <Check className="mx-auto mb-3 size-8 text-success" aria-hidden />
+          <Check className="mx-auto mb-3 size-8 text-teal-text" aria-hidden />
           <p className="text-lg font-semibold">Friday's first day is done.</p>
           <p className="mt-1 text-sm text-muted-foreground">
             It will still ask the odd question when a task needs it.

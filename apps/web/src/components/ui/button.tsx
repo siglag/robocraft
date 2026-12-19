@@ -14,7 +14,7 @@ const buttonVariants = cva(
         ghost:
           'text-ink-2 hover:bg-well hover:text-ink aria-expanded:bg-well aria-expanded:text-ink',
         destructive: 'bg-down-bg text-down hover:bg-down-bg/70',
-        success: 'bg-teal text-white hover:bg-teal/90',
+        success: 'bg-teal text-ink hover:bg-teal/90',
         link: 'text-ink underline-offset-4 hover:underline',
       },
       size: {

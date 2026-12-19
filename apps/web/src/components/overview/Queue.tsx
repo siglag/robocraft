@@ -331,7 +331,7 @@ function Row({
 function Outcome({ state, message }: { state: ApprovalDto['state']; message: boolean }) {
   if (state === 'Approved')
     return (
-      <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-teal px-3 text-xs font-medium text-white">
+      <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-teal px-3 text-xs font-medium text-ink">
         <Check weight="bold" className="size-3" aria-hidden />
         {message ? 'Sent' : 'Done'}
       </span>

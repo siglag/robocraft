@@ -111,7 +111,7 @@ function Delta({ now, before }: { now: number; before: number }) {
     before === 0 ? `+${now}` : `${up ? '+' : ''}${Math.round(((now - before) / before) * 100)}%`;
   return (
     <View style={[styles.delta, { backgroundColor: up ? '#ddf6e8' : t.badSoft }]}>
-      <Text style={[type.caption, { color: up ? '#17a072' : t.bad, fontFamily: font.semibold }]}>
+      <Text style={[type.caption, { color: up ? t.good : t.bad, fontFamily: font.semibold }]}>
         {text}
       </Text>
     </View>
