@@ -11,6 +11,11 @@ export function getRouter() {
     context: { queryClient },
     scrollRestoration: true,
     defaultPreload: 'intent',
+    // Loaders hand data to React Query, which decides freshness; the router never caches twice.
+    defaultPreloadStaleTime: 0,
+    // Page changes crossfade with the View Transition API (DESIGN.md: Motion).
+    defaultViewTransition: true,
+    defaultStructuralSharing: true,
   });
 }
 

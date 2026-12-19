@@ -24,12 +24,12 @@ export function Logo({ size = 'md', className }: { size?: 'md' | 'lg'; className
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-2 font-semibold tracking-tight',
-        size === 'lg' ? 'text-2xl' : 'text-base',
+        'inline-flex items-center gap-2.5 font-medium tracking-[-0.01em]',
+        size === 'lg' ? 'text-2xl' : 'text-lg',
         className,
       )}
     >
-      <Mark className={size === 'lg' ? 'size-9' : 'size-7'} />
+      <Mark className={size === 'lg' ? 'size-10' : 'size-8'} />
       Friday
     </span>
   );
@@ -48,8 +48,8 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="max-w-prose text-sm text-muted-foreground">{description}</p>}
+        <h1 className="text-[26px] leading-tight font-normal tracking-[-0.02em]">{title}</h1>
+        {description && <p className="max-w-prose text-[13px] text-ink-2">{description}</p>}
       </div>
       {children && <div className="flex items-center gap-2">{children}</div>}
     </header>
@@ -57,8 +57,8 @@ export function PageHeader({
 }
 
 /**
- * A titled group of rows separated by hairlines: no box. Sections sit 40px apart, so space,
- * not borders, says where one group ends.
+ * A titled panel of rows separated by hairlines. Panels sit 16px apart on the ground; the title
+ * row sits inside, like the dashboard's panels.
  */
 export function Section({
   title,
@@ -73,26 +73,22 @@ export function Section({
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
-  /** No rule under the title: for content that isn't rows (a grid, a form, free text). */
+  /** No rules between children: for content that isn't rows (a grid, a form, free text). */
   bare?: boolean;
 }) {
   return (
-    <section className={cn('flex min-w-0 flex-col', className)}>
+    <section className={cn('panel flex min-w-0 flex-col px-6 pt-5 pb-3', className)}>
       {(title || description || actions) && (
-        <header className="flex flex-wrap items-end justify-between gap-3 pb-3">
+        <header className="flex flex-wrap items-start justify-between gap-3 pb-3">
           <div className="flex min-w-0 flex-col gap-0.5">
-            {title && <h2 className="text-sm font-semibold">{title}</h2>}
-            {description && (
-              <p className="max-w-prose text-[13px] text-muted-foreground">{description}</p>
-            )}
+            {title && <h2 className="text-[17px] font-medium tracking-[-0.01em]">{title}</h2>}
+            {description && <p className="max-w-prose text-xs text-ink-2">{description}</p>}
           </div>
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </header>
       )}
       <div
-        className={cn(
-          !bare && 'border-t border-border *:border-b *:border-border/60 *:last:border-b-0',
-        )}
+        className={cn(!bare && '*:border-b *:border-hairline *:last:border-b-0', bare && 'pb-3')}
       >
         {children}
       </div>
@@ -123,7 +119,7 @@ export function Row({
           {leading}
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="text-sm font-medium">{title}</div>
-            {description && <div className="text-[13px] text-muted-foreground">{description}</div>}
+            {description && <div className="text-xs text-ink-2">{description}</div>}
           </div>
         </div>
         {control && <div className="flex shrink-0 flex-wrap items-center gap-2">{control}</div>}
@@ -135,7 +131,7 @@ export function Row({
 
 /** A row's quiet note when a section has nothing in it yet. */
 export function RowNote({ children }: { children: ReactNode }) {
-  return <p className="py-3.5 text-sm text-muted-foreground">{children}</p>;
+  return <p className="py-3.5 text-[13px] text-ink-2">{children}</p>;
 }
 
 /** An empty place: what it's for and the next step. No frame around it. */
@@ -150,10 +146,12 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-      <span className="text-muted-foreground/70 [&_svg]:size-8">{icon}</span>
+      <span className="flex size-14 items-center justify-center rounded-full bg-white text-ink-2 shadow-raised [&_svg]:size-6">
+        {icon}
+      </span>
       <div className="flex max-w-sm flex-col gap-1">
-        <p className="text-sm font-semibold">{title}</p>
-        {children && <div className="text-sm text-muted-foreground">{children}</div>}
+        <p className="text-[15px] font-medium">{title}</p>
+        {children && <div className="text-[13px] text-ink-2">{children}</div>}
       </div>
     </div>
   );

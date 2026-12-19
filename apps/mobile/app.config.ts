@@ -11,11 +11,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: 'friday',
   version: '0.7.0',
   orientation: 'portrait',
-  // Dark only, like the website: the same surfaces, the same blue.
-  userInterfaceStyle: 'dark',
-  backgroundColor: '#0a0a0c',
+  // Light only, like the website: warm grey ground, white panels, black ink (DESIGN.md).
+  userInterfaceStyle: 'light',
+  backgroundColor: '#e7e7e4',
   icon: './assets/icon.png',
-  platforms: ['android'],
+  // Web is only for previewing the app in a browser while building it.
+  platforms: ['android', 'web'],
   android: {
     package: 'app.friday.android',
     versionCode: 8,
@@ -46,12 +47,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       { photosPermission: 'Friday opens your photos so you can send pictures in chat.' },
     ],
     'expo-document-picker',
-    // DM Sans, embedded: the family names are the file names (theme.ts `font`).
+    // Manrope, embedded: the family names are the file names (theme.ts `font`).
     [
       'expo-font',
       {
         fonts: ['400Regular', '500Medium', '600SemiBold', '700Bold'].map(
-          (w) => `./node_modules/@expo-google-fonts/dm-sans/${w}/DMSans_${w}.ttf`,
+          (w) => `./node_modules/@expo-google-fonts/manrope/${w}/Manrope_${w}.ttf`,
         ),
       },
     ],
@@ -59,7 +60,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-notifications', { icon: './assets/notification-icon.png', color: '#4a8df5' }],
     [
       'expo-splash-screen',
-      { image: './assets/splash.png', imageWidth: 96, backgroundColor: '#0a0a0a' },
+      { image: './assets/splash.png', imageWidth: 96, backgroundColor: '#e7e7e4' },
     ],
     '@livekit/react-native-expo-plugin',
     '@config-plugins/react-native-webrtc',

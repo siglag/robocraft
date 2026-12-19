@@ -21,7 +21,8 @@ import {
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { tintOf } from '@/components/kit';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -35,6 +36,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { EmptyState, PageHeader } from '../../components/page';
 import { api } from '../../lib/api';
+import { initials } from '../_app';
 
 export const Route = createFileRoute('/_app/market')({ component: Market });
 
@@ -103,7 +105,7 @@ function Market() {
   const k = label(kind);
 
   return (
-    <section className="mx-auto flex max-w-4xl flex-col gap-8">
+    <section className="mx-auto flex max-w-6xl flex-col gap-6 pt-2">
       <PageHeader
         title="Market"
         description="Your clients, the leads you could win, and your competitors. Friday researches each on the web and finds new ones when you ask."
@@ -118,8 +120,8 @@ function Market() {
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 border-b sm:flex-row sm:items-end">
-        <div role="tablist" aria-label="Kind" className="-mb-px flex gap-1">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div role="tablist" aria-label="Kind" className="flex gap-1.5">
           {MARKET_KINDS.map((m) => (
             <button
               key={m.kind}
@@ -128,8 +130,10 @@ function Market() {
               aria-selected={kind === m.kind}
               onClick={() => setKind(m.kind)}
               className={cn(
-                'inline-flex h-10 items-center gap-1.5 border-b-2 border-transparent px-2.5 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-                kind === m.kind && 'border-primary font-medium text-foreground',
+                'inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-[13px] transition-[background-color,color,box-shadow] duration-150',
+                kind === m.kind
+                  ? 'bg-ink font-medium text-white'
+                  : 'bg-white text-ink shadow-raised hover:bg-raised',
               )}
             >
               {m.plural}
@@ -137,10 +141,10 @@ function Market() {
             </button>
           ))}
         </div>
-        <div className="relative flex-1 pb-2 sm:max-w-72 sm:ms-auto">
+        <div className="relative flex-1 sm:max-w-80 sm:ms-auto">
           <Search
             aria-hidden
-            className="pointer-events-none absolute start-2.5 top-[calc(50%-4px)] size-4 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute start-4 top-1/2 size-4 -translate-y-1/2 text-ink-2"
           />
           <Input
             type="search"
@@ -148,7 +152,7 @@ function Market() {
             onChange={(e) => setQ(e.target.value)}
             placeholder={`Search ${k?.plural.toLowerCase()} by name, place, notes or tag`}
             aria-label="Search"
-            className="ps-8"
+            className="h-11 ps-10"
             dir="auto"
           />
         </div>
@@ -180,7 +184,7 @@ function Market() {
       )}
 
       {entries.length > 0 && (
-        <ul className="-mt-4 *:border-b *:border-border/60 *:last:border-b-0">
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {entries.map((e) => (
             <li key={e.id}>
               <EntryCard entry={e} onOpen={() => setOpen(e.id)} />
@@ -237,33 +241,43 @@ function EntryCard({ entry: e, onOpen }: { entry: MarketEntryDto; onOpen: () => 
     <button
       type="button"
       onClick={onOpen}
-      className="group flex w-full items-center gap-4 rounded-md py-3.5 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      className={cn(
+        'group flex h-full w-full flex-col gap-4 rounded-[22px] p-4 text-start shadow-[inset_0_1px_0_rgb(255_255_255/60%)] transition-[box-shadow,transform] duration-150 hover:shadow-raised active:scale-[0.99]',
+        tintOf(e.id),
+      )}
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-sm font-medium group-hover:underline" dir="auto">
-            {e.name}
+      <div className="flex w-full items-center justify-between gap-2">
+        <span className="flex size-10 items-center justify-center rounded-full bg-white text-sm font-medium uppercase shadow-raised">
+          {initials(e.name)}
+        </span>
+        <span className="flex items-center gap-1.5 text-xs text-ink-2">
+          {e.researching ? (
+            <>
+              <Loader2 aria-hidden className="size-3.5 animate-spin" />
+              Researching
+            </>
+          ) : (
+            e.stage && (
+              <span className="rounded-full bg-white/80 px-2.5 py-1 text-ink">{e.stage}</span>
+            )
+          )}
+          <span className="flex size-8 items-center justify-center rounded-full bg-white/70 text-ink-2 group-hover:text-ink">
+            <CaretRight aria-hidden className="size-3.5" />
           </span>
-          {where && <span className="truncate text-xs text-muted-foreground">{where}</span>}
-        </div>
-        <p className="line-clamp-2 text-[13px] text-muted-foreground" dir="auto">
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="truncate text-sm font-medium" dir="auto">
+          {e.name}
+        </span>
+        {where && <span className="truncate text-xs text-ink-2">{where}</span>}
+        <p className="mt-2 line-clamp-2 text-[13px] text-ink-2" dir="auto">
           {e.summary ?? e.notes ?? (e.researchedAt ? 'Nothing found yet.' : 'Not researched yet.')}
         </p>
         {e.tags.length > 0 && (
-          <p className="text-xs text-faint">{e.tags.slice(0, 4).join(' · ')}</p>
+          <p className="mt-1 truncate text-xs text-ink-3">{e.tags.slice(0, 4).join(' · ')}</p>
         )}
       </div>
-      <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-        {e.researching ? (
-          <>
-            <Loader2 aria-hidden className="size-3.5 animate-spin" />
-            Researching
-          </>
-        ) : (
-          e.stage
-        )}
-        <CaretRight aria-hidden className="size-3.5 text-faint" />
-      </span>
     </button>
   );
 }
@@ -315,28 +329,33 @@ function EntrySheet({
         {(e.website || e.phone || e.email || e.location) && (
           <div className="flex flex-wrap gap-2">
             {e.website && (
-              <Button asChild size="sm" variant="outline">
-                <a href={href(e.website)} target="_blank" rel="noreferrer">
-                  <ExternalLink aria-hidden />
-                  {host(e.website)}
-                </a>
-              </Button>
+              <a
+                className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                href={href(e.website)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink aria-hidden />
+                {host(e.website)}
+              </a>
             )}
             {e.phone && (
-              <Button asChild size="sm" variant="outline">
-                <a href={`tel:${e.phone}`}>
-                  <Phone aria-hidden />
-                  {e.phone}
-                </a>
-              </Button>
+              <a
+                className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                href={`tel:${e.phone}`}
+              >
+                <Phone aria-hidden />
+                {e.phone}
+              </a>
             )}
             {e.email && (
-              <Button asChild size="sm" variant="outline">
-                <a href={`mailto:${e.email}`}>
-                  <Mail aria-hidden />
-                  {e.email}
-                </a>
-              </Button>
+              <a
+                className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                href={`mailto:${e.email}`}
+              >
+                <Mail aria-hidden />
+                {e.email}
+              </a>
             )}
             {e.location && (
               <span className="inline-flex h-8 items-center gap-1 px-2 text-sm text-muted-foreground">

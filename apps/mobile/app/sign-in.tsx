@@ -41,7 +41,7 @@ export default function SignIn() {
       const s = mode === 'sign-up' ? await auth.signUp(form) : await auth.signIn(form);
       await session.signIn(s.token);
       haptic.success();
-      router.replace('/chat');
+      router.replace('/today');
     } catch (e) {
       haptic.error();
       setError(e instanceof Error ? e.message : String(e));

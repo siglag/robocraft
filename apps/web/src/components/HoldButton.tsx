@@ -62,12 +62,12 @@ export function HoldButton({
           onConfirm();
         }
       }}
-      className="relative isolate h-9 flex-1 touch-none overflow-hidden rounded-lg border border-brand/60 bg-brand/10 px-4 text-sm font-medium text-brand outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+      className="relative isolate h-11 flex-1 touch-none overflow-hidden rounded-full border border-ink/70 bg-white px-5 text-sm font-medium text-ink outline-none select-none disabled:opacity-50"
     >
       <span className="relative z-0 inline-flex items-center gap-2">{children}</span>
       <span
         aria-hidden
-        className="absolute inset-0 z-10 flex items-center justify-center gap-2 bg-brand text-brand-foreground"
+        className="absolute inset-0 z-10 flex items-center justify-center gap-2 bg-ink text-white"
         style={{
           clipPath: holding ? 'inset(0 0 0 0)' : 'inset(0 100% 0 0)',
           transition: holding ? `clip-path ${HOLD_MS}ms linear` : 'clip-path 220ms var(--ease-out)',

@@ -205,7 +205,7 @@ export function Photo({ picture, onPress }: { picture: Picture; onPress: () => v
           source={{ uri: picture.uri }}
           style={{ width: w, height: h }}
           onLoad={(e) => {
-            const { width, height } = e.nativeEvent.source;
+            const { width, height } = e.nativeEvent.source ?? {}; // No source on web.
             if (width && height) setRatio(width / height);
           }}
           onError={() => setFailed(true)}

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   type ReactNode,
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -15,6 +16,13 @@ import { LiveKitCall } from './livekit-call';
 import { useServerEvents, wsUrl } from './realtime';
 import { getToken } from './session';
 import { canListen, type Listener, listen, Speaker } from './speech';
+
+/**
+ * Opens or closes the call screen as a transition, so CallOverlay's <ViewTransition> grows it
+ * from (or shrinks it into) a soft circle in the middle of the screen. React runs it in turn with
+ * the page's other view transitions instead of cutting them off.
+ */
+const morph = (update: () => void) => startTransition(update);
 
 export type CallPhase = 'idle' | 'ringing' | 'connecting' | 'live' | 'ended';
 
@@ -199,10 +207,10 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
     brain.current?.close('hangup');
     brain.current = null;
     teardown();
-    patch({ phase: 'ended', listening: false, confirm: null });
+    morph(() => setState(idle));
     if (id) await api.endCall(id).catch(() => {});
     void queryClient.invalidateQueries();
-  }, [state.callSessionId, teardown, queryClient, patch]);
+  }, [state.callSessionId, teardown, queryClient]);
   const hangUpRef = useRef(hangUp);
   hangUpRef.current = hangUp;
 
@@ -212,9 +220,12 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
       setState({ ...idle, phase: 'ringing', callSessionId: e.callSessionId, reason: e.reason });
     } else if (e.type === 'call.updated' && e.callSessionId === state.callSessionId) {
       if (e.state === 'Missed' || e.state === 'Declined' || e.state === 'Ended') {
-        if (state.phase === 'ringing' || e.state === 'Ended') {
+        if (state.phase === 'ringing') {
           teardown();
-          patch({ phase: e.state === 'Ended' ? 'ended' : 'idle', listening: false });
+          patch({ phase: 'idle', listening: false });
+        } else if (e.state === 'Ended') {
+          teardown();
+          morph(() => setState(idle));
         }
       }
     } else if (e.type === 'approval.confirm') {
@@ -227,7 +238,7 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
   const value: CallApi = {
     ...state,
     startCall: async () => {
-      setState({ ...idle, phase: 'connecting' });
+      morph(() => setState({ ...idle, phase: 'connecting' }));
       try {
         const join = await api.startCall();
         patch({ callSessionId: join.callSessionId });
@@ -239,7 +250,7 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
     answer: async () => {
       const id = state.callSessionId;
       if (!id) return;
-      patch({ phase: 'connecting' });
+      morph(() => patch({ phase: 'connecting' }));
       try {
         connect(await api.answerCall(id));
       } catch (error) {
@@ -265,7 +276,7 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
           : '[I cancelled it on the screen.]',
       );
     },
-    dismiss: () => setState(idle),
+    dismiss: () => morph(() => setState(idle)),
     interrupt: () => {
       speaker.current.stop();
       brain.current?.cancel();

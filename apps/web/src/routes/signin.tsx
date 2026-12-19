@@ -42,7 +42,7 @@ function SignIn() {
     try {
       const session = mode === 'sign-up' ? await api.signUp(form) : await api.signIn(form);
       setToken(session.token);
-      void navigate({ to: mode === 'sign-up' ? '/first-day' : '/chat' });
+      void navigate({ to: mode === 'sign-up' ? '/first-day' : '/overview' });
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);

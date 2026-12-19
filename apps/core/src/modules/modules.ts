@@ -45,6 +45,8 @@ import { MemberNotifier } from './notifications/member-notifier.js';
 import { OnboardingController } from './onboarding/onboarding.controller.js';
 import { OnboardingRepository } from './onboarding/onboarding.repository.js';
 import { OnboardingService } from './onboarding/onboarding.service.js';
+import { OverviewController } from './overview/overview.controller.js';
+import { OverviewService } from './overview/overview.service.js';
 import { PolicyController } from './policy/policy.controller.js';
 import { PolicyRepository } from './policy/policy.repository.js';
 import { PolicyService } from './policy/policy.service.js';
@@ -209,6 +211,13 @@ export class VaultModule {}
 })
 export class AccountModule {}
 
+@Module({
+  imports: [TenancyModule],
+  controllers: [OverviewController],
+  providers: [OverviewService],
+})
+export class OverviewModule {}
+
 export const FEATURE_MODULES = [
   TenancyModule,
   AuditModule,
@@ -228,4 +237,5 @@ export const FEATURE_MODULES = [
   MailboxesModule,
   VaultModule,
   AccountModule,
+  OverviewModule,
 ];

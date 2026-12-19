@@ -16,7 +16,7 @@ import { api } from '../lib/api';
 import { Row } from './page';
 
 const STATUS: Record<MailboxDto['status'], { label: string; icon: typeof Check; tone: string }> = {
-  connected: { label: 'Connected', icon: Check, tone: 'text-success' },
+  connected: { label: 'Connected', icon: Check, tone: 'text-teal-text' },
   browser: { label: 'Through the browser', icon: Globe, tone: 'text-muted-foreground' },
   reconnect: { label: 'Sign in again', icon: TriangleAlert, tone: 'text-warning' },
 };
