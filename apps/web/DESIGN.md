@@ -19,8 +19,8 @@ The video's device frame and green backdrop are presentation only; the app fills
 | `--white`    | `#ffffff`            | Active nav pill, icon buttons, selected chips.                                                                                                                                            |
 | `--hairline` | `rgb(30 30 20 / 7%)` | Dividers under stat rows, dashed empty calendar days, chart grid.                                                                                                                         |
 | `--ink`      | `#1c1c1a`            | Text and the black primary.                                                                                                                                                               |
-| `--ink-2`    | `#4f4f4c`            | Labels, secondary text (6.6:1 on the ground).                                                                                                                                                                   |
-| `--ink-3`    | `#686864`            | Axis labels, captions (4.5:1 on the ground).                                                                                                                                                                    |
+| `--ink-2`    | `#4f4f4c`            | Labels, secondary text (6.6:1 on the ground).                                                                                                                                             |
+| `--ink-3`    | `#686864`            | Axis labels, captions (4.5:1 on the ground).                                                                                                                                              |
 
 Tinted rows in the queue rotate through three tints, keyed by the item (not by its position), so a row keeps its colour while the list changes:
 
@@ -32,13 +32,13 @@ Tinted rows in the queue rotate through three tints, keyed by the item (not by i
 
 Signals: each colour means one thing everywhere it appears.
 
-| Token          | Hex                         | Meaning                                   |
-| -------------- | --------------------------- | ----------------------------------------- |
-| `--lime`       | `#f2f61c` (meter `#fbff24`) | What you asked for, and your own activity |
+| Token          | Hex                         | Meaning                                    |
+| -------------- | --------------------------- | ------------------------------------------ |
+| `--lime`       | `#f2f61c` (meter `#fbff24`) | What you asked for, and your own activity  |
 | `--teal`       | `#1ed79f` (text `#0e7656`)  | Done by Friday, success, "Sent"; ink on it |
-| `--sky`        | `#62dcef`                   | Waiting or in progress                    |
-| `--red`        | `#b44135` on `#fbe7e2`      | A fall vs. yesterday, failures, reject    |
-| `--green-text` | `#117654` on `#ddf6e8`      | A rise vs. yesterday                      |
+| `--sky`        | `#62dcef`                   | Waiting or in progress                     |
+| `--red`        | `#b44135` on `#fbe7e2`      | A fall vs. yesterday, failures, reject     |
+| `--green-text` | `#117654` on `#ddf6e8`      | A rise vs. yesterday                       |
 
 Every text colour meets WCAG AA, 4.5:1, on the darkest surface it sits on (the ground). Check new
 pairs with coolors.co's contrast checker. Signal colours (lime, teal, sky) are fills: text on them

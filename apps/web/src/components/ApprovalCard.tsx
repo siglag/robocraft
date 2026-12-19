@@ -75,7 +75,7 @@ export function ApprovalCard({
               : approval.state === 'Rejected'
                 ? 'text-down'
                 : open
-                  ? 'text-ink [&>span:first-child]:bg-sky'
+                  ? 'text-on-signal [&>span:first-child]:bg-sky'
                   : 'text-ink-2',
           )}
         >

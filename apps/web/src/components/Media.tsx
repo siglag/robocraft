@@ -90,7 +90,7 @@ function Lightbox({
   }, [go, onClose]);
   if (!item) return null;
   const button =
-    'inline-flex size-10 items-center justify-center rounded-full bg-white/10 text-white outline-none transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-ring';
+    'inline-flex size-10 items-center justify-center rounded-full bg-[#fff]/10 text-[#fff] outline-none transition-colors hover:bg-[#fff]/20 focus-visible:ring-2 focus-visible:ring-ring';
   return createPortal(
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it (handled on window)
     <div
@@ -100,11 +100,11 @@ function Lightbox({
       className="fixed inset-0 z-[100] flex animate-in flex-col bg-black/92 backdrop-blur-sm duration-150 fade-in"
       onClick={onClose}
     >
-      <div className="flex h-14 shrink-0 items-center gap-3 px-4 text-sm text-white/80">
+      <div className="flex h-14 shrink-0 items-center gap-3 px-4 text-sm text-[#fff]/80">
         <span className="min-w-0 flex-1 truncate" title={item.name}>
           {item.name}
           {many && (
-            <span className="ms-2 text-white/50 tabular-nums">
+            <span className="ms-2 text-[#fff]/50 tabular-nums">
               {index + 1} / {items.length}
             </span>
           )}
