@@ -35,8 +35,8 @@ import {
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useClient, useServerEvents } from '../../src/client';
 import { haptic } from '../../src/haptics';
-import { font, radius, theme as t, type } from '../../src/theme';
-import { Button, EmptyState, Field, IconButton, Press, Screen } from '../../src/ui';
+import { font, radius, theme as t, themed, type } from '../../src/theme';
+import { Backdrop, Button, EmptyState, Field, IconButton, Press, Screen } from '../../src/ui';
 
 const EMPTY: Record<MarketKind, { title: string; body: string }> = {
   client: {
@@ -324,6 +324,7 @@ function EntryDetail({
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.paper }}>
+      <Backdrop />
       <SheetHeader title={e.name} subtitle={kindLabel(e.kind)?.label} onClose={onClose} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}>
         {links.length > 0 && (
@@ -534,6 +535,7 @@ function AddEntry({
   });
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.paper }}>
+      <Backdrop />
       <SheetHeader
         title={`Add ${kindLabel(kind)?.label.toLowerCase()}`}
         subtitle="Just the name is enough. Friday can research the rest."
@@ -596,6 +598,7 @@ function FindNew({ kind, onClose }: { kind: MarketKind; onClose: () => void }) {
   const what = kind === 'client' ? 'leads' : (kindLabel(kind)?.plural.toLowerCase() ?? '');
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.paper }}>
+      <Backdrop />
       <SheetHeader
         title={`Find new ${what}`}
         subtitle="Friday searches the web, saves what it finds here, and tells you in Chat when it’s done."
@@ -644,7 +647,7 @@ function FindNew({ kind, onClose }: { kind: MarketKind; onClose: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   // Underline tabs: the chosen one gets a line under it, nothing gets a box.
   segments: {
     flexDirection: 'row',
@@ -713,4 +716,4 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: t.line,
   },
-});
+}));

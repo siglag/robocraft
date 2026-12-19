@@ -21,7 +21,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useClient } from './client';
-import { font, theme as t, type } from './theme';
+import { font, theme as t, themed, type } from './theme';
 import { Press } from './ui';
 
 /** A picture to show full screen: where it is and what it's called. */
@@ -241,7 +241,7 @@ function FileChip({ file, uri }: { file: Attachment; uri: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   lightbox: { flex: 1, backgroundColor: 'rgba(0,0,0,0.96)' },
   lightboxBar: {
     position: 'absolute',
@@ -284,4 +284,4 @@ const styles = StyleSheet.create({
   },
   chipName: { ...type.callout, fontSize: 14, color: t.ink },
   chipMeta: { fontFamily: font.regular, fontSize: 12, color: t.muted },
-});
+}));

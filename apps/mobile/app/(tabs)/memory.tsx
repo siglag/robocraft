@@ -8,7 +8,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useClient } from '../../src/client';
 import { haptic } from '../../src/haptics';
-import { radius, theme as t, type } from '../../src/theme';
+import { radius, theme as t, themed, type } from '../../src/theme';
 import { Button, EmptyState, IconButton, Press, Screen } from '../../src/ui';
 
 const KEY = ['memories'];
@@ -241,7 +241,7 @@ function ago(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   add: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -280,4 +280,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
-});
+}));

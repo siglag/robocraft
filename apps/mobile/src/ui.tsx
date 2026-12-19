@@ -13,8 +13,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { EASE_OUT, font, lift, radius, theme as t, type } from './theme';
+import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { EASE_OUT, font, lift, radius, theme as t, themed, type, useAppearance } from './theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -70,13 +70,14 @@ export function Press({
 
 type Kind = 'primary' | 'secondary' | 'ghost' | 'danger' | 'good';
 /** Black for the one main action, white for the rest, teal for done (DESIGN.md). */
-const fill: Record<Kind, { bg: string; fg: string }> = {
+/** A function, so it reads the palette in use now (light or dark). */
+const fill = (): Record<Kind, { bg: string; fg: string }> => ({
   primary: { bg: t.brand, fg: t.brandInk },
   secondary: { bg: t.raised, fg: t.ink },
   ghost: { bg: 'transparent', fg: t.ink },
   danger: { bg: t.badSoft, fg: t.bad },
-  good: { bg: t.teal, fg: t.ink },
-};
+  good: { bg: t.teal, fg: t.onSignal },
+});
 
 export function Button(props: {
   title: string;
@@ -89,7 +90,7 @@ export function Button(props: {
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
-  const { bg, fg } = fill[props.kind ?? 'primary'];
+  const { bg, fg } = fill()[props.kind ?? 'primary'];
   const Icon = props.icon;
   return (
     <Press
@@ -130,7 +131,7 @@ export function IconButton(props: {
   testID?: string;
 }) {
   const size = props.size ?? 40;
-  const { bg, fg } = fill[props.kind ?? 'ghost'];
+  const { bg, fg } = fill()[props.kind ?? 'ghost'];
   const Icon = props.icon;
   return (
     <Press
@@ -281,7 +282,46 @@ export function EmptyState(props: { icon: LucideIcon; title: string; body: strin
 }
 
 export function Screen({ children }: { children: ReactNode }) {
-  return <View style={{ flex: 1, backgroundColor: t.paper }}>{children}</View>;
+  return (
+    <View style={{ flex: 1, backgroundColor: t.paper }}>
+      <Backdrop />
+      {children}
+    </View>
+  );
+}
+
+/**
+ * The page's soft light, the same as the website's: peach pooling in from the top right, blue
+ * from the bottom left, a little lilac top left. Drawn once behind a page; off in Appearance.
+ */
+export function Backdrop() {
+  const { backdrop } = useAppearance();
+  if (!backdrop) return null;
+  const glow = (id: string, color: string) => (
+    <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+      <Stop offset="0" stopColor={color} />
+      <Stop offset="0.7" stopColor={color} stopOpacity={0} />
+    </RadialGradient>
+  );
+  return (
+    <Svg
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+      width="100%"
+      height="100%"
+      preserveAspectRatio="none"
+      viewBox="0 0 100 100"
+    >
+      <Defs>
+        {glow('a', t.glowA)}
+        {glow('b', t.glowB)}
+        {glow('c', t.glowC)}
+      </Defs>
+      <Ellipse cx="92" cy="-5" rx="65" ry="48" fill="url(#a)" />
+      <Ellipse cx="-5" cy="105" rx="60" ry="45" fill="url(#b)" />
+      <Ellipse cx="18" cy="0" rx="48" ry="36" fill="url(#c)" />
+    </Svg>
+  );
 }
 
 /** Friday's mark, the same drawing as the app icon and the website's logo. */
@@ -292,17 +332,17 @@ export function Mark({ size = 32 }: { size?: number }) {
       <Path
         d="M629.6 352.4 L415.4 352.4 L415.4 671.6"
         fill="none"
-        stroke="#fff"
+        stroke={t.brandInk}
         strokeWidth={100.8}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <Circle cx={587.6} cy={520.4} r={56.7} fill="#fff" />
+      <Circle cx={587.6} cy={520.4} r={56.7} fill={t.brandInk} />
     </Svg>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   button: {
     flexDirection: 'row',
     gap: 8,
@@ -352,4 +392,4 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     ...lift,
   },
-});
+}));

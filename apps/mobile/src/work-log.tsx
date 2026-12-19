@@ -26,7 +26,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { haptic } from './haptics';
-import { font, theme as t, type } from './theme';
+import { font, theme as t, themed, type } from './theme';
 import { Press } from './ui';
 
 /** Ticks once a second while `on`. */
@@ -216,7 +216,7 @@ export function TurnWork({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   fold: {
     height: 42,
     flexDirection: 'row',
@@ -257,4 +257,4 @@ const styles = StyleSheet.create({
   toolId: { fontFamily: font.medium, fontSize: 11, color: t.faint },
   mono: { fontFamily: font.mono, fontSize: 12, lineHeight: 18, color: t.ink },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: t.muted },
-});
+}));

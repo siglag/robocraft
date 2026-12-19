@@ -44,7 +44,7 @@ import { useClient, useServerEvents } from '../../src/client';
 import { haptic } from '../../src/haptics';
 import { Attachments, fileSize, MediaViewer } from '../../src/media';
 import { RichText } from '../../src/rich-text';
-import { font, radius, theme as t, type } from '../../src/theme';
+import { font, radius, theme as t, themed, type } from '../../src/theme';
 import { Press, Screen } from '../../src/ui';
 import { Shimmer, TurnWork } from '../../src/work-log';
 
@@ -636,7 +636,7 @@ function Welcome({ onPick, disabled }: { onPick: (s: string) => void; disabled: 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   bubble: {
     maxWidth: '85%',
     backgroundColor: t.bubble,
@@ -752,4 +752,4 @@ const styles = StyleSheet.create({
     borderBottomColor: t.line,
   },
   starterText: { ...type.callout, color: t.ink },
-});
+}));

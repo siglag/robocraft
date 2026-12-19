@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useCall } from '../src/call';
 import { useClient } from '../src/client';
-import { font, useTheme } from '../src/theme';
+import { font, themed, useTheme } from '../src/theme';
 import { Block, Button, Screen } from '../src/ui';
 
 type Lang = 'en' | 'ar';
@@ -286,7 +286,7 @@ function QuestionCard(props: {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   chapters: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   chapter: { width: '50%', gap: 2 },
   option: {
@@ -304,4 +304,4 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 16,
   },
-});
+}));
