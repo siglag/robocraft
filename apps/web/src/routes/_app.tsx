@@ -1,15 +1,11 @@
 import type { MeDto } from '@friday/contracts';
 import {
+  BellSimpleIcon as Bell,
+  GearSixIcon as Gear,
   SignOutIcon as LogOut,
-  ChatCircleIcon as MessageSquare,
-  PackageIcon as Package,
-  PencilLineIcon as PenLine,
   PhoneIcon as Phone,
-  SlidersHorizontalIcon as Settings2,
-  SparkleIcon as Sparkles,
-  UsersIcon as Users,
 } from '@phosphor-icons/react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createFileRoute,
   Link,
@@ -18,39 +14,44 @@ import {
   useNavigate,
   useRouterState,
 } from '@tanstack/react-router';
+import { cn } from 'cn';
 import { Logo } from '@/components/page';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarHeader,
-  SidebarInset,
-  SidebarMenu,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider,
-  SidebarTrigger,
-} from '@/components/ui/sidebar';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { CallOverlay } from '../components/CallOverlay';
 import { api } from '../lib/api';
 import { CallProvider, useCall } from '../lib/call';
 import { RealtimeProvider, useRealtime, useServerEvents } from '../lib/realtime';
 import { getToken, renewSession, setToken } from '../lib/session';
 
+export const meQuery = queryOptions({ queryKey: ['me'], queryFn: api.me, staleTime: 60_000 });
+export const openApprovalsQuery = queryOptions({
+  queryKey: ['approvals', 'open'],
+  queryFn: () => api.approvals('open'),
+});
+
 export const Route = createFileRoute('/_app')({
   beforeLoad: () => {
     if (!getToken()) throw redirect({ to: '/signin' });
     void renewSession(api.refreshSession);
   },
+  // Who's signed in is needed by every page: start it with the route, not after the first paint.
+  loader: ({ context }) => {
+    void context.queryClient.prefetchQuery(meQuery);
+    void context.queryClient.prefetchQuery(openApprovalsQuery);
+  },
   component: AppLayout,
 });
 
-export const useMe = () => useQuery({ queryKey: ['me'], queryFn: api.me, staleTime: 60_000 });
+export const useMe = () => useQuery(meQuery);
 
 function AppLayout() {
   const token = getToken() ?? '';
@@ -82,134 +83,224 @@ function AppLayout() {
 }
 
 const NAV = [
-  { to: '/chat', label: 'Chat', icon: MessageSquare },
-  { to: '/approvals', label: 'Approvals', icon: PenLine },
-  { to: '/market', label: 'Market', icon: Users },
-  { to: '/stock', label: 'Stock', icon: Package },
-  { to: '/first-day', label: 'First day', icon: Sparkles },
-  { to: '/settings', label: 'Settings', icon: Settings2 },
+  { to: '/overview', label: 'Overview' },
+  { to: '/chat', label: 'Chat' },
+  { to: '/approvals', label: 'Approvals' },
+  { to: '/market', label: 'Market' },
+  { to: '/stock', label: 'Stock' },
 ] as const;
 
 function Frame({ me }: { me: MeDto }) {
   const queryClient = useQueryClient();
-  const { connected } = useRealtime();
   const call = useCall();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const approvals = useQuery({
-    queryKey: ['approvals', 'open'],
-    queryFn: () => api.approvals('open'),
-  });
+  const approvals = useQuery(openApprovalsQuery);
 
   useServerEvents((e) => {
-    if (e.type.startsWith('approval.'))
+    if (e.type.startsWith('approval.')) {
       void queryClient.invalidateQueries({ queryKey: ['approvals'] });
+      void queryClient.invalidateQueries({ queryKey: ['overview'] });
+    }
     if (e.type === 'onboarding.updated') queryClient.setQueryData(['onboarding'], e.progress);
     if (e.type === 'inventory.updated')
       void queryClient.invalidateQueries({ queryKey: ['inventory'] });
-    if (e.type === 'market.updated') void queryClient.invalidateQueries({ queryKey: ['market'] });
+    if (e.type === 'market.updated') {
+      void queryClient.invalidateQueries({ queryKey: ['market'] });
+      void queryClient.invalidateQueries({ queryKey: ['overview'] });
+    }
+    if (e.type === 'message.done') void queryClient.invalidateQueries({ queryKey: ['overview'] });
   });
 
   const open = approvals.data?.length ?? 0;
   const canCall = call.phase === 'idle' || call.phase === 'ended';
-  const current = NAV.find((n) => path.startsWith(n.to));
-
   return (
-    <SidebarProvider>
-      <Sidebar collapsible="icon">
-        <SidebarHeader className="px-3 pt-4 pb-2">
-          <div className="flex items-center gap-2 overflow-hidden">
-            <Logo className="shrink-0" />
-          </div>
-          <p className="truncate px-0.5 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-            {me.tenant.name}
-          </p>
-        </SidebarHeader>
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupContent>
-              <SidebarMenu aria-label="Main">
-                {NAV.map((n) => (
-                  <SidebarMenuItem key={n.to}>
-                    <SidebarMenuButton asChild isActive={current?.to === n.to} tooltip={n.label}>
-                      <Link to={n.to}>
-                        <n.icon aria-hidden />
-                        <span>{n.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                    {n.to === '/approvals' && open > 0 && (
-                      <SidebarMenuBadge className="bg-warning text-warning-foreground">
-                        {open}
-                      </SidebarMenuBadge>
+    <div className="flex min-h-dvh flex-col">
+      <header className="sticky top-0 z-30 grid shrink-0 bg-ground/85 backdrop-blur-xl grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 px-4 pt-4 pb-3 sm:px-6 lg:grid-cols-[1fr_auto_1fr] lg:px-10 lg:pt-7 lg:pb-5">
+        <Link
+          to="/overview"
+          className="w-fit rounded-full lg:col-start-1 lg:row-start-1"
+          aria-label="Friday, overview"
+        >
+          <Logo />
+        </Link>
+        <nav
+          aria-label="Main"
+          className="scroll-quiet col-span-2 row-start-2 -mx-1 flex overflow-x-auto px-1 lg:col-span-1 lg:col-start-2 lg:row-start-1"
+        >
+          <ul className="flex shrink-0 items-center gap-0.5 rounded-full bg-raised/80 p-1.5 shadow-raised">
+            {NAV.map((n) => {
+              const active = path.startsWith(n.to);
+              return (
+                <li key={n.to}>
+                  <Link
+                    to={n.to}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'relative flex h-10 items-center gap-2 rounded-full px-5 text-sm transition-colors duration-150',
+                      active ? 'text-ink' : 'text-ink-2 hover:text-ink',
                     )}
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </SidebarContent>
-        <SidebarFooter className="gap-3 p-3">
-          <div className="flex items-center gap-2.5 overflow-hidden px-2 py-2 group-data-[collapsible=icon]:hidden">
-            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold uppercase">
-              {me.member.displayName.slice(0, 2)}
-            </span>
-            <div className="min-w-0 flex-1 leading-tight">
-              <div className="truncate text-sm font-medium">{me.member.displayName}</div>
-              <div className="truncate text-xs text-muted-foreground capitalize">
-                {me.member.role}
-              </div>
-            </div>
-            <SignOut compact />
-          </div>
-        </SidebarFooter>
-      </Sidebar>
-
-      <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
-          <SidebarTrigger className="-ms-1" />
-          <Separator orientation="vertical" className="mx-1 h-4 data-vertical:self-center" />
-          <span className="text-sm font-medium">{current?.label ?? 'Friday'}</span>
-          <div className="ms-auto flex items-center gap-3">
-            <Status connected={connected} />
-            <Button size="sm" onClick={() => void call.startCall()} disabled={!canCall}>
-              <Phone aria-hidden />
-              Call Friday
-            </Button>
-          </div>
-        </header>
-        <div className="flex-1 px-4 py-6 md:px-8 md:py-8">
-          <Outlet />
+                  >
+                    {active && (
+                      // One white pill, named for the View Transition API, so it slides from
+                      // the old tab to the new one when the page changes.
+                      <span
+                        aria-hidden
+                        className="absolute inset-0 rounded-full bg-white shadow-raised"
+                        style={{ viewTransitionName: 'nav-pill' }}
+                      />
+                    )}
+                    <span className="relative">{n.label}</span>
+                    {n.to === '/approvals' && open > 0 && (
+                      <span className="num relative inline-flex h-[18px] min-w-[22px] items-center justify-center rounded-full bg-ink px-1.5 text-[10.5px] font-semibold text-white">
+                        {open}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div className="flex items-center justify-end gap-2.5 lg:col-start-3 lg:row-start-1">
+          <Presence />
+          <RoundAction
+            label={canCall ? 'Call Friday' : 'On a call'}
+            onClick={() => void call.startCall()}
+            disabled={!canCall}
+          >
+            <Phone />
+          </RoundAction>
+          <RoundAction label={open ? `${open} waiting on you` : 'Nothing waiting'} to="/approvals">
+            <Bell />
+            {open > 0 && (
+              <span className="absolute top-2.5 right-3 size-2 rounded-full bg-down ring-2 ring-white" />
+            )}
+          </RoundAction>
+          <RoundAction label="Settings" to="/settings">
+            <Gear />
+          </RoundAction>
+          <Account me={me} />
         </div>
-      </SidebarInset>
+      </header>
+      <main className="min-w-0 flex-1 px-4 pb-8 sm:px-6 lg:px-10">
+        <Outlet />
+      </main>
       <CallOverlay />
-    </SidebarProvider>
+    </div>
   );
 }
 
-function Status({ connected }: { connected: boolean }) {
+/** A white circular button in the top bar: a link or an action, always with a tooltip. */
+function RoundAction({
+  label,
+  to,
+  onClick,
+  disabled,
+  children,
+}: {
+  label: string;
+  to?: '/approvals' | '/settings';
+  onClick?: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  const className =
+    'relative size-11 bg-white text-ink shadow-raised hover:bg-raised [&_svg]:size-[18px] sm:size-12';
+  const button = to ? (
+    <Button
+      variant="ghost"
+      size="icon"
+      className={className}
+      nativeButton={false}
+      render={<Link to={to} aria-label={label} />}
+    >
+      {children}
+    </Button>
+  ) : (
+    <Button
+      variant="ghost"
+      size="icon"
+      className={className}
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+    >
+      {children}
+    </Button>
+  );
   return (
-    <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex">
-      <span
-        className={`size-1.5 rounded-full ${connected ? 'bg-success' : 'animate-pulse bg-warning'}`}
-      />
+    <Tooltip>
+      <TooltipTrigger render={button} />
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** A quiet dot: green when Friday is connected, pulsing while it reconnects. */
+function Presence() {
+  const { connected } = useRealtime();
+  return (
+    <span
+      role="status"
+      className="me-1 hidden items-center gap-1.5 text-xs text-ink-2 xl:flex"
+      title={connected ? 'Friday is online' : 'Reconnecting'}
+    >
+      <span className={cn('size-2 rounded-full', connected ? 'bg-teal' : 'animate-pulse bg-sky')} />
       {connected ? 'Online' : 'Reconnecting…'}
     </span>
   );
 }
 
-function SignOut({ compact }: { compact?: boolean }) {
+function Account({ me }: { me: MeDto }) {
+  const out = useSignOut();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`${me.member.displayName}, account`}
+        className="flex size-11 items-center justify-center rounded-full bg-ink text-sm font-medium text-white uppercase shadow-raised transition-transform duration-150 active:scale-[0.97] sm:size-12"
+      >
+        {initials(me.member.displayName)}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="flex flex-col gap-0.5 px-2.5 py-2">
+          <span className="text-sm font-medium text-ink">{me.member.displayName}</span>
+          <span className="text-xs font-normal text-ink-2">
+            {me.tenant.name} · <span className="capitalize">{me.member.role}</span>
+          </span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link to="/first-day" />}>First day setup</DropdownMenuItem>
+        <DropdownMenuItem render={<Link to="/settings" />}>Settings</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={out}>
+          <LogOut />
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return (
+    (parts[0]?.[0] ?? '') +
+      (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : (parts[0]?.[1] ?? '')) || '?'
+  );
+}
+
+function useSignOut() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const out = () => {
+  return () => {
     setToken(null);
     queryClient.clear();
     void navigate({ to: '/signin' });
   };
-  if (compact)
-    return (
-      <Button variant="ghost" size="icon-sm" aria-label="Sign out" onClick={out}>
-        <LogOut aria-hidden />
-      </Button>
-    );
+}
+
+function SignOut() {
+  const out = useSignOut();
   return (
     <Button variant="outline" onClick={out}>
       <LogOut aria-hidden />

@@ -21,7 +21,7 @@ import {
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -315,28 +315,33 @@ function EntrySheet({
         {(e.website || e.phone || e.email || e.location) && (
           <div className="flex flex-wrap gap-2">
             {e.website && (
-              <Button asChild size="sm" variant="outline">
-                <a href={href(e.website)} target="_blank" rel="noreferrer">
-                  <ExternalLink aria-hidden />
-                  {host(e.website)}
-                </a>
-              </Button>
+              <a
+                className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                href={href(e.website)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink aria-hidden />
+                {host(e.website)}
+              </a>
             )}
             {e.phone && (
-              <Button asChild size="sm" variant="outline">
-                <a href={`tel:${e.phone}`}>
-                  <Phone aria-hidden />
-                  {e.phone}
-                </a>
-              </Button>
+              <a
+                className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                href={`tel:${e.phone}`}
+              >
+                <Phone aria-hidden />
+                {e.phone}
+              </a>
             )}
             {e.email && (
-              <Button asChild size="sm" variant="outline">
-                <a href={`mailto:${e.email}`}>
-                  <Mail aria-hidden />
-                  {e.email}
-                </a>
-              </Button>
+              <a
+                className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                href={`mailto:${e.email}`}
+              >
+                <Mail aria-hidden />
+                {e.email}
+              </a>
             )}
             {e.location && (
               <span className="inline-flex h-8 items-center gap-1 px-2 text-sm text-muted-foreground">

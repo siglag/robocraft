@@ -299,7 +299,7 @@ function Chat() {
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: dropping files anywhere on the chat attaches them; the paperclip does the same by keyboard
     <section
-      className="relative mx-auto flex min-h-[calc(100dvh-8.5rem)] max-w-3xl flex-col"
+      className="relative mx-auto flex min-h-[calc(100dvh-9rem)] max-w-3xl flex-col pt-2"
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault();
@@ -359,7 +359,7 @@ function Chat() {
             e.preventDefault();
             submit();
           }}
-          className="rounded-[27px] border border-border bg-composer p-2 shadow-[0_8px_30px_rgb(0_0_0/0.35)] backdrop-blur-xl focus-within:border-white/15"
+          className="rounded-[28px] border border-hairline bg-raised p-2 shadow-pop focus-within:border-ink/20"
         >
           {drafts.length > 0 && (
             <ul className="flex gap-2 overflow-x-auto px-1.5 pt-1.5 pb-2" aria-label="Attached">

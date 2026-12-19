@@ -10,8 +10,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-      { name: 'theme-color', content: '#0a0a0c' },
-      { name: 'color-scheme', content: 'dark' },
+      { name: 'theme-color', content: '#e7e7e4' },
+      { name: 'color-scheme', content: 'light' },
       { title: 'Friday' },
       {
         name: 'description',
@@ -33,7 +33,7 @@ function Root() {
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider delayDuration={300}>
+      <TooltipProvider delay={300}>
         <Outlet />
         <Toaster position="bottom-right" />
       </TooltipProvider>
@@ -43,7 +43,7 @@ function Root() {
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <head>
         <HeadContent />
       </head>

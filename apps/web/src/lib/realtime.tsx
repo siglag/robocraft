@@ -5,8 +5,8 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import { API_URL } from './session';
@@ -57,7 +57,6 @@ export function useRealtime(): Realtime {
 /** Calls `handler` for every server event; the latest handler is always used. */
 export function useServerEvents(handler: Listener): void {
   const { subscribe } = useRealtime();
-  const ref = useRef(handler);
-  ref.current = handler;
-  useEffect(() => subscribe((e) => ref.current(e)), [subscribe]);
+  const onEvent = useEffectEvent(handler);
+  useEffect(() => subscribe((e) => onEvent(e)), [subscribe]);
 }

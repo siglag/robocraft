@@ -1,15 +1,22 @@
 import { fileURLToPath } from 'node:url';
+import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
-import viteReact from '@vitejs/plugin-react';
+import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 // Under WSL, a repo on a Windows drive (/mnt/c, /mnt/e…) sends no file-change events: poll instead.
 const onWindowsDrive = /^\/mnt\/[a-z]\//.test(process.cwd());
 
 // SPA mode: the web app is a client of the core API and has no server logic of its own.
+// The React Compiler memoizes components and hooks, so nothing re-renders that didn't change.
 export default defineConfig({
-  plugins: [tanstackStart({ spa: { enabled: true } }), viteReact(), tailwindcss()],
+  plugins: [
+    tanstackStart({ spa: { enabled: true } }),
+    viteReact(),
+    babel({ presets: [reactCompilerPreset()] }),
+    tailwindcss(),
+  ],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     port: 5173,

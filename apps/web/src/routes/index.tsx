@@ -3,6 +3,6 @@ import { getToken } from '../lib/session';
 
 export const Route = createFileRoute('/')({
   beforeLoad: () => {
-    throw redirect({ to: getToken() ? '/chat' : '/signin' });
+    throw redirect({ to: getToken() ? '/overview' : '/signin' });
   },
 });

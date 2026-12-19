@@ -1,70 +1,122 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource/dm-sans/400.css";
-@import "@fontsource/dm-sans/500.css";
-@import "@fontsource/dm-sans/600.css";
-@import "@fontsource/dm-sans/700.css";
+@import "@fontsource-variable/manrope";
 @import "@fontsource-variable/readex-pro";
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Friday's look, the same as the phone app: near-black, no boxes. Space groups things and
- * hairlines separate rows; blue is the one primary action; amber only ever means "this needs you".
+ * Friday's look (DESIGN.md): soft panels on a warm grey ground, pills for every control, black
+ * for the one action that matters and for today. Lime is you, teal is done by Friday, sky is
+ * waiting. Each signal colour means the same thing everywhere.
  */
 :root {
-  color-scheme: dark;
-  --radius: 0.625rem;
+  color-scheme: light;
+  --radius: 1.25rem;
 
-  --background: #0a0a0a;
-  --foreground: #f5f5f5;
-  --card: #111111;
-  --card-foreground: #f5f5f5;
-  --popover: #161616;
-  --popover-foreground: #f5f5f5;
-  --primary: #346bf1;
+  --ground: #e7e7e4;
+  --panel: #f1f2ee;
+  --raised: #fbfbf8;
+  --white: #ffffff;
+  --ink: #1c1c1a;
+  --ink-2: #62625f;
+  --ink-3: #9a9a95;
+  --hairline: rgb(30 30 20 / 8%);
+  --well: rgb(30 30 20 / 5%);
+
+  --tint-mint: #e5fbea;
+  --tint-lime: #f3fbe1;
+  --tint-sky: #e0f6fb;
+  --lime: #f2f61c;
+  --lime-meter: #fbff24;
+  --lime-soft: #eaef7b;
+  --teal: #1ed79f;
+  --teal-text: #14a77a;
+  --teal-soft: #d8ebde;
+  --sky: #62dcef;
+  --up: #17a072;
+  --up-bg: #ddf6e8;
+  --down: #c4473a;
+  --down-bg: #fbe7e2;
+
+  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 70%), 0 18px 40px -30px rgb(40 40 30 / 22%);
+  --shadow-raised: 0 1px 2px rgb(40 40 30 / 6%), 0 10px 24px -14px rgb(40 40 30 / 20%);
+  --shadow-pop: 0 1px 2px rgb(40 40 30 / 8%), 0 24px 48px -20px rgb(40 40 30 / 30%);
+
+  /* shadcn tokens, mapped onto the palette above */
+  --background: var(--ground);
+  --foreground: var(--ink);
+  --card: var(--panel);
+  --card-foreground: var(--ink);
+  --popover: var(--raised);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
   --primary-foreground: #ffffff;
-  --secondary: #1a1b1b;
-  --secondary-foreground: #f5f5f5;
-  --muted: #161616;
-  --muted-foreground: #838383;
-  --faint: #5f5f5f;
-  --accent: #1a1b1b;
-  --accent-foreground: #f5f5f5;
-  --destructive: #ff6467;
-  --border: rgb(255 255 255 / 8%);
-  --input: rgb(255 255 255 / 11%);
-  --ring: #346bf1;
+  --secondary: var(--raised);
+  --secondary-foreground: var(--ink);
+  --muted: rgb(30 30 20 / 5%);
+  --muted-foreground: var(--ink-2);
+  --faint: var(--ink-3);
+  --accent: rgb(30 30 20 / 5%);
+  --accent-foreground: var(--ink);
+  --destructive: var(--down);
+  --border: var(--hairline);
+  --input: rgb(30 30 20 / 13%);
+  --ring: var(--teal);
 
-  --brand: #346bf1;
-  --brand-text: #4b7cf3;
+  --brand: var(--ink);
+  --brand-text: var(--teal-text);
   --brand-foreground: #ffffff;
-  --bubble: #161616;
-  --composer: rgb(26 27 27 / 90%);
-  --success: #34d399;
-  --warning: #fbbf24;
-  --warning-foreground: #1f1300;
+  --bubble: var(--white);
+  --composer: var(--raised);
+  --success: var(--teal);
+  --warning: var(--lime);
+  --warning-foreground: var(--ink);
 
-  --chart-1: #346bf1;
-  --chart-2: #34d399;
-  --chart-3: #fbbf24;
-  --chart-4: #ff6467;
-  --chart-5: #838383;
+  --chart-1: var(--teal);
+  --chart-2: var(--ink);
+  --chart-3: var(--lime-soft);
+  --chart-4: var(--sky);
+  --chart-5: var(--ink-3);
 
-  --sidebar: #0a0a0a;
-  --sidebar-foreground: #f5f5f5;
-  --sidebar-primary: #f5f5f5;
-  --sidebar-primary-foreground: #0a0a0a;
-  --sidebar-accent: #161616;
-  --sidebar-accent-foreground: #f5f5f5;
-  --sidebar-border: rgb(255 255 255 / 8%);
-  --sidebar-ring: #346bf1;
+  --sidebar: var(--ground);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--ink);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--white);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--hairline);
+  --sidebar-ring: var(--teal);
 }
 
 @theme inline {
-  --font-sans: "DM Sans", "Readex Pro Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope Variable", "Readex Pro Variable", ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
+
+  --color-ground: var(--ground);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-white: var(--white);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-hairline: var(--hairline);
+  --color-well: var(--well);
+  --color-tint-mint: var(--tint-mint);
+  --color-tint-lime: var(--tint-lime);
+  --color-tint-sky: var(--tint-sky);
+  --color-lime: var(--lime);
+  --color-lime-meter: var(--lime-meter);
+  --color-lime-soft: var(--lime-soft);
+  --color-teal: var(--teal);
+  --color-teal-text: var(--teal-text);
+  --color-teal-soft: var(--teal-soft);
+  --color-sky: var(--sky);
+  --color-up: var(--up);
+  --color-up-bg: var(--up-bg);
+  --color-down: var(--down);
+  --color-down-bg: var(--down-bg);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -107,15 +159,20 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.125rem;
+  --radius-xl: 1.375rem;
+  --radius-2xl: 1.75rem;
+
+  --shadow-panel: var(--shadow-panel);
+  --shadow-raised: var(--shadow-raised);
+  --shadow-pop: var(--shadow-pop);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --animate-rise: rise 240ms var(--ease-out) both;
+  --animate-pop: pop 160ms var(--ease-out) both;
   --animate-ring: ring 1.2s var(--ease-in-out) infinite;
   --animate-breathe: breathe 2.4s var(--ease-in-out) infinite;
 }
@@ -123,7 +180,19 @@
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes digit {
+  from {
+    opacity: 0;
+    transform: translateY(40%);
   }
 }
 @keyframes ring {
@@ -164,10 +233,71 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: "ss01", "cv05";
   }
   ::selection {
-    background: color-mix(in oklab, var(--brand) 35%, transparent);
+    background: color-mix(in oklab, var(--teal) 35%, transparent);
   }
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* A large panel on the ground: calendar, chart, impact, a page's main block. */
+  .panel {
+    background: var(--panel);
+    border-radius: 1.75rem;
+    box-shadow: var(--shadow-panel);
+  }
+  /* Something sitting on a panel: a popover, a drafted message, a strip. */
+  .raised {
+    background: var(--raised);
+    border-radius: 1.25rem;
+    box-shadow: var(--shadow-raised);
+  }
+  /* Periods marked on a chart. */
+  .hatch {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgb(30 30 20 / 9%) 0 1px,
+      transparent 1px 6px
+    );
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+  }
+  .scroll-quiet {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(30 30 20 / 14%) transparent;
+  }
+}
+
+/* The approval queue: a decided card leaves while the others close the gap (DESIGN.md). */
+::view-transition-old(.queue-exit) {
+  animation: 220ms var(--ease-out) both vt-leave;
+}
+::view-transition-new(.queue-enter) {
+  animation: 240ms var(--ease-out) both rise;
+}
+@keyframes vt-leave {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* Page changes crossfade (React <ViewTransition> / router view transitions). Nothing slides. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-group(*) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -179,5 +309,11 @@
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
     /* biome-ignore-end lint/complexity/noImportantStyles: reduced motion must win over every animation */
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must win */
+    animation: none !important;
   }
 }
