@@ -46,14 +46,14 @@ export function CallOverlay() {
   if (call.phase === 'ringing') {
     return (
       <div
-        className="fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),0.75rem)] z-50 mx-auto max-w-sm animate-rise rounded-xl border bg-popover p-4 shadow-2xl shadow-black/50 md:right-6 md:bottom-6 md:left-auto md:mx-0"
+        className="fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),0.75rem)] z-50 mx-auto max-w-sm animate-rise rounded-[1.5rem] bg-raised p-4 shadow-pop md:right-6 md:bottom-6 md:left-auto md:mx-0"
         role="alertdialog"
         aria-label="Incoming call"
       >
         <div className="flex items-center gap-4">
           <span className="relative inline-flex size-14 shrink-0 items-center justify-center">
-            <span className="absolute inset-0 animate-breathe rounded-full bg-brand/30" />
-            <span className="relative inline-flex size-11 items-center justify-center rounded-full bg-brand text-brand-foreground">
+            <span className="absolute inset-0 animate-breathe rounded-full bg-teal/30" />
+            <span className="relative inline-flex size-11 items-center justify-center rounded-full bg-teal text-white">
               <Phone className="size-5 animate-ring" aria-hidden />
             </span>
           </span>
@@ -68,7 +68,7 @@ export function CallOverlay() {
           <button
             type="button"
             onClick={() => void call.decline()}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-destructive/15 text-sm font-medium text-destructive transition-colors hover:bg-destructive/25"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-down-bg text-sm font-medium text-down transition-colors hover:bg-down-bg/70"
           >
             <PhoneOff className="size-4" aria-hidden />
             Decline
@@ -76,7 +76,7 @@ export function CallOverlay() {
           <button
             type="button"
             onClick={() => void call.answer()}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-success text-sm font-medium text-black transition-colors hover:bg-success/85"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-ink text-sm font-medium text-white transition-colors hover:bg-ink/85"
           >
             <Phone className="size-4" aria-hidden />
             Answer
@@ -141,7 +141,7 @@ export function CallOverlay() {
           <button
             type="button"
             onClick={call.dismiss}
-            className="inline-flex h-8 items-center rounded-lg border px-3 text-sm font-medium transition-colors hover:bg-muted"
+            className="inline-flex h-9 items-center rounded-full bg-white px-4 text-sm font-medium shadow-raised transition-colors hover:bg-raised"
           >
             Close
           </button>
@@ -175,7 +175,7 @@ export function CallOverlay() {
               );
             })}
             {call.interim && (
-              <p dir="auto" className="self-end text-end text-xl text-brand/60">
+              <p dir="auto" className="self-end text-end text-xl text-ink-3">
                 {call.interim}
               </p>
             )}
@@ -201,12 +201,12 @@ export function CallOverlay() {
                 onChange={(e) => setTyped(e.target.value)}
                 placeholder="Say something"
                 dir="auto"
-                className="h-11 min-w-0 flex-1 rounded-lg border bg-card px-3.5 text-sm outline-none placeholder:text-muted-foreground focus:border-ring"
+                className="h-11 min-w-0 flex-1 rounded-full border border-input bg-white px-4 text-sm outline-none placeholder:text-muted-foreground focus:border-ring"
               />
               <button
                 type="submit"
                 aria-label="Send"
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-ink text-white"
               >
                 <SendHorizontal className="size-5" aria-hidden />
               </button>
@@ -218,7 +218,7 @@ export function CallOverlay() {
               aria-label={keyboard ? 'Hide keyboard' : 'Type instead'}
               aria-pressed={keyboard}
               onClick={() => setKeyboard((k) => !k)}
-              className="inline-flex size-12 items-center justify-center rounded-full border bg-card transition-colors hover:bg-muted aria-pressed:bg-muted"
+              className="inline-flex size-12 items-center justify-center rounded-full bg-white shadow-raised transition-colors hover:bg-raised aria-pressed:bg-well"
             >
               <Keyboard className="size-5" aria-hidden />
             </button>
@@ -232,9 +232,9 @@ export function CallOverlay() {
               className="relative inline-flex size-20 items-center justify-center rounded-full"
             >
               <span
-                className={`absolute inset-0 rounded-full ${call.speaking ? 'animate-breathe bg-brand/35' : call.listening ? 'animate-breathe bg-success/30' : 'bg-card'}`}
+                className={`absolute inset-0 rounded-full ${call.speaking ? 'animate-breathe bg-teal/35' : call.listening ? 'animate-breathe bg-lime/60' : 'bg-card'}`}
               />
-              <span className="relative inline-flex size-16 items-center justify-center rounded-full border bg-card">
+              <span className="relative inline-flex size-16 items-center justify-center rounded-full bg-white shadow-raised">
                 {call.listening || call.speaking ? (
                   <Mic className="size-6" aria-hidden />
                 ) : (

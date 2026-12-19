@@ -55,7 +55,7 @@ function FirstDay() {
   const chapter = CHAPTERS.find((c) => c.id === question?.chapter);
 
   return (
-    <section className="mx-auto flex max-w-2xl flex-col gap-8">
+    <section className="mx-auto flex max-w-2xl flex-col gap-8 pt-2">
       <PageHeader
         title="Friday's First Day"
         description="Teach Friday about you and the business. A few quick questions; stop whenever you like."
@@ -105,7 +105,7 @@ function FirstDay() {
           onLang={setLang}
         />
       ) : (
-        <div className="animate-rise border-t py-12 text-center">
+        <div className="panel animate-rise py-12 text-center">
           <Check className="mx-auto mb-3 size-8 text-success" aria-hidden />
           <p className="text-lg font-semibold">Friday's first day is done.</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -121,7 +121,7 @@ function FirstDay() {
             Nothing changes until you confirm. Answers on a call never switch these on by
             themselves.
           </p>
-          <ul className="border-t *:border-b *:border-border/60 *:last:border-b-0">
+          <ul className="panel px-5 *:border-b *:border-hairline *:last:border-b-0">
             {p.proposedRules.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-3 py-3.5 text-sm">
                 <span className="min-w-0 flex-1 basis-56" dir="auto">
@@ -180,7 +180,7 @@ function TrustMeter({ percent }: { percent: number }) {
       <Progress
         value={Math.max(2, percent)}
         aria-label="Trust meter"
-        className="[&>[data-slot=progress-indicator]]:bg-brand"
+        className="[&_[data-slot=progress-indicator]]:bg-lime-meter"
       />
     </div>
   );
@@ -223,14 +223,12 @@ function QuestionCard(props: {
   return (
     <article
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      className="animate-rise border-t pt-8"
+      className="panel animate-rise p-6 sm:p-8"
       data-testid="question"
       data-question={q.id}
     >
       <div className="mb-4 flex items-center justify-between">
-        <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-          {props.chapterTitle}
-        </span>
+        <span className="text-xs text-ink-2">{props.chapterTitle}</span>
         <Button
           variant="outline"
           size="xs"
@@ -239,29 +237,29 @@ function QuestionCard(props: {
           {lang === 'en' ? 'عربي' : 'English'}
         </Button>
       </div>
-      <h2 className="text-xl leading-snug font-semibold tracking-tight text-balance">
+      <h2 className="text-[22px] leading-snug font-normal tracking-[-0.015em] text-balance">
         {copyFor(q, lang, props.humor)}
       </h2>
 
       <div className="mt-6">
         {q.options ? (
-          <div className="border-t *:border-b *:border-border/60 *:last:border-b-0">
+          <div className="flex flex-col gap-2">
             {q.options.map((o) => (
               <button
                 key={o.value}
                 type="button"
                 disabled={props.busy}
                 onClick={() => submit(o.value)}
-                className="group flex w-full items-center justify-between gap-3 py-3.5 text-start text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50"
+                className="group flex w-full items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3.5 text-start text-sm font-medium shadow-raised transition-[background-color,transform] duration-150 hover:bg-raised active:scale-[0.99] disabled:opacity-50"
               >
-                <span className="group-hover:underline">{o.label[lang]}</span>
+                <span>{o.label[lang]}</span>
                 <CaretRight aria-hidden className="size-3.5 text-faint rtl:rotate-180" />
               </button>
             ))}
           </div>
         ) : slider ? (
           <div>
-            <div className="mb-3 text-center text-4xl font-semibold tracking-tight tabular-nums">
+            <div className="num mb-3 text-center text-5xl">
               {num.toLocaleString()} <span className="text-base text-muted-foreground">{unit}</span>
             </div>
             <input
@@ -275,7 +273,7 @@ function QuestionCard(props: {
                 setNum(Number(e.target.value));
                 setInvalid(null);
               }}
-              className="w-full accent-[var(--brand)]"
+              className="w-full accent-[var(--ink)]"
             />
             <Button
               size="lg"

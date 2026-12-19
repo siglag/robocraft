@@ -91,7 +91,7 @@ export function ActivityChart({ hours, days }: { hours: OverviewHour[]; days: Ov
   const total = points.reduce((s, p) => s + p.done, 0);
   const pick = at === null ? null : points[at];
   const prev = at !== null && at > 0 ? points[at - 1] : undefined;
-  const labelEvery = range === 'day' ? 4 : 1;
+  const labelEvery = range === 'day' ? (width < 520 ? 6 : 4) : 1;
 
   const move = (clientX: number) => {
     const r = box.current?.getBoundingClientRect();
