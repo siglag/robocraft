@@ -19,6 +19,7 @@ import type {
   MemoryInput,
   MessageDto,
   OnboardingProgressDto,
+  OverviewDto,
   PurchaseOrderDto,
   RegisterDeviceBody,
   ServerToClient,
@@ -156,6 +157,7 @@ export function createApi(options: ApiOptions) {
     setVoiceSettings: (body: VoiceSettingsInput) =>
       call<VoiceSettings>('PUT', '/settings/voice', body),
     me: () => call<MeDto>('GET', '/me'),
+    overview: () => call<OverviewDto>('GET', '/overview'),
     registerDevice: (body: RegisterDeviceBody) => call<void>('POST', '/me/devices', body),
     messages: (threadId: string) => call<MessageDto[]>('GET', `/threads/${threadId}/messages`),
     /** Friday's turn in progress on the thread, or null. */
