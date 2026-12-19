@@ -34,6 +34,8 @@ model Member {
   role        String // owner | manager | staff
   displayName String   @map("display_name")
   locale      String   @default("en")
+  /// A small profile picture as a data URL (webp, about 256px), or none.
+  avatar      String?
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)

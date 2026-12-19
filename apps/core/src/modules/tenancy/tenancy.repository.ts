@@ -96,9 +96,18 @@ export class TenancyRepository {
   updateMember(
     tenantId: string,
     memberId: string,
-    data: { displayName?: string; locale?: string },
+    data: { displayName?: string; locale?: string; avatar?: string | null },
   ) {
     return this.prisma.db.member.updateMany({ where: { id: memberId, tenantId }, data });
+  }
+
+  /** Kept out of memberSelect: only the profile needs the picture. */
+  async avatar(tenantId: string, memberId: string): Promise<string | null> {
+    const m = await this.prisma.db.member.findFirst({
+      where: { id: memberId, tenantId },
+      select: { avatar: true },
+    });
+    return m?.avatar ?? null;
   }
 
   async upsertDevice(

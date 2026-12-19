@@ -8,7 +8,14 @@ export type MemberRole = z.infer<typeof MemberRole>;
 
 export const MeDto = z.object({
   tenant: z.object({ id: z.uuid(), name: z.string(), currency: z.string(), timezone: z.string() }),
-  member: z.object({ id: z.uuid(), role: MemberRole, displayName: z.string(), locale: z.string() }),
+  member: z.object({
+    id: z.uuid(),
+    role: MemberRole,
+    displayName: z.string(),
+    locale: z.string(),
+    /** Profile picture as a data URL, or null for initials. */
+    avatar: z.string().nullable(),
+  }),
   defaultThreadId: z.uuid(),
 });
 export type MeDto = z.infer<typeof MeDto>;
@@ -125,6 +132,19 @@ export const RegisterDeviceBody = z.object({
   appVersion: z.string().max(40).optional(),
 });
 export type RegisterDeviceBody = z.infer<typeof RegisterDeviceBody>;
+
+/** The signed-in person's own profile: name and picture. */
+export const UpdateProfileBody = z.object({
+  displayName: z.string().trim().min(1).max(80).optional(),
+  /** A small image as a data URL; null removes it. The app shrinks it to about 256px first. */
+  avatar: z
+    .string()
+    .max(90_000)
+    .regex(/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/)
+    .nullable()
+    .optional(),
+});
+export type UpdateProfileBody = z.infer<typeof UpdateProfileBody>;
 
 export const OnboardingAnswerBody = z.object({
   questionId: z.string(),

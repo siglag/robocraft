@@ -60,9 +60,13 @@ export class TenancyService {
   updateMember(
     tenantId: string,
     memberId: string,
-    data: { displayName?: string; locale?: string },
+    data: { displayName?: string; locale?: string; avatar?: string | null },
   ) {
     return this.repo.updateMember(tenantId, memberId, data);
+  }
+
+  avatar(tenantId: string, memberId: string) {
+    return this.repo.avatar(tenantId, memberId);
   }
 
   registerDevice(
