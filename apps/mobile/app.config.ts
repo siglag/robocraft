@@ -9,17 +9,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'Friday',
   slug: 'friday',
   scheme: 'friday',
-  version: '0.8.0',
+  version: '0.9.0',
   orientation: 'portrait',
   // Light only, like the website: warm grey ground, white panels, black ink (DESIGN.md).
-  userInterfaceStyle: 'light',
+  userInterfaceStyle: 'automatic',
   backgroundColor: '#e7e7e4',
   icon: './assets/icon.png',
   // Web is only for previewing the app in a browser while building it.
   platforms: ['android', 'web'],
   android: {
     package: 'app.friday.android',
-    versionCode: 9,
+    versionCode: 10,
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-foreground.png',
       monochromeImage: './assets/adaptive-monochrome.png',

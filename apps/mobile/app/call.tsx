@@ -13,7 +13,7 @@ import { money } from '../src/approval-card';
 import { useCall } from '../src/call';
 import { haptic } from '../src/haptics';
 import { CircleReveal } from '../src/reveal';
-import { font, radius, theme as t, type } from '../src/theme';
+import { font, radius, theme as t, themed, type } from '../src/theme';
 import { Block, Button, IconButton, Mark, Press } from '../src/ui';
 
 export default function CallScreen() {
@@ -63,7 +63,7 @@ function Ringing() {
         <RoundAction
           label="Decline"
           icon={PhoneOff}
-          color={t.bad}
+          color={t.hangUp}
           onPress={() => {
             haptic.firm();
             void call.decline();
@@ -72,7 +72,7 @@ function Ringing() {
         <RoundAction
           label="Answer"
           icon={Phone}
-          color={t.good}
+          color={t.answer}
           testID="answer"
           onPress={() => {
             haptic.success();
@@ -224,7 +224,7 @@ function LiveCall({ leave }: { leave: () => void }) {
           <RoundAction
             label="End"
             icon={PhoneOff}
-            color={t.bad}
+            color={t.hangUp}
             onPress={() => {
               haptic.firm();
               void call.hangUp();
@@ -304,7 +304,7 @@ function useElapsed(live: boolean): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   full: {
     flex: 1,
     backgroundColor: t.paper,
@@ -371,4 +371,4 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingVertical: 5,
   },
-});
+}));

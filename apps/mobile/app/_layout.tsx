@@ -6,9 +6,10 @@ import {
   useFonts,
 } from '@expo-google-fonts/manrope';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { Redirect, Stack, useSegments } from 'expo-router';
+import { Redirect, router, Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -18,7 +19,7 @@ import { ClientProvider, useClient } from '../src/client';
 import { registerGlobals } from '../src/native-audio';
 import { appVersion, devicePushToken, setUpNotifications } from '../src/push';
 import { SessionProvider, useSession } from '../src/session';
-import { theme as t, type } from '../src/theme';
+import { theme as t, takeReturnTo, type, useAppearance, useThemeVersion } from '../src/theme';
 
 registerGlobals();
 void setUpNotifications();
@@ -55,6 +56,23 @@ function Gate() {
   });
   const ready = signedIn && fonts;
   const segments = useSegments();
+  // A theme change redraws every screen: the navigator is keyed on the theme's version.
+  const look = useThemeVersion();
+  const { scheme } = useAppearance();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per theme redraw
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(t.paper).catch(() => {});
+    // The redraw starts the app over at its first screen: go back to the page the theme was
+    // changed on, with Settings under it so Back still works.
+    const back = takeReturnTo();
+    if (back) {
+      const go = setTimeout(() => {
+        router.navigate('/settings');
+        router.push(back as never);
+      }, 0);
+      return () => clearTimeout(go);
+    }
+  }, [look]);
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
@@ -62,10 +80,11 @@ function Gate() {
   const onSignIn = segments[0] === 'sign-in';
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {!token && !onSignIn && <Redirect href="/sign-in" />}
       {token && <RegisterDevice />}
       <Stack
+        key={look}
         screenOptions={{
           headerStyle: { backgroundColor: t.paper },
           headerTintColor: t.ink,

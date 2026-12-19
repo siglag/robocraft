@@ -2,7 +2,7 @@ import type { ApprovalDto, RiskTier } from '@friday/contracts';
 import { CaretDownIcon as CaretDown, CheckIcon as Check, XIcon as X } from 'phosphor-react-native';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { font, radius, theme as t, type } from './theme';
+import { font, radius, theme as t, themed, type } from './theme';
 import { Button, Press } from './ui';
 
 const tierLabel: Record<RiskTier, string> = {
@@ -143,7 +143,7 @@ export function ApprovalCard(props: {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   card: {
     backgroundColor: t.card,
     borderRadius: radius.lg,
@@ -166,4 +166,4 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: t.line,
   },
-});
+}));

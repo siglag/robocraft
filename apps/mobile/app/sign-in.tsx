@@ -9,8 +9,8 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptic } from '../src/haptics';
 import { API_URL, useSession } from '../src/session';
-import { EASE_OUT, radius, theme as t, type } from '../src/theme';
-import { Button, Field, IconButton, type InputRef, Mark } from '../src/ui';
+import { EASE_OUT, radius, theme as t, themed, type } from '../src/theme';
+import { Backdrop, Button, Field, IconButton, type InputRef, Mark } from '../src/ui';
 
 type Mode = 'sign-up' | 'sign-in';
 const auth = createApi({ baseUrl: API_URL, getToken: () => null });
@@ -52,6 +52,7 @@ export default function SignIn() {
   const signUp = mode === 'sign-up';
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.paper }}>
+      <Backdrop />
       <ScrollView
         contentContainerStyle={[
           styles.wrap,
@@ -183,7 +184,7 @@ export default function SignIn() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   wrap: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24 },
   tabs: {
     flexDirection: 'row',
@@ -196,4 +197,4 @@ const styles = StyleSheet.create({
   pill: { width: '50%', height: '100%', backgroundColor: t.subtle, borderRadius: radius.sm },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 10 },
   eye: { position: 'absolute', right: 6, bottom: 6 },
-});
+}));

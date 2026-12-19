@@ -1,49 +1,195 @@
-import type { TextStyle } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import { useSyncExternalStore } from 'react';
+import { Appearance, Platform, StyleSheet, type TextStyle } from 'react-native';
 import { cubicBezier } from 'react-native-reanimated';
 
 /**
- * The web dashboard's system (apps/web/DESIGN.md): a warm grey ground, near-white panels, black
- * ink, and three signal colours: lime = you, teal = done by Friday, sky = waiting. Light only.
+ * The web dashboard's system (apps/web/DESIGN.md): a cool ground under soft light, near-white
+ * panels, black ink, and three signal colours: lime = you, teal = done by Friday, sky = waiting.
+ * Two palettes with the same keys; text greys hold 4.5:1 on the ground in both (WCAG AA).
  */
-const colors = {
+const light = {
   /** The page. */
-  paper: '#e7e7e4',
+  paper: '#eef1f6',
   /** A panel on the page. */
-  card: '#f1f2ee',
+  card: '#f5f7fa',
   /** A white surface inside a panel. */
-  raised: '#fbfbf8',
-  subtle: '#e2e3de',
-  line: 'rgba(28,28,26,0.09)',
-  ink: '#1c1c1a',
-  /** Text greys, at least 4.5:1 on the page (WCAG AA): muted 6.6:1, faint 4.5:1. */
-  muted: '#4f4f4c',
-  faint: '#686864',
-  /** Primary actions are black pills. */
-  brand: '#1c1c1a',
-  brandText: '#1c1c1a',
-  brandInk: '#fbfbf8',
-  brandSoft: '#f3fbe1',
+  raised: '#fbfcfd',
+  subtle: '#e3e7ee',
+  line: 'rgba(20,24,34,0.09)',
+  ink: '#15171c',
+  muted: '#474a52',
+  faint: '#5f626a',
+  /** Primary actions are ink pills. */
+  brand: '#15171c',
+  brandText: '#15171c',
+  brandInk: '#fbfcfd',
+  brandSoft: '#f1f8df',
   /** Green and red as text, darkened to 4.5:1 on the page. */
-  good: '#0e7656',
-  bad: '#b44135',
-  badSoft: '#fbe7e2',
-  warn: '#b8860b',
-  /** Signals. */
+  good: '#0b6f50',
+  bad: '#ae3d31',
+  badSoft: '#fbe5e0',
+  warn: '#8a6408',
+  /** Signals, and the text that sits on them (dark in both themes). */
   lime: '#f2f61c',
   teal: '#1ed79f',
   sky: '#62dcef',
-  mint: '#e5fbea',
-  limeSoft: '#f3fbe1',
-  skySoft: '#e0f6fb',
+  onSignal: '#15171c',
+  mint: '#e3f8ea',
+  limeSoft: '#f1f8df',
+  skySoft: '#dff2fa',
   /** The owner's own chat messages. */
-  bubble: '#fbfbf8',
+  bubble: '#fbfcfd',
   /** The message box. */
-  composer: 'rgba(251,251,248,0.96)',
+  composer: 'rgba(251,252,253,0.96)',
+  /** The backdrop's light: peach from the top right, blue from the bottom left, lilac top left. */
+  glowA: 'rgba(255,198,165,0.60)',
+  glowB: 'rgba(165,198,255,0.55)',
+  glowC: 'rgba(214,206,255,0.45)',
+  shadow: '#1e2846',
+  /** Call buttons: the same strong red and green in both themes, under a white icon. */
+  hangUp: '#c8402f',
+  answer: '#0f8a61',
 };
+type Palette = typeof light;
+
+const dark: Palette = {
+  paper: '#0b0d12',
+  card: '#16181e',
+  raised: '#1d2027',
+  subtle: '#262a33',
+  line: 'rgba(255,255,255,0.08)',
+  ink: '#eceef2',
+  muted: '#b1b5be',
+  faint: '#959aa4',
+  brand: '#eceef2',
+  brandText: '#eceef2',
+  brandInk: '#15171c',
+  brandSoft: '#22260f',
+  good: '#45dcab',
+  bad: '#ff8f80',
+  badSoft: '#351814',
+  warn: '#e8c15a',
+  lime: '#f2f61c',
+  teal: '#1ed79f',
+  sky: '#62dcef',
+  onSignal: '#15171c',
+  mint: '#10271e',
+  limeSoft: '#22260f',
+  skySoft: '#0e2530',
+  bubble: '#1d2027',
+  composer: 'rgba(29,32,39,0.96)',
+  glowA: 'rgba(255,140,80,0.14)',
+  glowB: 'rgba(70,115,255,0.18)',
+  glowC: 'rgba(130,100,255,0.12)',
+  shadow: '#000000',
+  hangUp: '#c8402f',
+  answer: '#0f8a61',
+};
+
+export type ThemeChoice = 'light' | 'dark' | 'system';
+const KEY = 'friday.theme';
+const BACKDROP = 'friday.backdrop';
+
+/** Read synchronously at start, so the very first frame is in the right theme. */
+function readSync(key: string): string | null {
+  try {
+    if (Platform.OS === 'web') return globalThis.localStorage?.getItem(key) ?? null;
+    return SecureStore.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writeSync(key: string, value: string) {
+  try {
+    if (Platform.OS === 'web') globalThis.localStorage?.setItem(key, value);
+    else SecureStore.setItem(key, value);
+  } catch {}
+}
+
+const stored = readSync(KEY);
+let choice: ThemeChoice = stored === 'light' || stored === 'dark' ? stored : 'system';
+let backdrop = readSync(BACKDROP) !== 'off';
+const resolve = (c: ThemeChoice): 'light' | 'dark' =>
+  c === 'system' ? (Appearance.getColorScheme() === 'dark' ? 'dark' : 'light') : c;
+let scheme = resolve(choice);
+
+/** The live palette: one object, filled in place when the theme changes. */
+const colors: Palette = { ...(scheme === 'dark' ? dark : light) };
+
+let version = 0;
+const listeners = new Set<() => void>();
+function apply() {
+  const next = resolve(choice);
+  const changed = next !== scheme;
+  scheme = next;
+  Object.assign(colors, next === 'dark' ? dark : light);
+  version += 1;
+  for (const l of listeners) l();
+  return changed;
+}
+Appearance.addChangeListener(() => {
+  if (choice === 'system') apply();
+});
+
+/** Where to take the person after the app redraws in the new theme (the page they were on). */
+let returnTo: string | null = null;
+export const takeReturnTo = () => {
+  const r = returnTo;
+  returnTo = null;
+  return r;
+};
+
+export function setThemeChoice(next: ThemeChoice, from?: string) {
+  choice = next;
+  writeSync(KEY, next);
+  const before = version;
+  returnTo = from ?? null;
+  apply();
+  if (version === before) returnTo = null;
+}
+export function setBackdrop(on: boolean) {
+  backdrop = on;
+  writeSync(BACKDROP, on ? 'on' : 'off');
+  version += 1;
+  for (const l of listeners) l();
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+};
+/** Bumps whenever the look changes; the root keys its tree on it so every screen redraws. */
+export const useThemeVersion = () => useSyncExternalStore(subscribe, () => version);
+export const useAppearance = () => {
+  useSyncExternalStore(subscribe, () => version);
+  return { choice, scheme, backdrop };
+};
+
+/**
+ * StyleSheet.create for colours that follow the theme: the sheet is rebuilt from the factory the
+ * first time it's read after a theme change. Use it like a plain styles object.
+ */
+type Styles = Parameters<typeof StyleSheet.create>[0];
+export function themed<S extends Styles>(factory: () => S & Styles): Readonly<S> {
+  let built = -1;
+  let sheet = {} as Readonly<S>;
+  return new Proxy({} as Readonly<S>, {
+    get(_, key) {
+      if (built !== version) {
+        sheet = StyleSheet.create(factory());
+        built = version;
+      }
+      return sheet[key as keyof S];
+    },
+  });
+}
 
 /** Shadow of a white surface: soft and low, never a border and a shadow together. */
 export const lift = {
-  shadowColor: '#1c1c1a',
+  shadowColor: '#1e2846',
   shadowOpacity: 0.06,
   shadowRadius: 12,
   shadowOffset: { width: 0, height: 4 },
@@ -59,7 +205,7 @@ export const font = {
   mono: 'monospace',
 } as const;
 
-export type Theme = typeof colors;
+export type Theme = Palette;
 export const theme = colors;
 export const useTheme = (): Theme => colors;
 
