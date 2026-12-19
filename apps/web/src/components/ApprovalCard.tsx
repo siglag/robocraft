@@ -112,7 +112,11 @@ export function ApprovalCard({
         </span>
         {details.length > 0 && (
           <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
-            {expanded ? 'Less' : 'Details'}
+            {/* Both words in one cell: the toggle keeps the width of the longer one. */}
+            <span className="inline-grid text-end *:col-start-1 *:row-start-1">
+              <span className={cn(!expanded && 'invisible')}>Less</span>
+              <span className={cn(expanded && 'invisible')}>Details</span>
+            </span>
             <CaretDown
               aria-hidden
               className={cn('size-3.5 transition-transform', expanded && 'rotate-180')}

@@ -236,7 +236,10 @@ function RoundAction({
   );
 }
 
-/** A quiet dot: green when Friday is connected, pulsing while it reconnects. */
+/**
+ * A quiet dot: green when Friday is connected, pulsing while it reconnects. Both words sit in one
+ * grid cell, so the label is always as wide as the longer one and the buttons beside it never move.
+ */
 function Presence() {
   const { connected } = useRealtime();
   return (
@@ -246,7 +249,10 @@ function Presence() {
       title={connected ? 'Friday is online' : 'Reconnecting'}
     >
       <span className={cn('size-2 rounded-full', connected ? 'bg-teal' : 'animate-pulse bg-sky')} />
-      {connected ? 'Online' : 'Reconnecting…'}
+      <span className="inline-grid *:col-start-1 *:row-start-1">
+        <span className={cn(!connected && 'invisible')}>Online</span>
+        <span className={cn(connected && 'invisible')}>Reconnecting…</span>
+      </span>
     </span>
   );
 }
