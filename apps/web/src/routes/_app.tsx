@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { CallOverlay } from '../components/CallOverlay';
+import { SlidingIndicator } from '../components/SlidingIndicator';
 import { api } from '../lib/api';
 import { CallProvider, useCall } from '../lib/call';
 import { RealtimeProvider, useRealtime, useServerEvents } from '../lib/realtime';
@@ -111,10 +112,11 @@ function Frame({ me }: { me: MeDto }) {
   });
 
   const open = approvals.data?.length ?? 0;
+  const activeNav = NAV.find((n) => path.startsWith(n.to))?.to;
   const canCall = call.phase === 'idle' || call.phase === 'ended';
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-30 grid shrink-0 bg-ground/85 backdrop-blur-xl grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 px-4 pt-4 pb-3 sm:px-6 lg:grid-cols-[1fr_auto_1fr] lg:px-10 lg:pt-7 lg:pb-5">
+      <header className="sticky top-0 z-30 grid shrink-0 before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-ground/45 before:backdrop-blur-xl before:[mask-image:linear-gradient(to_bottom,black_65%,transparent)] grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 px-4 pt-4 pb-3 sm:px-6 lg:grid-cols-[1fr_auto_1fr] lg:px-10 lg:pt-7 lg:pb-5">
         <Link
           to="/overview"
           className="w-fit rounded-full lg:col-start-1 lg:row-start-1"
@@ -126,31 +128,23 @@ function Frame({ me }: { me: MeDto }) {
           aria-label="Main"
           className="scroll-quiet col-span-2 row-start-2 -mx-1 flex overflow-x-auto px-1 lg:col-span-1 lg:col-start-2 lg:row-start-1"
         >
-          <ul className="flex shrink-0 items-center gap-0.5 rounded-full bg-raised/80 p-1.5 shadow-raised">
+          <ul className="relative flex shrink-0 items-center gap-0.5 rounded-full bg-raised/70 p-1.5 shadow-raised backdrop-blur-xl">
+            <SlidingIndicator active={activeNav} className="rounded-full bg-white shadow-raised" />
             {NAV.map((n) => {
-              const active = path.startsWith(n.to);
+              const active = n.to === activeNav;
               return (
-                <li key={n.to}>
+                <li key={n.to} className="relative">
                   <Link
                     to={n.to}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'relative flex h-10 items-center gap-2 rounded-full px-5 text-sm transition-colors duration-150',
+                      'relative flex h-10 items-center gap-2 rounded-full px-5 text-sm transition-colors duration-200',
                       active ? 'text-ink' : 'text-ink-2 hover:text-ink',
                     )}
                   >
-                    {active && (
-                      // One white pill, named for the View Transition API, so it slides from
-                      // the old tab to the new one when the page changes.
-                      <span
-                        aria-hidden
-                        className="absolute inset-0 rounded-full bg-white shadow-raised"
-                        style={{ viewTransitionName: 'nav-pill' }}
-                      />
-                    )}
-                    <span className="relative">{n.label}</span>
+                    <span>{n.label}</span>
                     {n.to === '/approvals' && open > 0 && (
-                      <span className="num relative inline-flex h-[18px] min-w-[22px] items-center justify-center rounded-full bg-ink px-1.5 text-[10.5px] font-semibold text-white">
+                      <span className="num inline-flex h-[18px] min-w-[22px] items-center justify-center rounded-full bg-ink px-1.5 text-[10.5px] font-semibold text-white">
                         {open}
                       </span>
                     )}
@@ -262,21 +256,25 @@ function Account({ me }: { me: MeDto }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`${me.member.displayName}, account`}
-        className="flex size-11 items-center justify-center rounded-full bg-ink text-sm font-medium text-white uppercase shadow-raised transition-transform duration-150 active:scale-[0.97] sm:size-12"
+        className="rounded-full shadow-raised transition-transform duration-150 active:scale-[0.97]"
       >
-        {initials(me.member.displayName)}
+        <MemberAvatar member={me.member} className="size-11 sm:size-12" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-60">
         {/* Who is signed in: plain text, not a group label (Base UI wants those inside a group). */}
-        <div className="flex flex-col gap-0.5 px-2.5 py-2">
-          <span className="text-sm font-medium text-ink">{me.member.displayName}</span>
-          <span className="text-xs font-normal text-ink-2">
-            {me.tenant.name} · <span className="capitalize">{me.member.role}</span>
-          </span>
+        <div className="flex items-center gap-3 px-2.5 py-2">
+          <MemberAvatar member={me.member} className="size-9 text-xs" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate text-sm font-medium text-ink">{me.member.displayName}</span>
+            <span className="truncate text-xs font-normal text-ink-2">
+              {me.tenant.name} · <span className="capitalize">{me.member.role}</span>
+            </span>
+          </div>
         </div>
         <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link to="/settings/profile" />}>Profile</DropdownMenuItem>
+        <DropdownMenuItem render={<Link to="/settings/appearance" />}>Appearance</DropdownMenuItem>
         <DropdownMenuItem render={<Link to="/first-day" />}>First day setup</DropdownMenuItem>
-        <DropdownMenuItem render={<Link to="/settings" />}>Settings</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={out}>
           <LogOut />
@@ -284,6 +282,30 @@ function Account({ me }: { me: MeDto }) {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** The person's picture, or their initials on ink when they have none. */
+export function MemberAvatar({
+  member,
+  className,
+}: {
+  member: Pick<MeDto['member'], 'displayName' | 'avatar'>;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        'flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink text-sm font-medium text-white uppercase',
+        className,
+      )}
+    >
+      {member.avatar ? (
+        <img src={member.avatar} alt="" className="size-full object-cover" />
+      ) : (
+        initials(member.displayName)
+      )}
+    </span>
   );
 }
 
