@@ -21,7 +21,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -268,12 +267,13 @@ function Account({ me }: { me: MeDto }) {
         {initials(me.member.displayName)}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="flex flex-col gap-0.5 px-2.5 py-2">
+        {/* Who is signed in: plain text, not a group label (Base UI wants those inside a group). */}
+        <div className="flex flex-col gap-0.5 px-2.5 py-2">
           <span className="text-sm font-medium text-ink">{me.member.displayName}</span>
           <span className="text-xs font-normal text-ink-2">
             {me.tenant.name} · <span className="capitalize">{me.member.role}</span>
           </span>
-        </DropdownMenuLabel>
+        </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<Link to="/first-day" />}>First day setup</DropdownMenuItem>
         <DropdownMenuItem render={<Link to="/settings" />}>Settings</DropdownMenuItem>
