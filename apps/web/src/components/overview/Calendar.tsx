@@ -92,7 +92,7 @@ export function Calendar({ days, today }: { days: OverviewDay[]; today: string }
                 isToday
                   ? 'bg-ink font-medium text-white'
                   : selected === date
-                    ? 'bg-lime font-medium text-ink'
+                    ? 'bg-lime font-medium text-on-signal'
                     : active
                       ? 'bg-white text-ink shadow-raised'
                       : future

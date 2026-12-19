@@ -242,7 +242,7 @@ function EntryCard({ entry: e, onOpen }: { entry: MarketEntryDto; onOpen: () => 
       type="button"
       onClick={onOpen}
       className={cn(
-        'group flex h-full w-full flex-col gap-4 rounded-[22px] p-4 text-start shadow-[inset_0_1px_0_rgb(255_255_255/60%)] transition-[box-shadow,transform] duration-150 hover:shadow-raised active:scale-[0.99]',
+        'group flex h-full w-full flex-col gap-4 rounded-[22px] p-4 text-start shadow-[inset_0_1px_0_var(--rim)] transition-[box-shadow,transform] duration-150 hover:shadow-raised active:scale-[0.99]',
         tintOf(e.id),
       )}
     >

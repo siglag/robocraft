@@ -4,6 +4,7 @@ import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanst
 import type { ReactNode } from 'react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { appearanceScript } from '@/lib/appearance';
 import stylesheet from '../styles.css?url';
 
 // In development the stylesheet gets a new address each time the server starts, so no copy a
@@ -15,8 +16,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-      { name: 'theme-color', content: '#e7e7e4' },
-      { name: 'color-scheme', content: 'light' },
+      { name: 'theme-color', content: '#eef1f6' },
+      { name: 'color-scheme', content: 'light dark' },
       { title: 'Friday' },
       {
         name: 'description',
@@ -50,8 +51,11 @@ function Root() {
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Sets the theme before first paint, so a dark page never flashes light. */}
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant from our own code, no input */}
+        <script dangerouslySetInnerHTML={{ __html: appearanceScript }} />
         <HeadContent />
       </head>
       <body className="min-h-dvh text-sm">

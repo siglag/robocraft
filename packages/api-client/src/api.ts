@@ -31,6 +31,7 @@ import type {
   StockItemPatch,
   TalkStyleDto,
   TalkStyleInput,
+  UpdateProfileBody,
   VaultEntryDto,
   VaultEntryInput,
   VoiceSettings,
@@ -157,6 +158,7 @@ export function createApi(options: ApiOptions) {
     setVoiceSettings: (body: VoiceSettingsInput) =>
       call<VoiceSettings>('PUT', '/settings/voice', body),
     me: () => call<MeDto>('GET', '/me'),
+    updateProfile: (body: UpdateProfileBody) => call<MeDto>('PATCH', '/me', body),
     overview: () => call<OverviewDto>('GET', '/overview'),
     registerDevice: (body: RegisterDeviceBody) => call<void>('POST', '/me/devices', body),
     messages: (threadId: string) => call<MessageDto[]>('GET', `/threads/${threadId}/messages`),

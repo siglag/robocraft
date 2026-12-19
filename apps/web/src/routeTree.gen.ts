@@ -19,6 +19,17 @@ import { Route as AppMarketRouteImport } from './routes/_app/market'
 import { Route as AppOverviewRouteImport } from './routes/_app/overview'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppStockRouteImport } from './routes/_app/stock'
+import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
+import { Route as AppSettingsActivityRouteImport } from './routes/_app/settings/activity'
+import { Route as AppSettingsAppearanceRouteImport } from './routes/_app/settings/appearance'
+import { Route as AppSettingsChecksRouteImport } from './routes/_app/settings/checks'
+import { Route as AppSettingsMailboxesRouteImport } from './routes/_app/settings/mailboxes'
+import { Route as AppSettingsPermissionsRouteImport } from './routes/_app/settings/permissions'
+import { Route as AppSettingsProfileRouteImport } from './routes/_app/settings/profile'
+import { Route as AppSettingsRoutinesRouteImport } from './routes/_app/settings/routines'
+import { Route as AppSettingsTalkRouteImport } from './routes/_app/settings/talk'
+import { Route as AppSettingsVaultRouteImport } from './routes/_app/settings/vault'
+import { Route as AppSettingsVoiceRouteImport } from './routes/_app/settings/voice'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -69,6 +80,61 @@ const AppStockRoute = AppStockRouteImport.update({
   path: '/stock',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsActivityRoute = AppSettingsActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsAppearanceRoute = AppSettingsAppearanceRouteImport.update({
+  id: '/appearance',
+  path: '/appearance',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsChecksRoute = AppSettingsChecksRouteImport.update({
+  id: '/checks',
+  path: '/checks',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsMailboxesRoute = AppSettingsMailboxesRouteImport.update({
+  id: '/mailboxes',
+  path: '/mailboxes',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsPermissionsRoute = AppSettingsPermissionsRouteImport.update({
+  id: '/permissions',
+  path: '/permissions',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsProfileRoute = AppSettingsProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsRoutinesRoute = AppSettingsRoutinesRouteImport.update({
+  id: '/routines',
+  path: '/routines',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsTalkRoute = AppSettingsTalkRouteImport.update({
+  id: '/talk',
+  path: '/talk',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsVaultRoute = AppSettingsVaultRouteImport.update({
+  id: '/vault',
+  path: '/vault',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsVoiceRoute = AppSettingsVoiceRouteImport.update({
+  id: '/voice',
+  path: '/voice',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -78,8 +144,19 @@ export interface FileRoutesByFullPath {
   '/first-day': typeof AppFirstDayRoute
   '/market': typeof AppMarketRoute
   '/overview': typeof AppOverviewRoute
-  '/settings': typeof AppSettingsRoute
+  '/settings': typeof AppSettingsRouteWithChildren
   '/stock': typeof AppStockRoute
+  '/settings/activity': typeof AppSettingsActivityRoute
+  '/settings/appearance': typeof AppSettingsAppearanceRoute
+  '/settings/checks': typeof AppSettingsChecksRoute
+  '/settings/mailboxes': typeof AppSettingsMailboxesRoute
+  '/settings/permissions': typeof AppSettingsPermissionsRoute
+  '/settings/profile': typeof AppSettingsProfileRoute
+  '/settings/routines': typeof AppSettingsRoutinesRoute
+  '/settings/talk': typeof AppSettingsTalkRoute
+  '/settings/vault': typeof AppSettingsVaultRoute
+  '/settings/voice': typeof AppSettingsVoiceRoute
+  '/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -89,8 +166,18 @@ export interface FileRoutesByTo {
   '/first-day': typeof AppFirstDayRoute
   '/market': typeof AppMarketRoute
   '/overview': typeof AppOverviewRoute
-  '/settings': typeof AppSettingsRoute
   '/stock': typeof AppStockRoute
+  '/settings/activity': typeof AppSettingsActivityRoute
+  '/settings/appearance': typeof AppSettingsAppearanceRoute
+  '/settings/checks': typeof AppSettingsChecksRoute
+  '/settings/mailboxes': typeof AppSettingsMailboxesRoute
+  '/settings/permissions': typeof AppSettingsPermissionsRoute
+  '/settings/profile': typeof AppSettingsProfileRoute
+  '/settings/routines': typeof AppSettingsRoutinesRoute
+  '/settings/talk': typeof AppSettingsTalkRoute
+  '/settings/vault': typeof AppSettingsVaultRoute
+  '/settings/voice': typeof AppSettingsVoiceRoute
+  '/settings': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -102,8 +189,19 @@ export interface FileRoutesById {
   '/_app/first-day': typeof AppFirstDayRoute
   '/_app/market': typeof AppMarketRoute
   '/_app/overview': typeof AppOverviewRoute
-  '/_app/settings': typeof AppSettingsRoute
+  '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/stock': typeof AppStockRoute
+  '/_app/settings/activity': typeof AppSettingsActivityRoute
+  '/_app/settings/appearance': typeof AppSettingsAppearanceRoute
+  '/_app/settings/checks': typeof AppSettingsChecksRoute
+  '/_app/settings/mailboxes': typeof AppSettingsMailboxesRoute
+  '/_app/settings/permissions': typeof AppSettingsPermissionsRoute
+  '/_app/settings/profile': typeof AppSettingsProfileRoute
+  '/_app/settings/routines': typeof AppSettingsRoutinesRoute
+  '/_app/settings/talk': typeof AppSettingsTalkRoute
+  '/_app/settings/vault': typeof AppSettingsVaultRoute
+  '/_app/settings/voice': typeof AppSettingsVoiceRoute
+  '/_app/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -117,6 +215,17 @@ export interface FileRouteTypes {
     | '/overview'
     | '/settings'
     | '/stock'
+    | '/settings/activity'
+    | '/settings/appearance'
+    | '/settings/checks'
+    | '/settings/mailboxes'
+    | '/settings/permissions'
+    | '/settings/profile'
+    | '/settings/routines'
+    | '/settings/talk'
+    | '/settings/vault'
+    | '/settings/voice'
+    | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -126,8 +235,18 @@ export interface FileRouteTypes {
     | '/first-day'
     | '/market'
     | '/overview'
-    | '/settings'
     | '/stock'
+    | '/settings/activity'
+    | '/settings/appearance'
+    | '/settings/checks'
+    | '/settings/mailboxes'
+    | '/settings/permissions'
+    | '/settings/profile'
+    | '/settings/routines'
+    | '/settings/talk'
+    | '/settings/vault'
+    | '/settings/voice'
+    | '/settings'
   id:
     | '__root__'
     | '/'
@@ -140,6 +259,17 @@ export interface FileRouteTypes {
     | '/_app/overview'
     | '/_app/settings'
     | '/_app/stock'
+    | '/_app/settings/activity'
+    | '/_app/settings/appearance'
+    | '/_app/settings/checks'
+    | '/_app/settings/mailboxes'
+    | '/_app/settings/permissions'
+    | '/_app/settings/profile'
+    | '/_app/settings/routines'
+    | '/_app/settings/talk'
+    | '/_app/settings/vault'
+    | '/_app/settings/voice'
+    | '/_app/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -220,8 +350,117 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStockRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/': {
+      id: '/_app/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AppSettingsIndexRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/activity': {
+      id: '/_app/settings/activity'
+      path: '/activity'
+      fullPath: '/settings/activity'
+      preLoaderRoute: typeof AppSettingsActivityRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/appearance': {
+      id: '/_app/settings/appearance'
+      path: '/appearance'
+      fullPath: '/settings/appearance'
+      preLoaderRoute: typeof AppSettingsAppearanceRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/checks': {
+      id: '/_app/settings/checks'
+      path: '/checks'
+      fullPath: '/settings/checks'
+      preLoaderRoute: typeof AppSettingsChecksRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/mailboxes': {
+      id: '/_app/settings/mailboxes'
+      path: '/mailboxes'
+      fullPath: '/settings/mailboxes'
+      preLoaderRoute: typeof AppSettingsMailboxesRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/permissions': {
+      id: '/_app/settings/permissions'
+      path: '/permissions'
+      fullPath: '/settings/permissions'
+      preLoaderRoute: typeof AppSettingsPermissionsRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/profile': {
+      id: '/_app/settings/profile'
+      path: '/profile'
+      fullPath: '/settings/profile'
+      preLoaderRoute: typeof AppSettingsProfileRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/routines': {
+      id: '/_app/settings/routines'
+      path: '/routines'
+      fullPath: '/settings/routines'
+      preLoaderRoute: typeof AppSettingsRoutinesRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/talk': {
+      id: '/_app/settings/talk'
+      path: '/talk'
+      fullPath: '/settings/talk'
+      preLoaderRoute: typeof AppSettingsTalkRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/vault': {
+      id: '/_app/settings/vault'
+      path: '/vault'
+      fullPath: '/settings/vault'
+      preLoaderRoute: typeof AppSettingsVaultRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/voice': {
+      id: '/_app/settings/voice'
+      path: '/voice'
+      fullPath: '/settings/voice'
+      preLoaderRoute: typeof AppSettingsVoiceRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
   }
 }
+
+interface AppSettingsRouteChildren {
+  AppSettingsActivityRoute: typeof AppSettingsActivityRoute
+  AppSettingsAppearanceRoute: typeof AppSettingsAppearanceRoute
+  AppSettingsChecksRoute: typeof AppSettingsChecksRoute
+  AppSettingsMailboxesRoute: typeof AppSettingsMailboxesRoute
+  AppSettingsPermissionsRoute: typeof AppSettingsPermissionsRoute
+  AppSettingsProfileRoute: typeof AppSettingsProfileRoute
+  AppSettingsRoutinesRoute: typeof AppSettingsRoutinesRoute
+  AppSettingsTalkRoute: typeof AppSettingsTalkRoute
+  AppSettingsVaultRoute: typeof AppSettingsVaultRoute
+  AppSettingsVoiceRoute: typeof AppSettingsVoiceRoute
+  AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+}
+
+const AppSettingsRouteChildren: AppSettingsRouteChildren = {
+  AppSettingsActivityRoute: AppSettingsActivityRoute,
+  AppSettingsAppearanceRoute: AppSettingsAppearanceRoute,
+  AppSettingsChecksRoute: AppSettingsChecksRoute,
+  AppSettingsMailboxesRoute: AppSettingsMailboxesRoute,
+  AppSettingsPermissionsRoute: AppSettingsPermissionsRoute,
+  AppSettingsProfileRoute: AppSettingsProfileRoute,
+  AppSettingsRoutinesRoute: AppSettingsRoutinesRoute,
+  AppSettingsTalkRoute: AppSettingsTalkRoute,
+  AppSettingsVaultRoute: AppSettingsVaultRoute,
+  AppSettingsVoiceRoute: AppSettingsVoiceRoute,
+  AppSettingsIndexRoute: AppSettingsIndexRoute,
+}
+
+const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
+  AppSettingsRouteChildren,
+)
 
 interface AppRouteChildren {
   AppApprovalsRoute: typeof AppApprovalsRoute
@@ -229,7 +468,7 @@ interface AppRouteChildren {
   AppFirstDayRoute: typeof AppFirstDayRoute
   AppMarketRoute: typeof AppMarketRoute
   AppOverviewRoute: typeof AppOverviewRoute
-  AppSettingsRoute: typeof AppSettingsRoute
+  AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppStockRoute: typeof AppStockRoute
 }
 
@@ -239,7 +478,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppFirstDayRoute: AppFirstDayRoute,
   AppMarketRoute: AppMarketRoute,
   AppOverviewRoute: AppOverviewRoute,
-  AppSettingsRoute: AppSettingsRoute,
+  AppSettingsRoute: AppSettingsRouteWithChildren,
   AppStockRoute: AppStockRoute,
 }
 

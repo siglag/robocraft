@@ -289,7 +289,7 @@ function Row({
   return (
     <article
       className={cn(
-        'flex flex-col gap-3 rounded-[22px] p-4 shadow-[inset_0_1px_0_rgb(255_255_255/60%)]',
+        'flex flex-col gap-3 rounded-[22px] p-4 shadow-[inset_0_1px_0_var(--rim)]',
         open ? tintOf(a.id) : 'bg-raised/80',
       )}
     >
@@ -331,7 +331,7 @@ function Row({
 function Outcome({ state, message }: { state: ApprovalDto['state']; message: boolean }) {
   if (state === 'Approved')
     return (
-      <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-teal px-3 text-xs font-medium text-ink">
+      <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-teal px-3 text-xs font-medium text-on-signal">
         <Check weight="bold" className="size-3" aria-hidden />
         {message ? 'Sent' : 'Done'}
       </span>

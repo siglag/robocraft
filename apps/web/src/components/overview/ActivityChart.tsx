@@ -188,7 +188,7 @@ export function ActivityChart({ hours, days }: { hours: OverviewHour[]; days: Ov
                 patternUnits="userSpaceOnUse"
                 patternTransform="rotate(-45)"
               >
-                <line x1="0" y1="0" x2="0" y2="6" stroke="rgb(30 30 20 / 12%)" strokeWidth="1" />
+                <line x1="0" y1="0" x2="0" y2="6" stroke="var(--input)" strokeWidth="1" />
               </pattern>
             </defs>
             {bands.map(([a, b]) => (
@@ -208,7 +208,7 @@ export function ActivityChart({ hours, days }: { hours: OverviewHour[]; days: Ov
                   x2={width - PAD.right}
                   y1={y(t)}
                   y2={y(t)}
-                  stroke="rgb(30 30 20 / 9%)"
+                  stroke="var(--hairline)"
                   strokeDasharray="3 5"
                 />
                 <text x={0} y={y(t)} dy="0.32em" className="fill-ink-3 text-[11px] tabular-nums">
@@ -255,7 +255,7 @@ export function ActivityChart({ hours, days }: { hours: OverviewHour[]; days: Ov
                   cy={y(pick.done)}
                   r="5"
                   fill="var(--teal)"
-                  stroke="white"
+                  stroke="var(--white)"
                   strokeWidth="2"
                 />
               </g>
