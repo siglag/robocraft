@@ -1,16 +1,13 @@
 import type { ApprovalDto } from '@friday/contracts';
 import {
   CheckIcon as Check,
-  ArrowsOutSimpleIcon as Expand,
   ArrowUpRightIcon as Open,
   MagnifyingGlassIcon as Search,
-  SparkleIcon as Sparkle,
   XIcon as X,
 } from '@phosphor-icons/react';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { startTransition, useDeferredValue, useState, ViewTransition } from 'react';
-import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { ago, family } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -27,15 +24,21 @@ const CLOSED = new Set(['Approved', 'Rejected', 'Expired']);
 const signed = (a: ApprovalDto) =>
   a.riskTier === 'T2_FINANCIAL' || a.riskTier === 'T3_LEGAL_IRREVERSIBLE';
 /** Who it's for and what Friday wrote, from the action's fields; the summary when there are none. */
-function parts(a: ApprovalDto): { to: string | undefined; body: string } {
+function parts(a: ApprovalDto): {
+  to: string | undefined;
+  subject: string | undefined;
+  body: string;
+} {
   const details = a.details ?? [];
   const to = details.find((d) =>
     /^(to|recipient|chat|contact|phone|email|name)$/i.test(d.label),
   )?.value;
+  const subject = details.find((d) => /^subject$/i.test(d.label))?.value;
   const body =
-    details.find((d) => /^(text|message|body|content|caption|subject)$/i.test(d.label))?.value ??
+    details.find((d) => /^(text|message|body|content|caption)$/i.test(d.label))?.value ??
+    subject ??
     a.summary;
-  return { to, body };
+  return { to, subject: subject === body ? undefined : subject, body };
 }
 
 /** How many decided items stay in the queue under the waiting ones. */
@@ -43,9 +46,9 @@ const RECENT = 4;
 const EMPTY: ApprovalDto[] = [];
 
 /**
- * "Waiting on you": what Friday needs a yes for, newest first, then the last few decided. The
- * first waiting item is open with what Friday drafted and one black button; decided items leave
- * the list while the rest close the gap, and come back at the end with how it went (DESIGN.md).
+ * "Waiting on you": what Friday needs a yes for, newest first, then the last few decided. Each
+ * waiting item is a notched tile with its yes button in the corner; decided items leave the list
+ * while the rest close the gap, and come back at the end with how it went (DESIGN.md).
  */
 export function Queue() {
   const queryClient = useQueryClient();
@@ -102,7 +105,6 @@ export function Queue() {
     .filter((a) => CLOSED.has(a.state) && matches(a))
     .slice(0, filter === 'done' ? 30 : RECENT);
   const shown = filter === 'waiting' ? waiting : filter === 'done' ? done : [...waiting, ...done];
-  const focused = focus ?? waiting[0]?.id ?? null;
 
   return (
     <section aria-labelledby="queue-title" className="flex min-h-0 flex-col gap-4">
@@ -165,20 +167,17 @@ export function Queue() {
               exit="queue-exit"
             >
               <li>
-                {open && a.id === focused ? (
-                  <Drafted
+                {open ? (
+                  <Tile
                     a={a}
+                    expanded={a.id === focus}
                     flash={flash[a.id]}
                     busy={decide.isPending && decide.variables?.id === a.id}
+                    onToggle={() => startTransition(() => setFocus(a.id === focus ? null : a.id))}
                     onDecide={(d) => decide.mutate({ id: a.id, d, flash: d === 'approve' })}
                   />
                 ) : (
-                  <Row
-                    a={a}
-                    open={open}
-                    onExpand={() => startTransition(() => setFocus(a.id))}
-                    onReject={() => decide.mutate({ id: a.id, d: 'reject' })}
-                  />
+                  <DoneRow a={a} />
                 )}
               </li>
             </ViewTransition>
@@ -194,205 +193,181 @@ export function Queue() {
   );
 }
 
-/** The open item: who it's for, what Friday drafted, and the one button. */
-function Drafted({
+/*
+ * The cut-out: a circle of radius 27px centred 24px in from the top-right corner, masked out of
+ * the tile. The 44px yes button sits in it with a 5px ring of background around it.
+ */
+const NOTCH =
+  '[mask-image:radial-gradient(circle_27px_at_calc(100%-24px)_24px,transparent_26.5px,#000_27px)]';
+
+/**
+ * A waiting item: a tinted tile with the yes button nested in its notched corner, the age large,
+ * two lines of what Friday drafted. Tap the tile to read all of it and to say no.
+ */
+function Tile({
   a,
+  expanded,
   flash,
   busy,
+  onToggle,
   onDecide,
 }: {
   a: ApprovalDto;
+  expanded: boolean;
   flash: 'Approved' | 'Rejected' | undefined;
   busy: boolean;
+  onToggle: () => void;
   onDecide: (d: 'approve' | 'reject') => void;
 }) {
   const f = family(a.toolId);
-  const { to, body } = parts(a);
+  const { to, subject, body } = parts(a);
   const message = a.riskTier === 'T1_MESSAGE';
-  const done = flash === 'Approved';
-
+  const approved = flash === 'Approved';
+  const yes = message ? 'Approve and send' : 'Approve';
   return (
-    <article className="raised flex flex-col gap-4 rounded-[22px] p-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar icon={f.icon} label={f.label} />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{to ?? f.label}</p>
-            <p className="truncate text-xs text-ink-2">
-              {f.label} · {ago(a.createdAt)}
-            </p>
+    <article className="relative">
+      <div
+        className={cn(
+          'flex flex-col gap-3 rounded-[26px] p-4 pe-5 transition-colors duration-200',
+          NOTCH,
+          approved ? 'bg-teal-soft' : flash === 'Rejected' ? 'bg-well' : tintOf(a.id),
+        )}
+      >
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          className="flex flex-col gap-3 text-start"
+        >
+          <span className="flex items-center gap-2.5 pe-12">
+            <span
+              title={f.label}
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/80 text-ink"
+            >
+              <f.icon className="size-[17px]" aria-hidden />
+            </span>
+            <span className="min-w-0 truncate text-sm font-medium">{to ?? f.label}</span>
+          </span>
+          <span className="flex items-end justify-between gap-3">
+            <span
+              dir="auto"
+              className={cn(
+                'min-w-0 text-[13px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]',
+                !expanded && 'line-clamp-2',
+              )}
+            >
+              {subject && <span className="block font-medium text-ink">{subject}</span>}
+              {body}
+            </span>
+            {a.amount !== null && a.amount !== undefined ? (
+              <span className="num shrink-0 text-[26px] leading-none">
+                {Math.round(a.amount)}
+                <span className="ms-1 text-xs text-ink-2">{a.currency}</span>
+              </span>
+            ) : (
+              <span
+                className="num shrink-0 text-[26px] leading-none"
+                title={new Date(a.createdAt).toLocaleString()}
+              >
+                {ago(a.createdAt)}
+              </span>
+            )}
+          </span>
+        </button>
+        {/* Unfolds by measured height (grid rows 0fr → 1fr); closed, it is out of reach too. */}
+        <div
+          className={cn(
+            'grid transition-[grid-template-rows,opacity] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+            expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+          )}
+        >
+          <div className="min-h-0 overflow-hidden" inert={!expanded}>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => onDecide('reject')}
+                disabled={busy || !!flash}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/70 px-3 text-xs text-ink-2 transition-colors duration-150 hover:bg-white hover:text-ink disabled:opacity-50"
+              >
+                <X className="size-3.5" aria-hidden />
+                Not this one
+              </button>
+              <Link
+                to="/approvals"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs text-ink-2 transition-colors duration-150 hover:bg-white/70 hover:text-ink"
+              >
+                <Open className="size-3.5" aria-hidden />
+                All details
+              </Link>
+            </div>
           </div>
         </div>
-        <div className="flex shrink-0 gap-1.5">
-          <IconButton label="Open in Approvals" to="/approvals">
-            <Open />
-          </IconButton>
-          <IconButton label="Reject" onClick={() => onDecide('reject')} disabled={busy || !!flash}>
-            <X />
-          </IconButton>
-        </div>
-      </div>
-      <div className="rounded-[18px] bg-white p-4 shadow-raised">
-        <p className="flex items-center gap-1.5 text-[13px] font-medium text-teal-text">
-          <Sparkle weight="fill" className="size-3.5" aria-hidden />
-          Drafted by Friday
-        </p>
-        <p className="mt-2 line-clamp-4 text-[13px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
-          {body}
-        </p>
       </div>
       {signed(a) ? (
-        <Button size="lg" nativeButton={false} render={<Link to="/approvals" />} className="w-full">
-          Review and sign
-        </Button>
+        <Link
+          to="/approvals"
+          aria-label="Review and sign"
+          title="Review and sign"
+          className="absolute top-[2px] right-[2px] flex size-11 items-center justify-center rounded-full bg-ink text-white transition-transform duration-150 active:scale-[0.94]"
+        >
+          <Open className="size-[18px]" aria-hidden />
+        </Link>
       ) : (
-        <Button
-          size="lg"
-          variant={done ? 'success' : flash === 'Rejected' ? 'destructive' : 'default'}
-          className="relative w-full overflow-hidden"
-          disabled={busy || !!flash}
+        <button
+          type="button"
+          aria-label={approved ? (message ? 'Sent' : 'Approved') : busy ? 'Working' : yes}
+          title={yes}
           aria-live="polite"
           onClick={() => onDecide('approve')}
-        >
-          {flash ? (
-            <span key={flash} className="inline-flex animate-pop items-center gap-1.5">
-              {done && <Check weight="bold" aria-hidden />}
-              {done ? (message ? 'Sent' : 'Approved') : 'Rejected'}
-            </span>
-          ) : busy ? (
-            'Working…'
-          ) : message ? (
-            'Approve and send'
-          ) : (
-            'Approve'
+          disabled={busy || !!flash}
+          className={cn(
+            'absolute top-[2px] right-[2px] flex size-11 items-center justify-center rounded-full transition-[background-color,transform] duration-200 active:scale-[0.94] disabled:cursor-default',
+            approved ? 'bg-teal text-on-signal' : 'bg-ink text-white',
+            busy && !flash && 'opacity-70',
           )}
-        </Button>
+        >
+          <Check
+            weight="bold"
+            className={cn('size-[18px]', approved && 'animate-pop')}
+            key={approved ? 'done' : 'idle'}
+            aria-hidden
+          />
+        </button>
       )}
     </article>
   );
 }
 
-/** A waiting or decided item, closed: tinted, with its age or how it went on the right. */
-function Row({
-  a,
-  open,
-  onExpand,
-  onReject,
-}: {
-  a: ApprovalDto;
-  open: boolean;
-  onExpand: () => void;
-  onReject: () => void;
-}) {
+/** A decided item, quiet: what it was for and how it went. */
+function DoneRow({ a }: { a: ApprovalDto }) {
   const f = family(a.toolId);
-  const { to, body } = parts(a);
+  const { to } = parts(a);
+  const ok = a.state === 'Approved';
+  const word = ok
+    ? a.outcome && a.outcome !== 'Done'
+      ? 'Failed'
+      : a.riskTier === 'T1_MESSAGE'
+        ? 'Sent'
+        : 'Done'
+    : a.state;
   return (
-    <article
-      className={cn(
-        'flex flex-col gap-3 rounded-[22px] p-4 shadow-[inset_0_1px_0_var(--rim)]',
-        open ? tintOf(a.id) : 'bg-raised/80',
-      )}
+    <div
+      className="flex items-center gap-3 rounded-[20px] bg-raised/70 px-3 py-2.5"
+      title={a.outcome ?? undefined}
     >
-      <div className="flex items-center justify-between">
-        <Avatar icon={f.icon} label={f.label} />
-        {open && (
-          <div className="flex gap-1.5">
-            <IconButton label="Reject" onClick={onReject}>
-              <X />
-            </IconButton>
-            <IconButton label="Show what Friday drafted" onClick={onExpand}>
-              <Expand />
-            </IconButton>
-          </div>
+      <f.icon className="size-4 shrink-0 text-ink-3" aria-hidden />
+      <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2">{to ?? f.label}</span>
+      <span
+        className={cn(
+          'inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium',
+          word === 'Sent' || word === 'Done' ? 'bg-teal text-on-signal' : 'bg-well text-ink-2',
         )}
-      </div>
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm leading-snug font-medium">{to ?? f.label}</p>
-          <p className="mt-0.5 truncate text-xs text-ink-2" title={body}>
-            {!open && a.outcome && a.outcome !== 'Done' ? a.outcome : body}
-          </p>
-        </div>
-        {open ? (
-          <span
-            className="num shrink-0 text-xl text-ink"
-            title={new Date(a.createdAt).toLocaleString()}
-          >
-            {ago(a.createdAt)}
-          </span>
-        ) : (
-          <Outcome state={a.state} message={a.riskTier === 'T1_MESSAGE'} />
-        )}
-      </div>
-    </article>
-  );
-}
-
-function Outcome({ state, message }: { state: ApprovalDto['state']; message: boolean }) {
-  if (state === 'Approved')
-    return (
-      <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-teal px-3 text-xs font-medium text-on-signal">
-        <Check weight="bold" className="size-3" aria-hidden />
-        {message ? 'Sent' : 'Done'}
-      </span>
-    );
-  return (
-    <span className="inline-flex h-7 shrink-0 items-center rounded-full bg-well px-3 text-xs text-ink-2">
-      {state === 'Rejected' ? 'Rejected' : 'Expired'}
-    </span>
-  );
-}
-
-function Avatar({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
-  return (
-    <span
-      title={label}
-      className="flex size-10 items-center justify-center rounded-full bg-white text-ink shadow-raised"
-    >
-      <Icon className="size-[18px]" aria-hidden />
-    </span>
-  );
-}
-
-function IconButton({
-  label,
-  to,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string;
-  to?: '/approvals';
-  onClick?: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-}) {
-  const className = 'size-9 bg-white/70 text-ink-2 hover:bg-white hover:text-ink [&_svg]:size-4';
-  if (to)
-    return (
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className={className}
-        aria-label={label}
-        title={label}
-        nativeButton={false}
-        render={<Link to={to} />}
       >
-        {children}
-      </Button>
-    );
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      className={className}
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={disabled}
-    >
-      {children}
-    </Button>
+        {(word === 'Sent' || word === 'Done') && (
+          <Check weight="bold" className="size-3" aria-hidden />
+        )}
+        {word}
+      </span>
+    </div>
   );
 }

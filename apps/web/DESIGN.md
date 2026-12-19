@@ -108,11 +108,12 @@ is ink, never white.
   - Hatched vertical bands (45° 1px stripes at 7% ink) mark periods.
   - Dashed horizontal grid, axis labels in `--ink-3`.
   - Hovering or focusing shows a teal vertical guide, a dot on the teal line and a `--raised` card with the hero value (`+24.96%`) and a one-line caption.
-- **Queue card**:
-  - Radius 22px, padding 16px. Row 1: a 40px avatar, then two 36px circular icon buttons on the right.
-  - Row 2: the name (14px/500) with a caption under it, and a number on the right (20px/400).
-  - The focused card is `--raised` and shows a "Drafted by …" message in a white inner card (sparkle icon, teal label), then the black primary.
-  - A finished item shows a small teal "✓ Sent" pill where the number was.
+- **Queue card** ("notched" tile, chosen from three prototypes):
+  - A tinted tile, radius 26px, padding 16px. A round notch is cut out of its top-right corner (a 27px circle masked out, centred 24px in), and the black 44px yes button sits in it with a 5px ring of background around it: the action is part of the card's outline.
+  - Row 1: a 36px white icon chip and who it's for (14px/500). Row 2: two lines of what Friday drafted (13px, `--ink-2`) and the age on the right (26px/400). Payments show the amount instead of the age, and their corner button is an arrow to sign on the Approvals page.
+  - Tapping the tile unfolds the full draft by measured height (grid rows 0fr → 1fr, 220ms ease-out) with "Not this one" and "All details"; closed, that part is `inert`.
+  - On yes the button turns teal with a popped check and the tile goes teal-soft for a beat, then leaves the list.
+  - A finished item is a quiet one-line row: icon, who, and a "✓ Sent" (teal) or "Rejected" pill.
 - **Stacked report cards**: three white cards stacked with offsets. The front card is a list item (title, caption, kebab); the cards behind it peek with a teal number.
 
 ## Motion
