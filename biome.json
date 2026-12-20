@@ -48,6 +48,16 @@
       }
     },
     {
+      "includes": ["apps/cashier/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noReactNativeRawText": { "level": "error", "options": { "skip": ["T"] } }
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/web/src/components/ui/**"],
       "linter": {
         "rules": {
