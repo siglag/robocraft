@@ -20,6 +20,8 @@ import { CallsService } from './calls/calls.service.js';
 import { VoiceSamplesController } from './calls/voice-samples.controller.js';
 import { VoiceSettingsController } from './calls/voice-settings.controller.js';
 import { VoiceSettingsService } from './calls/voice-settings.service.js';
+import { ConnectionsController } from './connections/connections.controller.js';
+import { ConnectionsService } from './connections/connections.service.js';
 import { ChatHandler } from './conversation/chat.handler.js';
 import { ChatTurnsController } from './conversation/chat-turns.controller.js';
 import { ChatTurns } from './conversation/chat-turns.js';
@@ -50,6 +52,8 @@ import { OverviewService } from './overview/overview.service.js';
 import { PolicyController } from './policy/policy.controller.js';
 import { PolicyRepository } from './policy/policy.repository.js';
 import { PolicyService } from './policy/policy.service.js';
+import { SkillsController } from './skills/skills.controller.js';
+import { SkillsService } from './skills/skills.service.js';
 import { AccountsController } from './tenancy/accounts.controller.js';
 import { AccountsService } from './tenancy/accounts.service.js';
 import { AuthGuard, AuthService, TenantScopeInterceptor } from './tenancy/auth.guard.js';
@@ -206,6 +210,20 @@ export class MemoryModule {}
 export class VaultModule {}
 
 @Module({
+  imports: [TenancyModule, AuditModule],
+  controllers: [SkillsController],
+  providers: [SkillsService],
+})
+export class SkillsModule {}
+
+@Module({
+  imports: [TenancyModule, AuditModule],
+  controllers: [ConnectionsController],
+  providers: [ConnectionsService],
+})
+export class ConnectionsModule {}
+
+@Module({
   imports: [TenancyModule, AuditModule, ConversationModule],
   controllers: [AccountController],
 })
@@ -236,6 +254,8 @@ export const FEATURE_MODULES = [
   MarketModule,
   MailboxesModule,
   VaultModule,
+  SkillsModule,
+  ConnectionsModule,
   AccountModule,
   OverviewModule,
 ];
