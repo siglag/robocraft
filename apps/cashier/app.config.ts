@@ -3,9 +3,9 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 /** The shop's self-serve till, for a tablet on the counter. Android only. */
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: 'Till',
-  slug: 'till',
-  scheme: 'till',
+  name: 'Corner',
+  slug: 'corner',
+  scheme: 'corner',
   version: '0.1.0',
   // Landscape on the counter, but it works upright too.
   orientation: 'default',
@@ -14,7 +14,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: './assets/icon.png',
   platforms: ['android', 'web'],
   android: {
-    package: 'com.siglag.till',
+    package: 'com.siglag.corner',
     versionCode: 1,
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-foreground.png',
