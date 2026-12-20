@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { type Href, router } from 'expo-router';
 import {
+  BookOpenTextIcon,
   CalendarCheckIcon,
   ChatTeardropTextIcon,
   CreditCardIcon,
@@ -9,6 +10,7 @@ import {
   SignOutIcon as LogOut,
   MicrophoneIcon,
   PaletteIcon,
+  PlugsConnectedIcon,
   ShieldCheckIcon,
   UserIcon,
 } from 'phosphor-react-native';
@@ -39,6 +41,7 @@ const GROUPS: {
       { href: '/prefs/talk', title: 'How it talks', icon: ChatTeardropTextIcon },
       { href: '/prefs/voice', title: 'Voice on calls', icon: MicrophoneIcon },
       { href: '/prefs/checks', title: 'Checks', icon: CalendarCheckIcon },
+      { href: '/prefs/skills', title: 'Skills', icon: BookOpenTextIcon },
     ],
   },
   {
@@ -47,6 +50,7 @@ const GROUPS: {
       { href: '/prefs/permissions', title: 'What it may do', icon: ShieldCheckIcon },
       { href: '/prefs/vault', title: 'Cards and logins', icon: CreditCardIcon },
       { href: '/prefs/mailboxes', title: 'Mailboxes', icon: EnvelopeSimpleIcon },
+      { href: '/prefs/connections', title: 'Connections', icon: PlugsConnectedIcon },
     ],
   },
 ];

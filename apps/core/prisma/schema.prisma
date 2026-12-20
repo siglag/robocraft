@@ -510,3 +510,36 @@ model TalkStyle {
   @@unique([tenantId, memberId])
   @@map("talk_style")
 }
+
+/// How-tos the owner gives Friday (contracts/skills.ts). Friday sees each description and reads
+/// the body when a task needs it.
+model Skill {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String
+  description String
+  body        String
+  sourceUrl   String?  @map("source_url")
+  enabled     Boolean  @default(true)
+  createdBy   String?  @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([tenantId, name])
+  @@map("skill")
+}
+
+/// Other systems Friday uses through their API. The key is sealed like the vault's secrets.
+model Connection {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  name       String
+  baseUrl    String    @map("base_url")
+  via        String // pairing | manual
+  sealed     String
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([tenantId, name])
+  @@map("connection")
+}

@@ -23,10 +23,12 @@ import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/ind
 import { Route as AppSettingsActivityRouteImport } from './routes/_app/settings/activity'
 import { Route as AppSettingsAppearanceRouteImport } from './routes/_app/settings/appearance'
 import { Route as AppSettingsChecksRouteImport } from './routes/_app/settings/checks'
+import { Route as AppSettingsConnectionsRouteImport } from './routes/_app/settings/connections'
 import { Route as AppSettingsMailboxesRouteImport } from './routes/_app/settings/mailboxes'
 import { Route as AppSettingsPermissionsRouteImport } from './routes/_app/settings/permissions'
 import { Route as AppSettingsProfileRouteImport } from './routes/_app/settings/profile'
 import { Route as AppSettingsRoutinesRouteImport } from './routes/_app/settings/routines'
+import { Route as AppSettingsSkillsRouteImport } from './routes/_app/settings/skills'
 import { Route as AppSettingsTalkRouteImport } from './routes/_app/settings/talk'
 import { Route as AppSettingsVaultRouteImport } from './routes/_app/settings/vault'
 import { Route as AppSettingsVoiceRouteImport } from './routes/_app/settings/voice'
@@ -100,6 +102,11 @@ const AppSettingsChecksRoute = AppSettingsChecksRouteImport.update({
   path: '/checks',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsConnectionsRoute = AppSettingsConnectionsRouteImport.update({
+  id: '/connections',
+  path: '/connections',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsMailboxesRoute = AppSettingsMailboxesRouteImport.update({
   id: '/mailboxes',
   path: '/mailboxes',
@@ -118,6 +125,11 @@ const AppSettingsProfileRoute = AppSettingsProfileRouteImport.update({
 const AppSettingsRoutinesRoute = AppSettingsRoutinesRouteImport.update({
   id: '/routines',
   path: '/routines',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsSkillsRoute = AppSettingsSkillsRouteImport.update({
+  id: '/skills',
+  path: '/skills',
   getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppSettingsTalkRoute = AppSettingsTalkRouteImport.update({
@@ -149,10 +161,12 @@ export interface FileRoutesByFullPath {
   '/settings/activity': typeof AppSettingsActivityRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
   '/settings/checks': typeof AppSettingsChecksRoute
+  '/settings/connections': typeof AppSettingsConnectionsRoute
   '/settings/mailboxes': typeof AppSettingsMailboxesRoute
   '/settings/permissions': typeof AppSettingsPermissionsRoute
   '/settings/profile': typeof AppSettingsProfileRoute
   '/settings/routines': typeof AppSettingsRoutinesRoute
+  '/settings/skills': typeof AppSettingsSkillsRoute
   '/settings/talk': typeof AppSettingsTalkRoute
   '/settings/vault': typeof AppSettingsVaultRoute
   '/settings/voice': typeof AppSettingsVoiceRoute
@@ -170,10 +184,12 @@ export interface FileRoutesByTo {
   '/settings/activity': typeof AppSettingsActivityRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
   '/settings/checks': typeof AppSettingsChecksRoute
+  '/settings/connections': typeof AppSettingsConnectionsRoute
   '/settings/mailboxes': typeof AppSettingsMailboxesRoute
   '/settings/permissions': typeof AppSettingsPermissionsRoute
   '/settings/profile': typeof AppSettingsProfileRoute
   '/settings/routines': typeof AppSettingsRoutinesRoute
+  '/settings/skills': typeof AppSettingsSkillsRoute
   '/settings/talk': typeof AppSettingsTalkRoute
   '/settings/vault': typeof AppSettingsVaultRoute
   '/settings/voice': typeof AppSettingsVoiceRoute
@@ -194,10 +210,12 @@ export interface FileRoutesById {
   '/_app/settings/activity': typeof AppSettingsActivityRoute
   '/_app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/_app/settings/checks': typeof AppSettingsChecksRoute
+  '/_app/settings/connections': typeof AppSettingsConnectionsRoute
   '/_app/settings/mailboxes': typeof AppSettingsMailboxesRoute
   '/_app/settings/permissions': typeof AppSettingsPermissionsRoute
   '/_app/settings/profile': typeof AppSettingsProfileRoute
   '/_app/settings/routines': typeof AppSettingsRoutinesRoute
+  '/_app/settings/skills': typeof AppSettingsSkillsRoute
   '/_app/settings/talk': typeof AppSettingsTalkRoute
   '/_app/settings/vault': typeof AppSettingsVaultRoute
   '/_app/settings/voice': typeof AppSettingsVoiceRoute
@@ -218,10 +236,12 @@ export interface FileRouteTypes {
     | '/settings/activity'
     | '/settings/appearance'
     | '/settings/checks'
+    | '/settings/connections'
     | '/settings/mailboxes'
     | '/settings/permissions'
     | '/settings/profile'
     | '/settings/routines'
+    | '/settings/skills'
     | '/settings/talk'
     | '/settings/vault'
     | '/settings/voice'
@@ -239,10 +259,12 @@ export interface FileRouteTypes {
     | '/settings/activity'
     | '/settings/appearance'
     | '/settings/checks'
+    | '/settings/connections'
     | '/settings/mailboxes'
     | '/settings/permissions'
     | '/settings/profile'
     | '/settings/routines'
+    | '/settings/skills'
     | '/settings/talk'
     | '/settings/vault'
     | '/settings/voice'
@@ -262,10 +284,12 @@ export interface FileRouteTypes {
     | '/_app/settings/activity'
     | '/_app/settings/appearance'
     | '/_app/settings/checks'
+    | '/_app/settings/connections'
     | '/_app/settings/mailboxes'
     | '/_app/settings/permissions'
     | '/_app/settings/profile'
     | '/_app/settings/routines'
+    | '/_app/settings/skills'
     | '/_app/settings/talk'
     | '/_app/settings/vault'
     | '/_app/settings/voice'
@@ -378,6 +402,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsChecksRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/settings/connections': {
+      id: '/_app/settings/connections'
+      path: '/connections'
+      fullPath: '/settings/connections'
+      preLoaderRoute: typeof AppSettingsConnectionsRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/settings/mailboxes': {
       id: '/_app/settings/mailboxes'
       path: '/mailboxes'
@@ -404,6 +435,13 @@ declare module '@tanstack/react-router' {
       path: '/routines'
       fullPath: '/settings/routines'
       preLoaderRoute: typeof AppSettingsRoutinesRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/skills': {
+      id: '/_app/settings/skills'
+      path: '/skills'
+      fullPath: '/settings/skills'
+      preLoaderRoute: typeof AppSettingsSkillsRouteImport
       parentRoute: typeof AppSettingsRoute
     }
     '/_app/settings/talk': {
@@ -434,10 +472,12 @@ interface AppSettingsRouteChildren {
   AppSettingsActivityRoute: typeof AppSettingsActivityRoute
   AppSettingsAppearanceRoute: typeof AppSettingsAppearanceRoute
   AppSettingsChecksRoute: typeof AppSettingsChecksRoute
+  AppSettingsConnectionsRoute: typeof AppSettingsConnectionsRoute
   AppSettingsMailboxesRoute: typeof AppSettingsMailboxesRoute
   AppSettingsPermissionsRoute: typeof AppSettingsPermissionsRoute
   AppSettingsProfileRoute: typeof AppSettingsProfileRoute
   AppSettingsRoutinesRoute: typeof AppSettingsRoutinesRoute
+  AppSettingsSkillsRoute: typeof AppSettingsSkillsRoute
   AppSettingsTalkRoute: typeof AppSettingsTalkRoute
   AppSettingsVaultRoute: typeof AppSettingsVaultRoute
   AppSettingsVoiceRoute: typeof AppSettingsVoiceRoute
@@ -448,10 +488,12 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsActivityRoute: AppSettingsActivityRoute,
   AppSettingsAppearanceRoute: AppSettingsAppearanceRoute,
   AppSettingsChecksRoute: AppSettingsChecksRoute,
+  AppSettingsConnectionsRoute: AppSettingsConnectionsRoute,
   AppSettingsMailboxesRoute: AppSettingsMailboxesRoute,
   AppSettingsPermissionsRoute: AppSettingsPermissionsRoute,
   AppSettingsProfileRoute: AppSettingsProfileRoute,
   AppSettingsRoutinesRoute: AppSettingsRoutinesRoute,
+  AppSettingsSkillsRoute: AppSettingsSkillsRoute,
   AppSettingsTalkRoute: AppSettingsTalkRoute,
   AppSettingsVaultRoute: AppSettingsVaultRoute,
   AppSettingsVoiceRoute: AppSettingsVoiceRoute,

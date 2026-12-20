@@ -1,4 +1,5 @@
 import {
+  BookOpenTextIcon,
   CalendarCheckIcon,
   ChatTeardropTextIcon,
   ClockCounterClockwiseIcon,
@@ -6,6 +7,7 @@ import {
   EnvelopeSimpleIcon,
   MicrophoneIcon,
   PaletteIcon,
+  PlugsConnectedIcon,
   RepeatIcon,
   ShieldCheckIcon,
   UserIcon,
@@ -28,6 +30,8 @@ type Page = {
     | '/settings/permissions'
     | '/settings/vault'
     | '/settings/mailboxes'
+    | '/settings/skills'
+    | '/settings/connections'
     | '/settings/activity';
   label: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -49,6 +53,7 @@ export const SETTINGS: { group: string; pages: Page[] }[] = [
       { to: '/settings/voice', label: 'Voice on calls', icon: MicrophoneIcon },
       { to: '/settings/checks', label: 'Checks', icon: CalendarCheckIcon },
       { to: '/settings/routines', label: 'Routines', icon: RepeatIcon },
+      { to: '/settings/skills', label: 'Skills', icon: BookOpenTextIcon },
     ],
   },
   {
@@ -57,6 +62,7 @@ export const SETTINGS: { group: string; pages: Page[] }[] = [
       { to: '/settings/permissions', label: 'What it may do', icon: ShieldCheckIcon },
       { to: '/settings/vault', label: 'Cards and logins', icon: CreditCardIcon },
       { to: '/settings/mailboxes', label: 'Mailboxes', icon: EnvelopeSimpleIcon },
+      { to: '/settings/connections', label: 'Connections', icon: PlugsConnectedIcon },
     ],
   },
   {

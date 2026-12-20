@@ -9,5 +9,6 @@ export * from './memory.js';
 export * from './onboarding.js';
 export * from './overview.js';
 export * from './policy.js';
+export * from './skills.js';
 export * from './vault.js';
 export * from './voice.js';

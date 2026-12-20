@@ -10,7 +10,8 @@
       "!**/src/generated",
       "!**/routeTree.gen.ts",
       "!apps/mobile/android",
-      "!apps/mobile/.expo"
+      "!apps/mobile/.expo",
+      "!**/SKILL.md"
     ]
   },
   "formatter": {
@@ -37,11 +38,21 @@
   },
   "overrides": [
     {
-      "includes": ["apps/core/**"],
+      "includes": ["apps/core/**", "apps/cashier-api/**"],
       "linter": {
         "rules": {
           "style": {
             "useImportType": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/cashier/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noReactNativeRawText": { "level": "error", "options": { "skip": ["T"] } }
           }
         }
       }
