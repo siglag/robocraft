@@ -10,7 +10,8 @@
       "!**/src/generated",
       "!**/routeTree.gen.ts",
       "!apps/mobile/android",
-      "!apps/mobile/.expo"
+      "!apps/mobile/.expo",
+      "!**/SKILL.md"
     ]
   },
   "formatter": {
@@ -37,7 +38,7 @@
   },
   "overrides": [
     {
-      "includes": ["apps/core/**"],
+      "includes": ["apps/core/**", "apps/cashier-api/**"],
       "linter": {
         "rules": {
           "style": {

@@ -1,0 +1,238 @@
+// The cashier: a self-serve shop's till. Customers ring up their own items on a tablet and pay by
+// cash, CliQ, or on their tab. The owner (and systems they connect, like Friday) run the rest.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// One row: the shop's settings.
+model Shop {
+  id        Int      @id @default(1)
+  name      String   @default("My shop")
+  currency  String   @default("JOD")
+  /// The CliQ alias customers send money to, and the name it shows.
+  cliqAlias String?  @map("cliq_alias")
+  cliqName  String?  @map("cliq_name")
+  /// How much a customer may owe on their tab unless their own limit says otherwise.
+  tabLimit  Decimal  @default(20) @map("tab_limit") @db.Decimal(12, 3)
+  pinHash   String   @map("pin_hash")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("shop")
+}
+
+/// Who may call the API: the tablet (device), the owner after unlocking it (owner), and systems
+/// the owner paired (integration). Only the key's hash is kept.
+model ApiKey {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  kind       String // device | owner | integration
+  name       String
+  hash       String    @unique
+  prefix     String
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz
+
+  @@map("api_key")
+}
+
+/// A one-time code the owner shows on the tablet so another system can pair.
+model PairingCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  codeHash  String    @map("code_hash")
+  attempts  Int       @default(0)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("pairing_code")
+}
+
+model Product {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  barcode   String?  @unique
+  category  String   @default("Other")
+  price     Decimal  @db.Decimal(12, 3)
+  cost      Decimal? @db.Decimal(12, 3)
+  stock     Int      @default(0)
+  /// Show it as running low at or below this.
+  lowAt     Int      @default(5) @map("low_at")
+  unit      String   @default("pcs")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  moves StockMove[]
+  items SaleItem[]
+
+  @@map("product")
+}
+
+/// Every change to a product's stock, with what it was after, so run-outs can be counted.
+model StockMove {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  delta     Int
+  after     Int
+  reason    String // sale | restock | adjust | refund
+  note      String?
+  saleId    String?  @map("sale_id") @db.Uuid
+  actor     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+  @@map("stock_move")
+}
+
+model Customer {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  phone     String?  @unique
+  note      String?
+  /// Their own tab limit; null uses the shop's.
+  tabLimit  Decimal? @map("tab_limit") @db.Decimal(12, 3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  sales    Sale[]
+  tab      TabEntry[]
+  feedback Feedback[]
+
+  @@map("customer")
+}
+
+model Sale {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  number     Int       @unique @default(autoincrement())
+  customerId String?   @map("customer_id") @db.Uuid
+  method     String // cash | cliq | tab
+  total      Decimal   @db.Decimal(12, 3)
+  /// The CliQ transfer reference the customer typed, if any.
+  reference  String?
+  status     String    @default("paid") // paid | refunded
+  refundedAt DateTime? @map("refunded_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  customer Customer?  @relation(fields: [customerId], references: [id])
+  items    SaleItem[]
+
+  @@index([createdAt])
+  @@map("sale")
+}
+
+model SaleItem {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  saleId    String   @map("sale_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  name      String
+  price     Decimal  @db.Decimal(12, 3)
+  cost      Decimal? @db.Decimal(12, 3)
+  qty       Int
+
+  sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@map("sale_item")
+}
+
+/// The debt ledger: a positive amount is owed (bought on the tab), a negative one paid back.
+model TabEntry {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  amount     Decimal  @db.Decimal(12, 3)
+  saleId     String?  @map("sale_id") @db.Uuid
+  method     String? // how it was paid back: cash | cliq
+  note       String?
+  actor      String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@map("tab_entry")
+}
+
+model Employee {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  role      String   @default("Staff")
+  phone     String?
+  /// Monthly salary.
+  salary    Decimal  @db.Decimal(12, 3)
+  /// Day of the month the salary is due.
+  payDay    Int      @default(1) @map("pay_day")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  payments SalaryPayment[]
+
+  @@map("employee")
+}
+
+model SalaryPayment {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  /// The month it is for: YYYY-MM.
+  period     String
+  amount     Decimal  @db.Decimal(12, 3)
+  method     String // cash | cliq | bank
+  note       String?
+  actor      String
+  paidAt     DateTime @default(now()) @map("paid_at") @db.Timestamptz
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId, period])
+  @@map("salary_payment")
+}
+
+model Expense {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  category  String
+  amount    Decimal  @db.Decimal(12, 3)
+  note      String?
+  actor     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([createdAt])
+  @@map("expense")
+}
+
+model Feedback {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  customerId String?   @map("customer_id") @db.Uuid
+  saleId     String?   @map("sale_id") @db.Uuid
+  rating     Int
+  comment    String?
+  reply      String?
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("feedback")
+}
+
+/// What happened, by whom: the tablet, the owner, or a paired system such as Friday.
+model Activity {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  actor     String
+  /// kiosk | owner | integration
+  actorKind String   @map("actor_kind")
+  action    String
+  summary   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([createdAt])
+  @@map("activity")
+}
