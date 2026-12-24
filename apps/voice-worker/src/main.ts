@@ -159,19 +159,19 @@ export default defineAgent({
         modelOptions: sttModelOptions(STT_MODEL),
       }),
       // 0.60 rejects background noise (after BVC) while still picking up soft giggles, sighs, and
-      // whispers; 240 ms trailing silence hands turns off crisply.
+      // whispers; 260 ms trailing silence meets TurnDetector's 250 ms floor while staying snappy.
       vad: new inference.VAD({
         activationThreshold: 0.6,
         minSpeechDuration: 80,
-        minSilenceDuration: 240,
+        minSilenceDuration: 260,
       }),
       tts,
       llm: new BrainLLM(brain, cues),
       // Friday's voice markers become the TTS's own markup and never reach captions.
       expressive: true,
       turnHandling: {
-        // Dynamic endpointing keeps turn handoff snappy (0.2s–1.2s) once BVC + VAD hear silence.
-        endpointing: { mode: 'dynamic', minDelay: 200, maxDelay: 1200 },
+        // Dynamic endpointing keeps turn handoff snappy (0.25s–1.2s) once BVC + VAD hear silence.
+        endpointing: { mode: 'dynamic', minDelay: 250, maxDelay: 1200 },
         // Wait for the finished utterance instead of firing speculative mid-sentence LLM turns.
         preemptiveGeneration: { enabled: false },
         // Require two real words to cut in; if stray noise pauses Friday with no speech following,
