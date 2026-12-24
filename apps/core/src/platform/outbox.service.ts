@@ -21,6 +21,7 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
   readonly #log = new Logger('Outbox');
   readonly #handlers = new Map<DomainEventType, Handler<DomainEventType>[]>();
   #timer: NodeJS.Timeout | undefined;
+  #stopped = false;
   #draining: Promise<number> | null = null;
 
   constructor(
@@ -46,18 +47,21 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.RUN_WORKERS) return;
+    this.#stopped = false;
     const tick = async () => {
+      if (this.#stopped) return;
       try {
         await this.drain();
       } catch (error) {
         this.#log.error(`outbox drain failed: ${String(error)}`);
       }
-      this.#timer = setTimeout(tick, 250);
+      if (!this.#stopped) this.#timer = setTimeout(tick, 250);
     };
     this.#timer = setTimeout(tick, 250);
   }
 
   onModuleDestroy(): void {
+    this.#stopped = true;
     clearTimeout(this.#timer);
   }
 

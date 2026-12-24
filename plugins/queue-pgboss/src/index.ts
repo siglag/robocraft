@@ -85,7 +85,10 @@ export class PgBossQueue implements QueuePort {
   }
 
   async #ready(queue: string): Promise<void> {
-    this.#started ??= this.#boss.start();
+    this.#started ??= this.#boss.start().catch((error: unknown) => {
+      this.#started = null;
+      throw error;
+    });
     await this.#started;
     if (!this.#queues.has(queue)) {
       await this.#boss.createQueue(queue).catch((e: unknown) => {

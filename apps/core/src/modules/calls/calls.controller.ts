@@ -27,7 +27,7 @@ export class CallsController {
 
   @Post(':id/end')
   @HttpCode(204)
-  async end(@Param('id', UuidPipe) id: string) {
-    await this.calls.end(id);
+  async end(@Param('id', UuidPipe) id: string, @CurrentPrincipal() p: Principal) {
+    await this.calls.endForMember(id, p.member.id);
   }
 }
