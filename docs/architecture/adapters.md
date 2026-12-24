@@ -68,7 +68,7 @@ classDiagram
 
 | Port | Lives in | Hackathon adapter | Later / alternatives |
 |---|---|---|---|
-| `LlmPort` | core | `claude-code` (the `claude -p` CLI on the machine's Claude Code login; its own tools off, Friday's tools through a text protocol, so the policy gate still sees every call); `anthropic` (AI SDK); `demo` (offline, rule-based, for demos and browser tests, refuses production) | `openai`, `google`, `bedrock`, `openrouter`, local |
+| `LlmPort` | core | `antigravity` (`agy` CLI on the machine's Antigravity login, built-in tools denied via `--settings`); `codex` (`codex exec --json` CLI on the Codex login, read-only ephemeral sandbox); `claude-code` (`claude -p` CLI on the Claude Code login, `--tools ""`); `anthropic` (AI SDK); `demo` (offline, rule-based, refuses production). All CLI harnesses share the `@friday/adapter-kit` text tool protocol so the policy gate still sees every call. | `openai`, `google`, `bedrock`, `openrouter`, local |
 | `SttPort` | voice-worker | `deepgram` (direct or via LiveKit Inference) | `assemblyai`, `elevenlabs` |
 | `TtsPort` | voice-worker | `cartesia` or `inworld` | `elevenlabs`, `fish-audio` |
 | `RealtimeMediaPort` | core + worker | `livekit-cloud` | `livekit-selfhost`, `pipecat` |

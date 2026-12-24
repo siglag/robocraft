@@ -12,9 +12,9 @@ const app = await createApp(config, composition);
 await app.listen(config.PORT);
 const log = new Logger('Friday');
 log.log(`Core listening on :${config.PORT} (${config.NODE_ENV})`);
-const model = composition.defaults?.llm?.[0]?.adapterId ?? process.env.FRIDAY__LLM__ADAPTER;
+const model = process.env.FRIDAY__LLM__ADAPTER || composition.defaults?.llm?.[0]?.adapterId;
 if (model === 'demo')
   log.warn(
-    'Friday is on the offline demo model: install the Claude Code CLI (or set FRIDAY__LLM__COMMAND to it), or set ANTHROPIC_API_KEY.',
+    'Friday is on the offline demo model: install the Antigravity CLI (`agy`), Codex CLI (`codex`), or Claude Code CLI (`claude`), set FRIDAY__LLM__ADAPTER, or set ANTHROPIC_API_KEY.',
   );
 else log.log(`Model: ${model ?? 'from FRIDAY__LLM__*'}`);

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AntigravityHelper,
+  antigravitySubagentConfig,
   ClaudeCodeHelper,
+  CodexHelper,
   clip,
+  codexSubagentConfig,
   LocalTerminal,
   parseResult,
   type Spawner,
@@ -150,5 +154,87 @@ describe('ClaudeCodeHelper.research', () => {
     await expect(ok.research('q', { timeoutMs: 1000, signal })).resolves.toBe('Three agencies…');
     const bad = new ClaudeCodeHelper(subagentConfig.parse({}), answer('rate limited', true));
     await expect(bad.research('q', { timeoutMs: 1000, signal })).rejects.toThrow(/rate limited/);
+  });
+});
+
+describe('AntigravityHelper', () => {
+  const done = JSON.stringify({
+    event: 'result',
+    result: {
+      conversation_id: 'conv-42',
+      status: 'SUCCESS',
+      response: 'Done with the report.',
+      num_turns: 2,
+    },
+  });
+
+  it('runs agy in stream-json mode and resumes by conversation id', async () => {
+    let seen: SpawnRequest | undefined;
+    const fake: Spawner = async (req) => {
+      seen = req;
+      return { exitCode: 0, stdout: `${done}\n`, stderr: '', timedOut: false, durationMs: 5 };
+    };
+    const helper = new AntigravityHelper(antigravitySubagentConfig.parse({}), fake);
+    const r = await helper.run('Finish it', {
+      sessionId: 'conv-42',
+      timeoutMs: 60_000,
+      signal,
+    });
+    expect(r).toEqual({
+      ok: true,
+      result: 'Done with the report.',
+      sessionId: 'conv-42',
+      turns: 2,
+    });
+    expect(seen?.args).toContain('--dangerously-skip-permissions');
+    expect(seen?.args.slice(seen.args.indexOf('--conversation'))).toEqual([
+      '--conversation',
+      'conv-42',
+    ]);
+    expect(JSON.parse(seen?.stdin ?? '{}')).toEqual({
+      event: 'user',
+      message: { content: 'Finish it' },
+    });
+  });
+
+  it('limits research to web reads only', async () => {
+    const helper = new AntigravityHelper(antigravitySubagentConfig.parse({}));
+    const args = helper.researchArgs();
+    expect(args).not.toContain('--dangerously-skip-permissions');
+    const settings = JSON.parse(args[args.indexOf('--settings') + 1] ?? '{}') as {
+      permissions?: { allow?: string[]; deny?: string[] };
+    };
+    expect(settings.permissions?.allow).toEqual(['read_url(*)']);
+    expect(settings.permissions?.deny).toContain('command(*)');
+  });
+});
+
+describe('CodexHelper', () => {
+  const stream = [
+    JSON.stringify({ type: 'thread.started', thread_id: 'th-9' }),
+    JSON.stringify({
+      type: 'item.completed',
+      item: { type: 'agent_message', text: 'Report written.' },
+    }),
+    JSON.stringify({ type: 'turn.completed' }),
+  ].join('\n');
+
+  it('runs codex exec and supports resuming a thread', async () => {
+    let seen: SpawnRequest | undefined;
+    const fake: Spawner = async (req) => {
+      seen = req;
+      return { exitCode: 0, stdout: stream, stderr: '', timedOut: false, durationMs: 5 };
+    };
+    const helper = new CodexHelper(codexSubagentConfig.parse({}), fake);
+    const r = await helper.run('Keep going', { sessionId: 'th-9', timeoutMs: 60_000, signal });
+    expect(r).toEqual({ ok: true, result: 'Report written.', sessionId: 'th-9', turns: null });
+    expect(seen?.args.slice(0, 3)).toEqual(['exec', 'resume', 'th-9']);
+    expect(seen?.env?.OPENAI_API_KEY).toBeUndefined();
+  });
+
+  it('uses read-only sandbox with web search for research', () => {
+    const args = new CodexHelper(codexSubagentConfig.parse({})).researchArgs();
+    expect(args).toEqual(expect.arrayContaining(['--sandbox', 'read-only', '--search']));
+    expect(args).not.toContain('--dangerously-bypass-approvals-and-sandbox');
   });
 });
