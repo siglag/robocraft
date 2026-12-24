@@ -180,7 +180,7 @@ export class BrainHandler {
         // Usually worded while the phone rang: stream it at once (linked to `turn` so barge-in or
         // hang-up cancels it cleanly).
         const greetingController = new AbortController();
-        turn = greetingController;
+        turn = { id: 'greeting', controller: greetingController };
         const prepared = this.calls.takeGreeting(call.id, greetingController.signal);
         const greetFresh = async () => {
           // Greet only once Friday knows how this voice can be shaped (or after a moment without).
