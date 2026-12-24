@@ -10,8 +10,11 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { CallsService, greetingNote } from './calls.service.js';
 import { VoiceSettingsService } from './voice-settings.service.js';
 
-const safeEqual = (a: string, b: string) =>
-  a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const safeEqual = (a: string, b: string) => {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ab.length === bb.length && timingSafeEqual(ab, bb);
+};
 
 /**
  * The brain protocol endpoint (flows.md §2). The voice-worker connects with the service token;
@@ -151,18 +154,27 @@ export class BrainHandler {
           current.voiceId = next.voice;
           send(voiceMessage(next));
         });
-        // Usually worded while the phone rang: stream it at once.
-        const prepared = this.calls.takeGreeting(call.id);
+        // Usually worded while the phone rang: stream it at once (linked to `turn` so barge-in or
+        // hang-up cancels it cleanly).
+        const greetingController = new AbortController();
+        turn = greetingController;
+        const prepared = this.calls.takeGreeting(call.id, greetingController.signal);
         const greetFresh = async () => {
           // Greet only once Friday knows how this voice can be shaped (or after a moment without).
           if (service) await Promise.race([markupReady, new Promise((r) => setTimeout(r, 1500))]);
+          if (greetingController.signal.aborted) return;
           run('greeting', { update: greetingNote(call.direction, member.displayName) });
         };
         if (!prepared) return greetFresh();
         let spoke = false;
         for await (const text of prepared) {
+          if (greetingController.signal.aborted) break;
           spoke = true;
           send({ type: 'brain.delta', turnId: 'greeting', text });
+        }
+        if (greetingController.signal.aborted) {
+          send({ type: 'brain.done', turnId: 'greeting' });
+          return;
         }
         if (!spoke) return greetFresh();
         send({ type: 'brain.done', turnId: 'greeting' });

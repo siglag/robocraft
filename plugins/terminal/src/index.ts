@@ -82,6 +82,10 @@ export type Spawner = (req: SpawnRequest) => Promise<Spawned>;
 export const spawnProcess: Spawner = (req) =>
   new Promise((resolve, reject) => {
     const started = Date.now();
+    if (req.signal.aborted) {
+      resolve({ exitCode: null, stdout: '', stderr: '', timedOut: false, durationMs: 0 });
+      return;
+    }
     const child = spawn(req.file, req.args, {
       cwd: req.cwd,
       env: req.env ?? process.env,
@@ -93,7 +97,11 @@ export const spawnProcess: Spawner = (req) =>
     const err = new Capture();
     child.stdout?.setEncoding('utf8').on('data', (d: string) => out.push(d));
     child.stderr?.setEncoding('utf8').on('data', (d: string) => err.push(d));
-    if (req.stdin !== undefined) child.stdin?.end(req.stdin);
+    if (req.stdin !== undefined) {
+      // A CLI that exits early closes stdin; swallow EPIPE so Node doesn't crash.
+      child.stdin?.on('error', () => {});
+      child.stdin?.end(req.stdin);
+    }
 
     let timedOut = false;
     const kill = () => {

@@ -5,6 +5,7 @@ import {
   LlmPort,
   type LlmToolCall,
   type LlmToolSpec,
+  llmAbortError,
   QueuePort,
 } from '@friday/adapter-kit';
 import type { ActivityItem, Attachment, MessageDto } from '@friday/contracts';
@@ -115,7 +116,7 @@ export function steerNote(messages: readonly MessageDto[]): string {
 @Injectable()
 export class AgentRuntime implements OnApplicationBootstrap {
   readonly #log = new Logger('AgentRuntime');
-  readonly #specs = new Map<string, LlmToolSpec>();
+  readonly #specs = new WeakMap<AnyToolDefinition, LlmToolSpec>();
   readonly #locks = new Map<string, Promise<unknown>>();
 
   constructor(
@@ -334,14 +335,17 @@ export class AgentRuntime implements OnApplicationBootstrap {
   async resume(approvalId: string): Promise<void> {
     const approval = await this.approvals.find(approvalId);
     if (!approval || !['Approved', 'Rejected', 'Expired'].includes(approval.state)) return;
-    const toolCall = await this.tasks.findToolCall(approval.toolCallId);
-    if (toolCall?.state !== 'WaitingApproval') return;
 
     await this.#locked(approval.taskId, async () => {
       const task = await this.tasks.find(approval.taskId);
       if (!task) return;
       const memberId = task.memberId ?? (await this.tenancy.owner(task.tenantId))?.id ?? null;
       return this.tenant.run({ tenantId: task.tenantId, memberId }, async () => {
+        const toolCall = await this.tasks.findToolCall(approval.toolCallId);
+        if (toolCall?.state !== 'WaitingApproval') return;
+        // Atomically claim the tool call before running it so a slow run + outbox lease retry
+        // can never execute an approved payment or message a second time.
+        if (!(await this.tasks.claimToolCall(toolCall.id))) return;
         let note: string;
         if (approval.state === 'Approved') {
           const outcome = await this.pipeline.runApproved(
@@ -428,6 +432,7 @@ export class AgentRuntime implements OnApplicationBootstrap {
         });
         if (stepText) text = text ? `${text} ${stepText}` : stepText;
         for (const call of calls) {
+          if (signal?.aborted) throw llmAbortError();
           const item: ActivityItem = {
             id: call.callId,
             toolId: call.toolId,
@@ -445,6 +450,7 @@ export class AgentRuntime implements OnApplicationBootstrap {
             tools.find((t) => t.id === call.toolId),
             signal,
           );
+          if (signal?.aborted) throw llmAbortError();
           if (outcome.kind === 'awaiting_approval') waitingApproval = true;
           hooks.onActivity?.({
             ...item,
@@ -493,6 +499,8 @@ export class AgentRuntime implements OnApplicationBootstrap {
         transcript: dropDanglingCalls(transcript),
       });
       return { text: text || FALLBACK, waitingApproval };
+    } finally {
+      this.pipeline.clearTask(task.taskId);
     }
 
     const open = waitingApproval || (await this.tasks.openApprovalsOf(task.taskId)) > 0;
@@ -529,10 +537,9 @@ export class AgentRuntime implements OnApplicationBootstrap {
   }
 
   #tools(task: TaskInfo): AnyToolDefinition[] {
-    const plugins = this.ports.registry
-      .tools()
-      .filter((t) => !t.ownerOnly || ownerStarted(task.origin));
-    return [...plugins, ...this.catalog.for(task)];
+    return [...this.ports.registry.tools(), ...this.catalog.for(task)].filter(
+      (t) => !t.ownerOnly || ownerStarted(task.origin),
+    );
   }
 
   /** The tools whose required ports are bound for this tenant. */
@@ -554,7 +561,7 @@ export class AgentRuntime implements OnApplicationBootstrap {
   }
 
   #spec(tool: AnyToolDefinition): LlmToolSpec {
-    let spec = this.#specs.get(tool.id);
+    let spec = this.#specs.get(tool);
     if (!spec) {
       spec = {
         id: tool.id,
@@ -564,7 +571,7 @@ export class AgentRuntime implements OnApplicationBootstrap {
           unknown
         >,
       };
-      this.#specs.set(tool.id, spec);
+      this.#specs.set(tool, spec);
     }
     return spec;
   }

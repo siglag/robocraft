@@ -133,6 +133,15 @@ export class TaskRepository {
     return r ? { ...r, riskTier: r.riskTier as RiskTier } : null;
   }
 
+  /** Atomically claims a WaitingApproval tool call so duplicate resumes cannot run it twice. */
+  async claimToolCall(id: string): Promise<boolean> {
+    const { count } = await this.prisma.db.toolCall.updateMany({
+      where: { id, tenantId: this.tenant.tenantId, state: 'WaitingApproval' },
+      data: { state: 'Running' },
+    });
+    return count === 1;
+  }
+
   async finishToolCall(
     id: string,
     state: 'Succeeded' | 'Failed' | 'Rejected',

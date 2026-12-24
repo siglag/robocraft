@@ -120,7 +120,9 @@ export class AdapterResolver {
     if (!entry) {
       entry = this.#build(port, scope);
       // A failed build isn't cached, so fixing the config fixes the next call.
-      entry.catch(() => this.#cache.delete(key));
+      entry.catch(() => {
+        if (this.#cache.get(key) === entry) this.#cache.delete(key);
+      });
       this.#cache.set(key, entry);
     }
     return entry;
@@ -133,19 +135,30 @@ export class AdapterResolver {
     if (bindings.length === 0) throw new NoBindingError(port.id, scope.tenantId);
 
     const members: Built[] = [];
-    for (const binding of bindings) {
-      const factory = this.#registry.get(port, binding.adapterId);
-      const config = await validateConfig(factory, binding.config);
-      const raw = await factory.create(config, {
-        logger: this.#logger,
-        tenantId: scope.tenantId,
-        resolve: (other) => {
-          if (other.id === port.id)
-            throw new Error(`Adapter ${port.id}/${binding.adapterId} can't resolve its own port`);
-          return this.resolve(other, scope);
-        },
-      });
-      members.push({ adapterId: binding.adapterId, factory, raw });
+    try {
+      for (const binding of bindings) {
+        const factory = this.#registry.get(port, binding.adapterId);
+        const config = await validateConfig(factory, binding.config);
+        const raw = await factory.create(config, {
+          logger: this.#logger,
+          tenantId: scope.tenantId,
+          resolve: (other) => {
+            if (other.id === port.id)
+              throw new Error(`Adapter ${port.id}/${binding.adapterId} can't resolve its own port`);
+            return this.resolve(other, scope);
+          },
+        });
+        members.push({ adapterId: binding.adapterId, factory, raw });
+      }
+    } catch (error) {
+      for (const { factory, raw, adapterId } of members) {
+        try {
+          await factory.dispose?.(raw);
+        } catch (disposeError) {
+          this.#logger.warn('adapter dispose failed', { adapterId, error: String(disposeError) });
+        }
+      }
+      throw error;
     }
 
     const decorated = members.map(({ adapterId, factory, raw }) => ({

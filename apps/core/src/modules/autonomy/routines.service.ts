@@ -174,6 +174,7 @@ export class RoutinesService implements OnModuleInit, OnApplicationBootstrap {
           'Set up work to do later or on a schedule, in the business\'s timezone: "a summary of the day every evening at 9 on my WhatsApp", "check stock every Monday at 7", "remind me in 30 minutes to call the bank". Write the instruction so it makes sense on its own later, including where to send the result.',
         risk: 'T1_REVERSIBLE',
         latency: 'fast',
+        ownerOnly: true,
         input: z
           .object({
             title: z.string().min(2).max(80).describe('Short name, e.g. "Evening summary"'),
@@ -217,6 +218,7 @@ export class RoutinesService implements OnModuleInit, OnApplicationBootstrap {
         description: 'Stop a routine or cancel a reminder, by its id from routine.list.',
         risk: 'T1_REVERSIBLE',
         latency: 'fast',
+        ownerOnly: true,
         input: z.object({ id: z.string() }),
         output: z.object({ removed: z.boolean() }),
         run: async ({ id }) => ({ removed: await this.remove(id) }),

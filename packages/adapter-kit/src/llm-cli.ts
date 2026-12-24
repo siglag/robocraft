@@ -171,7 +171,9 @@ export interface CliProcessOptions {
 /** A CliRunner that spawns the real process. Its working folder is created if missing. */
 export function cliProcessRunner(o: CliProcessOptions): CliRunner {
   return async function* run(args, stdin, signal) {
+    if (signal.aborted) throw llmAbortError();
     await mkdir(o.cwd, { recursive: true }).catch(() => {});
+    if (signal.aborted) throw llmAbortError();
     const child = spawn(o.command, args, {
       cwd: o.cwd,
       env: o.env ?? process.env,

@@ -46,6 +46,9 @@ export function wrapAsyncMethods<T extends object>(instance: T, wrap: AsyncCall)
           return first;
         }
         kinds.set(prop, 'async');
+        // If `wrap` short-circuits (e.g. an open circuit breaker) without invoking `call()`,
+        // prevent `first` from surfacing as an unhandled rejection.
+        Promise.resolve(first).catch(() => {});
         let used = false;
         return wrap(() => {
           if (used) return Promise.resolve(invoke());

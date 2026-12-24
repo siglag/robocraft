@@ -102,6 +102,9 @@ export class ApprovalsService {
     callSessionId: string | null,
   ) {
     const approval = await this.get(id);
+    const member = await this.tenancy.member(approval.tenantId, memberId);
+    if (member.role === 'staff')
+      throw new BadRequestException('Only owners and managers can decide approvals');
     if (decision === 'reject') {
       await this.#finish(id, 'Rejected', memberId, 'voice');
       return 'Rejected' satisfies VoiceDecisionResult;

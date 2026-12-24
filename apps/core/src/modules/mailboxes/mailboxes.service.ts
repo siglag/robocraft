@@ -288,7 +288,7 @@ export class MailboxesService implements OnModuleInit {
         "The owner's email addresses and what each is for. Read and write from the one whose purpose fits.",
         ...rows.map(
           (r) =>
-            `- ${r.address}: ${r.purpose}${r.sealedToken && connected ? ' (connected: use mail.search, mail.read, mail.draft, mail.send)' : ` (through the browser: use email.* tools with account/from "${r.address}")`}`,
+            `- ${r.address}: ${r.purpose}${r.sealedToken && connected ? ' (connected: use mail.search, mail.read, mail.draft, gmail.send)' : ` (through the browser: use email.* tools with account/from "${r.address}")`}`,
         ),
       ],
     };
@@ -400,7 +400,7 @@ export class MailboxesService implements OnModuleInit {
 
     this.tools.register(
       defineTool({
-        id: 'mail.send',
+        id: 'gmail.send',
         description:
           'Send an email from a connected Gmail mailbox (also replies, with replyToMessageId).',
         risk: 'T1_MESSAGE',

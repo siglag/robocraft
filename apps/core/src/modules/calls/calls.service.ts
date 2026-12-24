@@ -39,6 +39,7 @@ export const RING_TIMEOUT_QUEUE = 'call.ring-timeout';
 
 interface PreparedGreeting {
   readonly parts: string[];
+  readonly controller: AbortController;
   done: boolean;
   wake: (() => void) | null;
 }
@@ -191,6 +192,8 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
     if (!(await this.repo.transition(call.id, 'Connected'))) {
       throw new BadRequestException(`Call is ${(await this.repo.find(call.id))?.state}`);
     }
+    const ringPort = await this.ports.optional(RingPort, call.tenantId);
+    await ringPort?.cancel(call.id).catch(() => {});
     if (call.approvalId)
       await this.approvals.mark(call.approvalId, 'Ringing', 2).catch(() => false);
     this.hub.send(memberId, { type: 'call.updated', callSessionId: call.id, state: 'Connected' });
@@ -207,8 +210,15 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
     if (call && (await this.repo.transition(call.id, 'Missed'))) await this.#missed(call, 'Missed');
   }
 
+  /** Member-initiated hang-up: checks that the call belongs to them. */
+  async endForMember(callSessionId: string, memberId: string): Promise<void> {
+    await this.#own(callSessionId, memberId);
+    await this.end(callSessionId);
+  }
+
   /** Hang-up from either side. A spoken "yes" left unconfirmed goes back to the ladder. */
   async end(callSessionId: string): Promise<void> {
+    this.#cleanupCall(callSessionId);
     const call = await this.repo.find(callSessionId);
     if (!call || !(await this.repo.transition(call.id, 'Ended'))) return;
     this.hub.send(call.memberId, { type: 'call.updated', callSessionId: call.id, state: 'Ended' });
@@ -228,6 +238,7 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
   }
 
   async #missed(call: CallRecord, state: 'Missed' | 'Declined'): Promise<void> {
+    this.#cleanupCall(call.id);
     this.hub.send(call.memberId, { type: 'call.updated', callSessionId: call.id, state });
     const ringPort = await this.ports.optional(RingPort, call.tenantId);
     await ringPort?.cancel(call.id).catch(() => {});
@@ -326,12 +337,23 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
   /** Opening lines being worded before the voice joins, by call. */
   readonly #greetings = new Map<string, PreparedGreeting>();
 
+  #cleanupCall(callSessionId: string): void {
+    this.#markup.delete(callSessionId);
+    this.#hangups.delete(callSessionId);
+    const greeting = this.#greetings.get(callSessionId);
+    if (greeting) {
+      greeting.controller.abort();
+      this.#greetings.delete(callSessionId);
+    }
+  }
+
   /**
    * Starts wording Friday's opening line as soon as the call exists, instead of after the voice
    * joins: the model takes a few seconds, which was dead air after they picked up.
    */
   #prepareGreeting(callSessionId: string, memberId: string, direction: 'inbound' | 'outbound') {
-    const greeting: PreparedGreeting = { parts: [], done: false, wake: null };
+    const controller = new AbortController();
+    const greeting: PreparedGreeting = { parts: [], controller, done: false, wake: null };
     this.#greetings.set(callSessionId, greeting);
     const wake = () => {
       const w = greeting.wake;
@@ -343,6 +365,7 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
         this.tenancy.member(this.tenant.tenantId, memberId),
         this.voice.get(),
       ]);
+      if (controller.signal.aborted) return;
       const guide = this.#markupByVoice.get(settings.voice);
       if (guide) this.setMarkup(callSessionId, guide);
       await this.agent.voiceTurn(
@@ -352,11 +375,14 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
           greeting.parts.push(text);
           wake();
         },
-        undefined,
+        controller.signal,
         { markup: guide !== undefined },
       );
     })()
-      .catch((e: unknown) => this.#log.warn(`greeting for ${callSessionId}: ${String(e)}`))
+      .catch((e: unknown) => {
+        if (!controller.signal.aborted)
+          this.#log.warn(`greeting for ${callSessionId}: ${String(e)}`);
+      })
       .finally(() => {
         greeting.done = true;
         wake();
@@ -366,18 +392,34 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
   }
 
   /** The opening line worded in advance, as it streams; null when there is none. */
-  takeGreeting(callSessionId: string): AsyncIterable<string> | null {
+  takeGreeting(callSessionId: string, signal?: AbortSignal): AsyncIterable<string> | null {
     const greeting = this.#greetings.get(callSessionId);
     if (!greeting) return null;
     this.#greetings.delete(callSessionId);
+    const onAbort = () => {
+      greeting.controller.abort();
+      const w = greeting.wake;
+      greeting.wake = null;
+      w?.();
+    };
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener('abort', onAbort, { once: true });
     return (async function* () {
       let i = 0;
-      for (;;) {
-        while (i < greeting.parts.length) yield greeting.parts[i++] as string;
-        if (greeting.done) return;
-        await new Promise<void>((resolve) => {
-          greeting.wake = resolve;
-        });
+      try {
+        for (;;) {
+          if (signal?.aborted) return;
+          while (i < greeting.parts.length) {
+            if (signal?.aborted) return;
+            yield greeting.parts[i++] as string;
+          }
+          if (greeting.done) return;
+          await new Promise<void>((resolve) => {
+            greeting.wake = resolve;
+          });
+        }
+      } finally {
+        signal?.removeEventListener('abort', onAbort);
       }
     })();
   }

@@ -67,14 +67,23 @@ export class ToolPipeline {
     private readonly events: ToolEvents,
   ) {}
 
+  /** Drops per-task rate-limit counter once a task finishes. */
+  clearTask(taskId: string): void {
+    this.#calls.delete(taskId);
+  }
+
   /** A message to the owner's own WhatsApp, email or Discord is a note to them, not one in their name. */
   async #tier(task: TaskRecord, tool: AnyToolDefinition, input: unknown) {
     if (tool.risk !== 'T1_MESSAGE') return tool.risk;
-    const to = (input as { to?: unknown } | null)?.to;
-    if (typeof to !== 'string') return tool.risk;
-    return (await this.#safe(() => this.own.covers(task.tenantId, to), false))
-      ? ('T1_REVERSIBLE' as const)
-      : tool.risk;
+    const rec = input as { to?: unknown; cc?: unknown; bcc?: unknown } | null;
+    const to = recipientsOf(rec?.to);
+    if (to.length === 0) return tool.risk;
+    const all = [...to, ...recipientsOf(rec?.cc), ...recipientsOf(rec?.bcc)];
+    for (const addr of all) {
+      const covered = await this.#safe(() => this.own.covers(task.tenantId, addr), false);
+      if (!covered) return tool.risk;
+    }
+    return 'T1_REVERSIBLE' as const;
   }
 
   async execute(
@@ -236,6 +245,7 @@ export class ToolPipeline {
         { toolId: tool.id, toolCallId: tc.id, error: message },
         'friday',
       );
+      if (ctx.signal.aborted) throw error;
       return { kind: 'error', message };
     }
   }
@@ -265,3 +275,14 @@ export class ToolPipeline {
 }
 
 export type { Money };
+
+function recipientsOf(value: unknown): string[] {
+  if (typeof value === 'string')
+    return value
+      .split(/[,;]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  if (Array.isArray(value))
+    return value.flatMap((v) => (typeof v === 'string' ? recipientsOf(v) : []));
+  return [];
+}
