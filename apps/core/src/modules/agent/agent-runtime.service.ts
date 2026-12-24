@@ -421,11 +421,13 @@ export class AgentRuntime implements OnApplicationBootstrap {
           stepText += tail;
           onDelta(tail);
         }
-        transcript.push({
-          role: 'assistant',
-          text: stepText,
-          ...(calls.length ? { toolCalls: calls } : {}),
-        });
+        if (stepText || calls.length > 0) {
+          transcript.push({
+            role: 'assistant',
+            text: stepText,
+            ...(calls.length ? { toolCalls: calls } : {}),
+          });
+        }
         if (stepText) text = text ? `${text} ${stepText}` : stepText;
         for (const call of calls) {
           const item: ActivityItem = {

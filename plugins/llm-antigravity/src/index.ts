@@ -8,6 +8,7 @@ import {
   definePlugin,
   type LlmEvent,
   type LlmMedia,
+  type LlmMessage,
   LlmPort,
   type LlmProfile,
   type LlmRequest,
@@ -15,6 +16,7 @@ import {
   streamCliStep,
 } from '@friday/adapter-kit';
 import { z } from 'zod';
+import { AgyProcessPool, type ProcessSpawner } from './pool.js';
 
 /**
  * LlmPort on the Google Antigravity CLI (`agy`), using the machine's Antigravity login instead of
@@ -43,6 +45,10 @@ export const configSchema = z.object({
   timeoutMs: z.coerce.number().int().positive().default(180_000),
   /** Run with an embedded language server instead of attaching to the shared CLI server. */
   noServer: z.coerce.boolean().default(false),
+  /** Keep a pre-warmed standby `agy` process ready for voice calls to skip ~1.8s startup delay. */
+  prewarmVoice: z.coerce.boolean().default(true),
+  /** Close idle warm `agy` processes after this many ms. */
+  idleTtlMs: z.coerce.number().int().positive().default(180_000),
   /** Optional flat env-var overrides (FRIDAY__LLM__MODEL, FRIDAY__LLM__VOICE_MODEL, etc.). */
   model: z.string().optional(),
   effort: effortSchema.optional(),
@@ -162,14 +168,39 @@ export function parseLine(raw: unknown): CliLine | null {
   return null;
 }
 
+/** Matches models whose name already encodes an effort suffix (e.g. `gemini-helium-low`). */
+const MODEL_EFFORT_SUFFIX = /-(none|low|medium|high|xhigh|max)$/i;
+
 export class AntigravityLlm implements LlmPort {
-  readonly #run: Runner;
+  readonly #run: Runner | null;
+  readonly #pool: AgyProcessPool | null;
 
   constructor(
     private readonly cfg: AntigravityConfig,
     run?: Runner,
+    spawner?: ProcessSpawner,
   ) {
-    this.#run = run ?? processRunner(cfg);
+    if (run) {
+      this.#run = run;
+      this.#pool = null;
+    } else {
+      this.#run = null;
+      this.#pool = new AgyProcessPool({
+        command: cfg.command,
+        cwd: resolveCwd(cfg.command, cfg.cwd),
+        idleTtlMs: cfg.idleTtlMs,
+        ...(spawner ? { spawner } : {}),
+      });
+    }
+  }
+
+  /** Pre-warms a standby voice process so the first call turn skips CLI startup latency. */
+  prewarmVoice(): void {
+    if (this.cfg.prewarmVoice) this.#pool?.prewarm(this.args('voice'));
+  }
+
+  dispose(): void {
+    this.#pool?.dispose();
   }
 
   profileFor(profile: LlmProfile): { model: string; effort: string } {
@@ -188,6 +219,9 @@ export class AntigravityLlm implements LlmPort {
 
   args(profile: LlmProfile): string[] {
     const { model, effort } = this.profileFor(profile);
+    // Antigravity rejects `--model foo-medium --effort low` as a conflicting selection.
+    const suffix = MODEL_EFFORT_SUFFIX.exec(model)?.[1]?.toLowerCase();
+    const passEffort = effort && (!suffix || suffix === effort.toLowerCase());
     return [
       '--input-format',
       'stream-json',
@@ -198,11 +232,15 @@ export class AntigravityLlm implements LlmPort {
       LOCKED_SETTINGS,
       ...(this.cfg.noServer ? ['--no-server'] : []),
       ...(model ? ['--model', model] : []),
-      ...(effort ? ['--effort', effort] : []),
+      ...(passEffort ? ['--effort', effort] : []),
     ];
   }
 
   stream(request: LlmRequest): AsyncIterable<LlmEvent> {
+    const formatMedia = (prompt: string, msgs: readonly LlmMessage[]) => {
+      const media = msgs.flatMap((m) => (m.role === 'user' ? (m.media ?? []) : []));
+      return withMediaNotes(prompt, media);
+    };
     return streamCliStep({
       request,
       name: 'Antigravity CLI',
@@ -210,12 +248,24 @@ export class AntigravityLlm implements LlmPort {
       callIdPrefix: 'ag',
       parse: parseLine,
       start: (signal) => {
-        const media = request.messages.flatMap((m) => (m.role === 'user' ? (m.media ?? []) : []));
-        const prompt = withMediaNotes(
+        const args = this.args(request.profile);
+        if (this.#pool) {
+          return this.#pool.run(
+            args,
+            request.system,
+            request.tools,
+            request.messages,
+            formatMedia,
+            toStreamInput,
+            signal,
+            request.profile === 'voice' && this.cfg.prewarmVoice,
+          );
+        }
+        const prompt = formatMedia(
           promptWithSystem(request.system, request.tools, request.messages),
-          media,
+          request.messages,
         );
-        return this.#run(this.args(request.profile), toStreamInput(prompt), signal);
+        return (this.#run ?? processRunner(this.cfg))(args, toStreamInput(prompt), signal);
       },
     });
   }
@@ -229,7 +279,12 @@ export default definePlugin({
       port: LlmPort,
       id: 'antigravity',
       configSchema,
-      create: (cfg) => new AntigravityLlm(cfg),
+      create: (cfg) => {
+        const llm = new AntigravityLlm(cfg);
+        llm.prewarmVoice();
+        return llm;
+      },
+      dispose: (llm) => (llm as AntigravityLlm).dispose(),
     }),
   ],
 });

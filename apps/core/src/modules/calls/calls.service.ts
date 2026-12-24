@@ -46,8 +46,8 @@ interface PreparedGreeting {
 /** What Friday is told when a call connects, so it opens the conversation. */
 export function greetingNote(direction: 'inbound' | 'outbound', name: string): string {
   return direction === 'outbound'
-    ? `${name} just answered your call. Greet them by name and say why you called.`
-    : `${name} just called you. Greet them briefly and warmly.`;
+    ? `${name} just answered your call. Greet them by name with bright, lively energy and say why you called.`
+    : `${name} just called you. Greet them briefly with bright, upbeat energy.`;
 }
 
 @Injectable()
@@ -481,7 +481,7 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
     const markup = this.markupFor(task.callSessionId);
     if (markup)
       lines.push(
-        'Your voice can be shaped with markers. They are performed, never read out, and never shown. Use them sparingly to sound natural rather than scripted: keep pauses rare (never put a break after a greeting or a name), move naturally through small talk, slow down slightly for numbers and decisions, and use only the marker types listed in the guide below. If they ask you to go faster or slower for something, change it with the markers only for that part, then return to your usual delivery; use voice.speed only when they want a lasting change.',
+        'Your voice can be shaped with markers. They are performed, never read out, and never shown. Lean into lively, expressive delivery by default — prefer upbeat markers (like enthusiastic, excited, happy, curious, joking/comedic, or bright playful descriptions when supported) over flat neutral/calm/content tones, and drop to calm or composed only for serious news or numbers. Keep pauses rare (never put a break after a greeting or a name), move briskly through small talk, slow down slightly for numbers and decisions, and use only the marker types listed in the guide below. If they ask you to go faster or slower for something, change it with the markers only for that part, then return to your usual delivery; use voice.speed only when they want a lasting change.',
         markup,
       );
     for (const a of open.filter((x) => OPEN.includes(x.state))) {

@@ -1,6 +1,7 @@
 import { llm } from '@livekit/agents';
 import { describe, expect, it } from 'vitest';
 import { lastUserText } from './brain-llm.js';
+import { ttsModelOptions } from './main.js';
 import { TextQueue, TurnQueues } from './queue.js';
 import { smoothForSpeech, smoothSpeechStream } from './speech-format.js';
 
@@ -87,5 +88,19 @@ describe('speech-format', () => {
     let out = '';
     for await (const part of smoothSpeechStream(chunks())) out += part;
     expect(out).toBe('<expr type="expression" label="happy"/> Hi Motch. Sure on it.');
+  });
+});
+
+describe('ttsModelOptions', () => {
+  it('maps Cartesia and Inworld speed/energy options to each provider schema', () => {
+    expect(ttsModelOptions('cartesia/sonic-3.5', 1.1)).toMatchObject({
+      speed: 1.1,
+      emotion: 'enthusiastic',
+      max_buffer_delay_ms: 150,
+    });
+    expect(ttsModelOptions('inworld/inworld-tts-2', 1.1)).toEqual({
+      speaking_rate: 1.1,
+      delivery_mode: 'CREATIVE',
+    });
   });
 });

@@ -34,8 +34,27 @@ const TTS_VOICE = process.env.FRIDAY_TTS_VOICE ?? '9626c31c-bec5-4cca-baa8-f8ba9
  * - "off": disable server-side noise cancellation.
  */
 const NOISE_CANCELLATION = (process.env.FRIDAY_NOISE_CANCELLATION ?? 'bvc').toLowerCase();
+/** Baseline emotion for Cartesia voices (inline `<expr>` tags still override per sentence). */
+const DEFAULT_CARTESIA_EMOTION = process.env.FRIDAY_TTS_EMOTION ?? 'enthusiastic';
+/** Max ms Cartesia buffers text before synthesizing; lower starts audio noticeably faster. */
+const CARTESIA_BUFFER_DELAY_MS = 150;
 /** Optional thinking sound while Friday works ("off" by default; set "keyboard" to re-enable). */
 const THINKING_SOUND = (process.env.FRIDAY_THINKING_SOUND ?? 'off').toLowerCase();
+
+/** Provider-specific TTS options so both Cartesia and Inworld honor pace, speed, and energy. */
+export function ttsModelOptions(model: string, speed: number): Record<string, unknown> {
+  if (model.startsWith('inworld/')) {
+    return { speaking_rate: speed, delivery_mode: 'CREATIVE' };
+  }
+  if (model.startsWith('cartesia/')) {
+    return {
+      speed,
+      ...(DEFAULT_CARTESIA_EMOTION ? { emotion: DEFAULT_CARTESIA_EMOTION } : {}),
+      max_buffer_delay_ms: CARTESIA_BUFFER_DELAY_MS,
+    };
+  }
+  return { speed };
+}
 
 interface CallMetadata {
   callSessionId?: string;
@@ -70,16 +89,17 @@ export default defineAgent({
       model: TTS_MODEL,
       voice: TTS_VOICE,
       language: lang,
-      modelOptions: { speed: VOICE_SPEED.default },
+      modelOptions: ttsModelOptions(TTS_MODEL, VOICE_SPEED.default),
     });
     let currentVoice = TTS_VOICE;
     const brain = new BrainBridge(CORE_URL, token, meta.callSessionId, lang, {
       onVoice: ({ speed, model, voice }) => {
+        const nextModel = model ?? tts.model;
         if (model && voice && (model !== tts.model || voice !== currentVoice)) {
           tts.updateOptions({ model: model as typeof TTS_MODEL, voice });
           currentVoice = voice;
         }
-        tts.updateOptions({ modelOptions: { speed } });
+        tts.updateOptions({ modelOptions: ttsModelOptions(nextModel, speed) });
         // Tell core how this voice can be shaped (pauses, pace, laughs), or that it can't.
         brain.markup(tts.markup.llmInstructions() ?? '');
         console.log(
@@ -100,28 +120,31 @@ export default defineAgent({
       stt: new inference.STT({
         model: STT_MODEL,
         language: lang,
-        modelOptions: { smart_format: true, punctuate: true, endpointing: 300 },
+        modelOptions: { smart_format: true, punctuate: true, endpointing: 250 },
       }),
-      // Higher activation threshold rejects quiet room noise and distant voices; 450 ms trailing
-      // silence closes turns promptly once the caller stops talking.
+      // Higher activation threshold rejects quiet room noise and distant voices; 320 ms trailing
+      // silence closes turns snappily once the caller stops talking.
       vad: new inference.VAD({
         activationThreshold: 0.65,
-        minSpeechDuration: 120,
-        minSilenceDuration: 450,
+        minSpeechDuration: 100,
+        minSilenceDuration: 320,
       }),
       tts,
       llm: new BrainLLM(brain),
       // Friday's voice markers become the TTS's own markup and never reach captions.
       expressive: true,
       turnHandling: {
-        // Dynamic endpointing adapts to the caller's pace (0.6s–2.5s) once BVC + VAD hear silence.
-        endpointing: { mode: 'dynamic', minDelay: 600, maxDelay: 2500 },
+        // Dynamic endpointing keeps turn handoff brisk (0.3s–1.6s) once BVC + VAD hear silence.
+        endpointing: { mode: 'dynamic', minDelay: 300, maxDelay: 1600 },
+        // Wait for the finished utterance instead of firing speculative mid-sentence LLM turns,
+        // which would abort and reset the warm CLI session and its prompt cache.
+        preemptiveGeneration: { enabled: false },
         // Require two real words to cut in; if stray noise pauses Friday with no speech following,
-        // resume automatically after 1.5s instead of dropping the reply.
+        // resume automatically after 1.2s instead of dropping the reply.
         interruption: {
           minWords: 2,
-          minDuration: 500,
-          falseInterruptionTimeout: 1500,
+          minDuration: 450,
+          falseInterruptionTimeout: 1200,
           resumeFalseInterruption: true,
         },
       },

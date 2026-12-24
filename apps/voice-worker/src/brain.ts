@@ -59,7 +59,7 @@ export class BrainBridge {
       id,
       text: queue,
       cancel: () => {
-        if (!queue.ended) this.#client.cancel();
+        if (!queue.ended) this.#client.cancel(id);
         queue.end();
       },
     };

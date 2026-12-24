@@ -60,13 +60,13 @@ export class BrainHandler {
       stopVoice?.();
       if (session) this.calls.setMarkup(session.callSessionId, null);
     });
-    let turn: AbortController | null = null;
+    let turn: { id: string; controller: AbortController } | null = null;
     let chain = Promise.resolve();
 
     const run = (turnId: string, input: { speech: string } | { update: string }) => {
-      turn?.abort();
+      turn?.controller.abort();
       const controller = new AbortController();
-      turn = controller;
+      turn = { id: turnId, controller };
       const s = session;
       if (!s) return;
       chain = chain.then(() =>
@@ -179,9 +179,10 @@ export class BrainHandler {
         this.calls.setMarkup(session.callSessionId, msg.instructions || null, session.voiceId);
         markupArrived();
       } else if (msg.type === 'brain.turn') run(msg.turnId, { speech: msg.text });
-      else if (msg.type === 'brain.cancel') turn?.abort();
-      else if (msg.type === 'brain.close') {
-        turn?.abort();
+      else if (msg.type === 'brain.cancel') {
+        if (turn && (!msg.turnId || turn.id === msg.turnId)) turn.controller.abort();
+      } else if (msg.type === 'brain.close') {
+        turn?.controller.abort();
         const s = session;
         await this.tenant.run({ tenantId: s.tenantId, memberId: s.memberId }, () =>
           this.calls.end(s.callSessionId),
@@ -191,7 +192,7 @@ export class BrainHandler {
     });
 
     socket.on('close', () => {
-      turn?.abort();
+      turn?.controller.abort();
       const s = session;
       // A worker can reconnect mid-call, so only a browser hang-up ends the call.
       if (s && !service) {

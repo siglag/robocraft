@@ -79,9 +79,13 @@ export class BrainClient {
     this.#send({ type: 'brain.markup', instructions });
   }
 
-  /** Barge-in: the person started talking, so stop the current reply. */
-  cancel(): void {
-    if (this.#current) this.#send({ type: 'brain.cancel', turnId: this.#current });
+  /** Barge-in: the person started talking, so stop the active reply (or a specific turn). */
+  cancel(turnId?: string): void {
+    const target = turnId ?? this.#current;
+    if (!target) return;
+    // Never cancel a newer turn when an older superseded stream cleans up.
+    if (turnId && this.#current && this.#current !== turnId) return;
+    this.#send({ type: 'brain.cancel', turnId: target });
   }
 
   close(reason: 'hangup' | 'timeout' | 'error' = 'hangup'): void {
