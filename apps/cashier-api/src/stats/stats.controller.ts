@@ -84,6 +84,12 @@ export class StatsController {
     const salaryPaid = round3(
       staff.flatMap((e) => e.payments).reduce((s, p) => s + money(p.amount), 0),
     );
+    const salaryDue = round3(
+      staff.reduce((s, e) => {
+        const paid = e.payments.reduce((a, p) => a + money(p.amount), 0);
+        return s + Math.max(0, money(e.salary) - paid);
+      }, 0),
+    );
 
     return {
       days: q.days,
@@ -116,7 +122,7 @@ export class StatsController {
       salaries: {
         total: salaryTotal,
         paid: salaryPaid,
-        due: round3(Math.max(0, salaryTotal - salaryPaid)),
+        due: salaryDue,
       },
       feedback: {
         count: feedback.length,

@@ -143,9 +143,10 @@ function CustomerSheet({
   const [method, setMethod] = useState<'cash' | 'cliq'>('cash');
   const [limit, setLimit] = useState('');
   useEffect(() => {
+    if (!id) return;
     setAmount('');
     setLimit(d.data?.ownTabLimit != null ? String(d.data.ownTabLimit) : '');
-  }, [d.data?.ownTabLimit]);
+  }, [id, d.data?.ownTabLimit]);
   const pay = useMutation({
     mutationFn: () => api.payTab(id ?? '', Number(amount), method),
     onSuccess: () => {

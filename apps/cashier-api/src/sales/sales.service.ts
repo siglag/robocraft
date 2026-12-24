@@ -59,7 +59,11 @@ export class SalesService {
   async checkout(input: CheckoutInput, caller: Caller) {
     const actor = ActivityService.actor(caller);
     const sale = await this.prisma.$transaction(async (tx) => {
-      const ids = input.items.map((i) => i.productId);
+      const ids = [...new Set(input.items.map((i) => i.productId))].sort();
+      if (ids.length) {
+        // Lock product rows in deterministic order so concurrent checkouts/restocks serialize.
+        await tx.$queryRaw`SELECT id FROM "product" WHERE id = ANY(${ids}::text[]) ORDER BY id FOR UPDATE`;
+      }
       const products = await tx.product.findMany({ where: { id: { in: ids } } });
       const basket = priceBasket(
         input.items,
@@ -83,18 +87,30 @@ export class SalesService {
         } else {
           const found = await tx.customer.findUnique({ where: { phone: input.customer.phone } });
           if (found) customerId = found.id;
-          else if (input.customer.name)
-            customerId = (
-              await tx.customer.create({
-                data: { phone: input.customer.phone, name: input.customer.name },
-              })
-            ).id;
-          else throw new NotFoundException('No customer with that number. Add a name to sign up.');
+          else if (input.customer.name) {
+            try {
+              customerId = (
+                await tx.customer.create({
+                  data: { phone: input.customer.phone, name: input.customer.name },
+                })
+              ).id;
+            } catch (e) {
+              if ((e as { code?: string }).code !== 'P2002') throw e;
+              const race = await tx.customer.findUniqueOrThrow({
+                where: { phone: input.customer.phone },
+              });
+              customerId = race.id;
+            }
+          } else {
+            throw new NotFoundException('No customer with that number. Add a name to sign up.');
+          }
         }
       }
       if (input.method === 'tab') {
         if (!customerId)
           throw new BadRequestException('Putting it on the tab needs your phone number');
+        // Lock customer row so concurrent tab checkouts cannot bypass the tab limit.
+        await tx.$queryRaw`SELECT id FROM "customer" WHERE id = ${customerId} FOR UPDATE`;
         const shop = await tx.shop.findUniqueOrThrow({ where: { id: 1 } });
         const c = await tx.customer.findUniqueOrThrow({ where: { id: customerId } });
         const limit = money(c.tabLimit ?? shop.tabLimit);
@@ -129,8 +145,7 @@ export class SalesService {
         include: saleInclude,
       });
       for (const i of basket.items) {
-        const after = i.product.stock - i.qty;
-        await tx.product.update({
+        const updated = await tx.product.update({
           where: { id: i.product.id },
           data: { stock: { decrement: i.qty } },
         });
@@ -138,7 +153,7 @@ export class SalesService {
           data: {
             productId: i.product.id,
             delta: -i.qty,
-            after,
+            after: updated.stock,
             reason: 'sale',
             saleId: created.id,
             actor,
@@ -200,9 +215,14 @@ export class SalesService {
   async refund(id: string, note: string | undefined, caller: Caller) {
     const actor = ActivityService.actor(caller);
     const sale = await this.prisma.$transaction(async (tx) => {
+      // Atomically claim the refund first so concurrent refund requests cannot restock or credit twice.
+      const claimed = await tx.sale.updateMany({
+        where: { id, status: 'paid' },
+        data: { status: 'refunded', refundedAt: new Date() },
+      });
       const s = await tx.sale.findUnique({ where: { id }, include: saleInclude });
       if (!s) throw new NotFoundException('No such sale');
-      if (s.status === 'refunded') throw new ConflictException('Already refunded');
+      if (claimed.count === 0) throw new ConflictException('Already refunded');
       for (const i of s.items) {
         const p = await tx.product.update({
           where: { id: i.productId },
@@ -230,11 +250,7 @@ export class SalesService {
             actor,
           },
         });
-      return tx.sale.update({
-        where: { id },
-        data: { status: 'refunded', refundedAt: new Date() },
-        include: saleInclude,
-      });
+      return s;
     });
     await this.activity.record(
       caller,

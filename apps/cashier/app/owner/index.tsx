@@ -42,8 +42,12 @@ export default function Overview() {
           <View style={st.stats}>
             <Stat
               label={days === 1 ? 'Sales today' : `Sales, last ${days} days`}
-              value={m(o.data.period.revenue)}
-              note={`${o.data.period.sales} sales · ${m(o.data.period.averageBasket)} on average`}
+              value={m(days === 1 ? o.data.today.revenue : o.data.period.revenue)}
+              note={
+                days === 1
+                  ? `${o.data.today.sales} sales · ${m(o.data.today.sales ? o.data.today.revenue / o.data.today.sales : 0)} on average`
+                  : `${o.data.period.sales} sales · ${m(o.data.period.averageBasket)} on average`
+              }
             />
             <Stat
               label="Gross profit"

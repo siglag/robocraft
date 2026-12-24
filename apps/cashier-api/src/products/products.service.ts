@@ -157,6 +157,8 @@ export class ProductsService {
   ) {
     const actor = ActivityService.actor(caller);
     const p = await this.prisma.$transaction(async (tx) => {
+      // Lock the product row so a concurrent checkout cannot be overwritten by a restock or count.
+      await tx.$queryRaw`SELECT id FROM "product" WHERE id = ${id} FOR UPDATE`;
       const cur = await tx.product.findUnique({ where: { id } });
       if (!cur) throw new NotFoundException('No such product');
       const delta = 'add' in change ? change.add : change.set - cur.stock;

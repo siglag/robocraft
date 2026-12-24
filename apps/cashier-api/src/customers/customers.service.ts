@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ActivityService } from '../activity/activity.service.js';
 import type { Caller } from '../auth/access.js';
-import { money, round3 } from '../platform/http.js';
+import { money } from '../platform/http.js';
 import { PrismaService } from '../platform/prisma.service.js';
 import { tabRoom } from '../sales/basket.js';
 
@@ -78,14 +78,21 @@ export class CustomersService {
 
   /** A customer and everything they did: purchases, tab charges and payments, feedback. */
   async get(id: string) {
-    const c = await this.prisma.customer.findUnique({
-      where: { id },
-      include: {
-        sales: { orderBy: { createdAt: 'desc' }, take: 50, include: { items: true } },
-        tab: { orderBy: { createdAt: 'desc' }, take: 100 },
-        feedback: { orderBy: { createdAt: 'desc' }, take: 20 },
-      },
-    });
+    const [c, totals] = await Promise.all([
+      this.prisma.customer.findUnique({
+        where: { id },
+        include: {
+          _count: { select: { sales: true } },
+          sales: { orderBy: { createdAt: 'desc' }, take: 50, include: { items: true } },
+          tab: { orderBy: { createdAt: 'desc' }, take: 100 },
+          feedback: { orderBy: { createdAt: 'desc' }, take: 20 },
+        },
+      }),
+      this.prisma.sale.aggregate({
+        where: { customerId: id, status: 'paid' },
+        _sum: { total: true },
+      }),
+    ]);
     if (!c) throw new NotFoundException('No such customer');
     const balance = (await this.#balances([id])).get(id) ?? 0;
     const paid = c.sales.filter((s) => s.status === 'paid');
@@ -101,8 +108,8 @@ export class CustomersService {
       tabBalance: balance,
       tabLimit: await this.#limit(c.tabLimit),
       ownTabLimit: c.tabLimit === null ? null : money(c.tabLimit),
-      spent: round3(paid.reduce((s, x) => s + money(x.total), 0)),
-      visits: c.sales.length,
+      spent: money(totals._sum.total),
+      visits: c._count.sales,
       favourites: [...counts]
         .sort((a, b) => b[1] - a[1])
         .slice(0, 5)
@@ -165,28 +172,31 @@ export class CustomersService {
     note: string | undefined,
     caller: Caller,
   ) {
-    const c = await this.prisma.customer.findUnique({ where: { id } });
-    if (!c) throw new NotFoundException('No such customer');
-    const balance = (await this.#balances([id])).get(id) ?? 0;
-    if (amount > balance + 0.0005)
-      throw new ConflictException(
-        balance > 0
-          ? `${c.name} owes ${balance}; that is more than the tab`
-          : `${c.name} owes nothing`,
-      );
-    await this.prisma.tabEntry.create({
-      data: {
-        customerId: id,
-        amount: -amount,
-        method,
-        note: note ?? null,
-        actor: ActivityService.actor(caller),
-      },
+    const actor = ActivityService.actor(caller);
+    const name = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "customer" WHERE id = ${id} FOR UPDATE`;
+      const c = await tx.customer.findUnique({ where: { id } });
+      if (!c) throw new NotFoundException('No such customer');
+      const agg = await tx.tabEntry.aggregate({
+        where: { customerId: id },
+        _sum: { amount: true },
+      });
+      const balance = money(agg._sum.amount);
+      if (amount > balance + 0.0005)
+        throw new ConflictException(
+          balance > 0
+            ? `${c.name} owes ${balance}; that is more than the tab`
+            : `${c.name} owes nothing`,
+        );
+      await tx.tabEntry.create({
+        data: { customerId: id, amount: -amount, method, note: note ?? null, actor },
+      });
+      return c.name;
     });
     await this.activity.record(
       caller,
       'tab.paid',
-      `${c.name} paid ${amount} off their tab by ${method === 'cliq' ? 'CliQ' : 'cash'}`,
+      `${name} paid ${amount} off their tab by ${method === 'cliq' ? 'CliQ' : 'cash'}`,
       ['customers'],
     );
     return this.get(id);

@@ -50,7 +50,15 @@ async function request<T>(
   }
   if (res.status === 204) return undefined as T;
   const text = await res.text();
-  const json = text ? (JSON.parse(text) as unknown) : undefined;
+  let json: unknown;
+  if (text) {
+    try {
+      json = JSON.parse(text) as unknown;
+    } catch {
+      if (!res.ok) throw new ApiError(res.status, `Error ${res.status}`);
+      throw new ApiError(res.status, 'Unexpected response from the till server');
+    }
+  }
   if (!res.ok) {
     const m = (json as { message?: unknown } | undefined)?.message;
     throw new ApiError(

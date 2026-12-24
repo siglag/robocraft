@@ -7,7 +7,7 @@ import {
   NotePencil,
   Star,
 } from 'phosphor-react-native';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiError, type Checkout, useApi } from './api';
 import { money } from './format';
@@ -85,15 +85,19 @@ export function PaySheet({
     }
   };
 
+  const lookupSeq = useRef(0);
   const lookup = async (digits: string) => {
+    const seq = ++lookupSeq.current;
     setPhone(digits);
     setFound(null);
     setError(null);
     if (digits.length < 10) return;
     try {
       const res = await api.lookup(digits);
+      if (lookupSeq.current !== seq) return;
       setFound(res.found ? res : 'none');
     } catch (e) {
+      if (lookupSeq.current !== seq) return;
       setError(e);
     }
   };
@@ -308,6 +312,14 @@ function Done({ sale, currency, onClose }: { sale: Sale; currency: string; onClo
     if (left <= 0) onClose();
   }, [left, onClose]);
 
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    },
+    [],
+  );
+
   const send = async () => {
     setSent(true);
     try {
@@ -315,7 +327,7 @@ function Done({ sale, currency, onClose }: { sale: Sale; currency: string; onClo
     } catch {
       // Feedback is a nicety: never hold the counter up for it.
     }
-    setTimeout(onClose, 1400);
+    closeTimer.current = setTimeout(onClose, 1400);
   };
 
   const how = { cash: 'paid in cash', cliq: 'paid by CliQ', tab: 'on your tab' }[sale.method];
