@@ -157,7 +157,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
         let micOn = micAllowed;
         if (micAllowed) {
           try {
-            await r.localParticipant.setMicrophoneEnabled(true);
+            await r.localParticipant.setMicrophoneEnabled(true, {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            });
           } catch {
             micOn = false;
           }

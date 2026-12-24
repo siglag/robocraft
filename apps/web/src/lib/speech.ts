@@ -125,7 +125,7 @@ export class Speaker {
   push(text: string): void {
     this.#buffer += text;
     for (;;) {
-      const match = /^(.*?[.!?؟،\n])\s+(.*)$/s.exec(this.#buffer);
+      const match = /^(.*?[.!?؟\n])\s+(.*)$/s.exec(this.#buffer);
       if (!match?.[1]) break;
       this.#say(match[1]);
       this.#buffer = match[2] ?? '';
