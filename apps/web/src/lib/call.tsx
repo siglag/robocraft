@@ -25,6 +25,13 @@ import { canListen, type Listener, listen, Speaker } from './speech';
 const morph = (update: () => void) => startTransition(update);
 
 export type CallPhase = 'idle' | 'ringing' | 'connecting' | 'live' | 'ended';
+export type AgentActivity = 'idle' | 'listening' | 'thinking' | 'speaking';
+
+export interface CallExpression {
+  readonly expression?: string;
+  readonly mood?: string;
+  readonly seq: number;
+}
 
 export interface Line {
   readonly id: number;
@@ -43,6 +50,10 @@ export interface CallState {
   readonly listening: boolean;
   /** Friday is talking right now (the microphone is paused meanwhile). */
   readonly speaking: boolean;
+  /** Fine-grained agent state for the live avatar (idle, listening, thinking, speaking). */
+  readonly agentState: AgentActivity;
+  /** Latest vocal expression/mood metadata from Friday's TTS stream. */
+  readonly expression: CallExpression | null;
   /** What the person is saying, before it's final. */
   readonly interim: string;
   readonly note: string | null;
@@ -58,9 +69,12 @@ interface CallApi extends CallState {
   dismiss(): void;
   /** Stops Friday mid-sentence so the person can talk. */
   interrupt(): void;
+  /** Subscribes to 60 fps normalized output voice volume (0..1) without causing React renders. */
+  subscribeVoiceLevel(listener: (level: number | null) => void): () => void;
 }
 
 let lineSeq = 0;
+let exprSeq = 0;
 const nextId = () => ++lineSeq;
 
 const idle: CallState = {
@@ -71,6 +85,8 @@ const idle: CallState = {
   confirm: null,
   listening: false,
   speaking: false,
+  agentState: 'idle',
+  expression: null,
   interim: '',
   note: null,
 };
@@ -84,18 +100,34 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
   const livekit = useRef<LiveKitCall | null>(null);
   const listener = useRef<Listener | null>(null);
   const speaker = useRef(new Speaker(lang));
+  const voiceLevelListeners = useRef(new Set<(level: number | null) => void>());
   const patch = useCallback((p: Partial<CallState>) => setState((s) => ({ ...s, ...p })), []);
 
   useEffect(() => {
     speaker.current.setLang(lang);
   }, [lang]);
 
+  const emitVoiceLevel = useCallback((level: number | null) => {
+    for (const fn of voiceLevelListeners.current) fn(level);
+  }, []);
+
+  const subscribeVoiceLevel = useCallback((fn: (level: number | null) => void) => {
+    voiceLevelListeners.current.add(fn);
+    return () => {
+      voiceLevelListeners.current.delete(fn);
+    };
+  }, []);
+
   // Half duplex: the microphone pauses while Friday talks, and resumes when it stops.
   useEffect(() => {
     speaker.current.onSpeaking = (speaking) => {
       if (speaking) listener.current?.pause();
       else listener.current?.resume();
-      patch({ speaking, ...(speaking ? { interim: '' } : {}) });
+      patch({
+        speaking,
+        agentState: speaking ? 'speaking' : 'listening',
+        ...(speaking ? { interim: '' } : {}),
+      });
     };
   }, [patch]);
 
@@ -150,8 +182,22 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
               return { ...s, lines, ...(who === 'you' ? { interim: '' } : {}) };
             });
           },
-          onAgentState: (agent) => patch({ speaking: agent === 'speaking' }),
-          onEnded: () => patch({ listening: false }),
+          onAgentState: (agent) => {
+            const agentState: AgentActivity =
+              agent === 'speaking' || agent === 'thinking' || agent === 'listening'
+                ? agent
+                : 'idle';
+            patch({ speaking: agent === 'speaking', agentState });
+          },
+          onExpression: (expr) => patch({ expression: { ...expr, seq: ++exprSeq } }),
+          onVoiceLevel: emitVoiceLevel,
+          onEnded: () => {
+            if (livekit.current !== call) return;
+            livekit.current = null;
+            emitVoiceLevel(null);
+            morph(() => setState(idle));
+            void queryClient.invalidateQueries();
+          },
         });
         livekit.current = call;
         call
@@ -221,7 +267,7 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
           patch({ phase: 'ended', note: `Couldn't connect the call: ${String(error)}` });
         });
     },
-    [lang, sendTurn, patch],
+    [lang, sendTurn, patch, queryClient, emitVoiceLevel],
   );
 
   const hangUp = useCallback(async () => {
@@ -306,6 +352,7 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
       speaker.current.stop();
       brain.current?.cancel();
     },
+    subscribeVoiceLevel,
   };
   return <CallContext.Provider value={value}>{children}</CallContext.Provider>;
 }

@@ -9,6 +9,7 @@ import {
 import { type FormEvent, useEffect, useRef, useState, ViewTransition } from 'react';
 import { useCall } from '../lib/call';
 import { ApprovalCard } from './ApprovalCard';
+import { CallFace } from './CallFace';
 
 /**
  * The call: an incoming-call card, then a full-screen surface with live captions. Friday's
@@ -111,11 +112,13 @@ export function CallOverlay() {
       ? 'Connecting…'
       : call.phase === 'ended'
         ? 'Call ended'
-        : call.speaking
-          ? 'Friday is talking'
-          : call.listening
-            ? 'Listening'
-            : 'Type to talk';
+        : call.agentState === 'thinking'
+          ? 'Thinking…'
+          : call.speaking
+            ? 'Friday is talking'
+            : call.listening
+              ? 'Listening'
+              : 'Type to talk';
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   const lines = call.lines;
 
@@ -153,122 +156,141 @@ export function CallOverlay() {
           )}
         </header>
 
-        <div className="relative min-h-0 flex-1">
-          <div
-            className="h-full overflow-y-auto px-5 pt-10 pb-6 md:px-10"
-            ref={transcript}
-            data-testid="call-transcript"
-          >
-            <div className="mx-auto flex max-w-2xl flex-col gap-5">
-              {lines.map((l, i) => {
-                const latest =
-                  i === lines.length - 1 || (i === lines.length - 2 && lines.at(-1)?.who === 'you');
-                return (
-                  <p
-                    key={l.id}
-                    dir="auto"
-                    className={`leading-snug transition-[opacity,font-size] duration-300 ${
-                      l.who === 'you'
-                        ? `self-end text-end text-brand ${latest ? 'text-xl' : 'text-base opacity-50'}`
-                        : latest
-                          ? 'text-2xl font-medium tracking-tight md:text-3xl'
-                          : 'text-lg opacity-40'
-                    }`}
-                  >
-                    {l.who === 'you' && <span className="sr-only">You: </span>}
-                    {l.text.replace(/[*_`]/g, '')}
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          <div className="order-2 flex min-h-0 flex-1 flex-col md:order-1 md:min-w-0">
+            <div
+              className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-6 md:px-10 md:pt-8"
+              ref={transcript}
+              data-testid="call-transcript"
+            >
+              <div className="mx-auto flex max-w-2xl flex-col gap-5 md:mx-0">
+                {lines.map((l, i) => {
+                  const latest =
+                    i === lines.length - 1 ||
+                    (i === lines.length - 2 && lines.at(-1)?.who === 'you');
+                  return (
+                    <p
+                      key={l.id}
+                      dir="auto"
+                      className={`leading-snug transition-[opacity,font-size] duration-300 ${
+                        l.who === 'you'
+                          ? `self-end text-end text-brand ${latest ? 'text-xl' : 'text-base opacity-50'}`
+                          : latest
+                            ? 'text-2xl font-medium tracking-tight md:text-3xl'
+                            : 'text-lg opacity-40'
+                      }`}
+                    >
+                      {l.who === 'you' && <span className="sr-only">You: </span>}
+                      {l.text.replace(/[*_`]/g, '')}
+                    </p>
+                  );
+                })}
+                {call.interim && (
+                  <p dir="auto" className="self-end text-end text-xl text-ink-3">
+                    {call.interim}
                   </p>
-                );
-              })}
-              {call.interim && (
-                <p dir="auto" className="self-end text-end text-xl text-ink-3">
-                  {call.interim}
-                </p>
-              )}
-              {call.note && (
-                <p className="text-center text-sm text-muted-foreground">{call.note}</p>
-              )}
+                )}
+                {call.note && (
+                  <p className="text-center text-sm text-muted-foreground md:text-start">
+                    {call.note}
+                  </p>
+                )}
+              </div>
             </div>
+
+            {call.confirm && (
+              <div className="mx-auto w-full max-w-2xl px-4 pb-3 md:mx-0 md:px-10">
+                <ApprovalCard
+                  approval={call.confirm}
+                  busy={busy}
+                  onConfirm={(d) => void confirm(d)}
+                />
+              </div>
+            )}
+
+            {call.phase !== 'ended' && (
+              <footer className="mx-auto w-full max-w-2xl px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] md:mx-0 md:px-10">
+                {keyboard && live && (
+                  <form onSubmit={submit} className="mb-4 flex animate-rise gap-2">
+                    <input
+                      aria-label="Say something"
+                      value={typed}
+                      onChange={(e) => setTyped(e.target.value)}
+                      placeholder="Say something"
+                      dir="auto"
+                      className="h-11 min-w-0 flex-1 rounded-full border border-input bg-white px-4 text-sm outline-none placeholder:text-muted-foreground focus:border-ring"
+                    />
+                    <button
+                      type="submit"
+                      aria-label="Send"
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-ink text-white"
+                    >
+                      <SendHorizontal className="size-5" aria-hidden />
+                    </button>
+                  </form>
+                )}
+                <div className="flex items-center justify-center gap-6 md:justify-start">
+                  <button
+                    type="button"
+                    aria-label={keyboard ? 'Hide keyboard' : 'Type instead'}
+                    aria-pressed={keyboard}
+                    onClick={() => setKeyboard((k) => !k)}
+                    className="inline-flex size-12 items-center justify-center rounded-full bg-white shadow-raised transition-colors hover:bg-raised aria-pressed:bg-well"
+                  >
+                    <Keyboard className="size-5" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={call.interrupt}
+                    disabled={!call.speaking}
+                    aria-label={
+                      call.speaking
+                        ? 'Interrupt Friday'
+                        : call.listening
+                          ? 'Listening'
+                          : 'Microphone off'
+                    }
+                    className="relative inline-flex size-20 items-center justify-center rounded-full"
+                  >
+                    <span
+                      className={`absolute inset-0 rounded-full ${call.speaking ? 'animate-breathe bg-teal/35' : call.listening ? 'animate-breathe bg-lime/60' : 'bg-card'}`}
+                    />
+                    <span className="relative inline-flex size-16 items-center justify-center rounded-full bg-white shadow-raised">
+                      {call.listening || call.speaking ? (
+                        <Mic className="size-6" aria-hidden />
+                      ) : (
+                        <MicOff className="size-6 text-muted-foreground" aria-hidden />
+                      )}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void call.hangUp()}
+                    aria-label="Hang up"
+                    className="inline-flex size-12 items-center justify-center rounded-full bg-destructive text-white transition-colors hover:bg-destructive/85"
+                  >
+                    <PhoneOff className="size-5" aria-hidden />
+                  </button>
+                </div>
+                {call.speaking && (
+                  <p className="mt-3 text-center text-xs text-muted-foreground md:text-start">
+                    Tap the circle to interrupt
+                  </p>
+                )}
+              </footer>
+            )}
+          </div>
+
+          <div className="order-1 flex shrink-0 items-center justify-center px-6 py-3 md:order-2 md:w-[44%] md:border-s md:border-border/50 md:px-8 md:py-0 lg:w-[46%]">
+            <CallFace
+              phase={call.phase}
+              agentState={call.agentState}
+              expression={call.expression}
+              lastLine={lines.at(-1)}
+              subscribeVoiceLevel={call.subscribeVoiceLevel}
+            />
           </div>
         </div>
-
-        {call.confirm && (
-          <div className="mx-auto w-full max-w-2xl px-4 pb-3">
-            <ApprovalCard approval={call.confirm} busy={busy} onConfirm={(d) => void confirm(d)} />
-          </div>
-        )}
-
-        {call.phase !== 'ended' && (
-          <footer className="mx-auto w-full max-w-2xl px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)]">
-            {keyboard && live && (
-              <form onSubmit={submit} className="mb-4 flex animate-rise gap-2">
-                <input
-                  aria-label="Say something"
-                  value={typed}
-                  onChange={(e) => setTyped(e.target.value)}
-                  placeholder="Say something"
-                  dir="auto"
-                  className="h-11 min-w-0 flex-1 rounded-full border border-input bg-white px-4 text-sm outline-none placeholder:text-muted-foreground focus:border-ring"
-                />
-                <button
-                  type="submit"
-                  aria-label="Send"
-                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-ink text-white"
-                >
-                  <SendHorizontal className="size-5" aria-hidden />
-                </button>
-              </form>
-            )}
-            <div className="flex items-center justify-center gap-6">
-              <button
-                type="button"
-                aria-label={keyboard ? 'Hide keyboard' : 'Type instead'}
-                aria-pressed={keyboard}
-                onClick={() => setKeyboard((k) => !k)}
-                className="inline-flex size-12 items-center justify-center rounded-full bg-white shadow-raised transition-colors hover:bg-raised aria-pressed:bg-well"
-              >
-                <Keyboard className="size-5" aria-hidden />
-              </button>
-              <button
-                type="button"
-                onClick={call.interrupt}
-                disabled={!call.speaking}
-                aria-label={
-                  call.speaking
-                    ? 'Interrupt Friday'
-                    : call.listening
-                      ? 'Listening'
-                      : 'Microphone off'
-                }
-                className="relative inline-flex size-20 items-center justify-center rounded-full"
-              >
-                <span
-                  className={`absolute inset-0 rounded-full ${call.speaking ? 'animate-breathe bg-teal/35' : call.listening ? 'animate-breathe bg-lime/60' : 'bg-card'}`}
-                />
-                <span className="relative inline-flex size-16 items-center justify-center rounded-full bg-white shadow-raised">
-                  {call.listening || call.speaking ? (
-                    <Mic className="size-6" aria-hidden />
-                  ) : (
-                    <MicOff className="size-6 text-muted-foreground" aria-hidden />
-                  )}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void call.hangUp()}
-                aria-label="Hang up"
-                className="inline-flex size-12 items-center justify-center rounded-full bg-destructive text-white transition-colors hover:bg-destructive/85"
-              >
-                <PhoneOff className="size-5" aria-hidden />
-              </button>
-            </div>
-            {call.speaking && (
-              <p className="mt-3 text-center text-xs text-muted-foreground">
-                Tap the circle to interrupt
-              </p>
-            )}
-          </footer>
-        )}
       </div>
     </ViewTransition>
   );

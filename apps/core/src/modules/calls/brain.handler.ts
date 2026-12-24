@@ -63,13 +63,21 @@ export class BrainHandler {
       stopVoice?.();
       if (session) this.calls.setMarkup(session.callSessionId, null);
     });
-    let turn: AbortController | null = null;
+    let turn: { id: string; controller: AbortController } | null = null;
+    let hangupTimer: ReturnType<typeof setTimeout> | null = null;
     let chain = Promise.resolve();
 
-    const run = (turnId: string, input: { speech: string } | { update: string }) => {
-      turn?.abort();
+    const clearHangupTimer = () => {
+      if (hangupTimer) {
+        clearTimeout(hangupTimer);
+        hangupTimer = null;
+      }
+    };
+
+    const run = (turnId: string, input: { speech: string; cues?: string } | { update: string }) => {
+      turn?.controller.abort();
       const controller = new AbortController();
-      turn = controller;
+      turn = { id: turnId, controller };
       const s = session;
       if (!s) return;
       chain = chain.then(() =>
@@ -85,8 +93,17 @@ export class BrainHandler {
             );
             send({ type: 'brain.done', turnId });
             // Friday ended the call: the worker hangs up once the goodbye is spoken.
-            if (this.calls.takeHangup(s.callSessionId))
+            if (this.calls.takeHangup(s.callSessionId)) {
               send({ type: 'brain.action', action: 'hangup' });
+              // Safety net: ensure the call closes even if the worker socket drops before brain.close.
+              clearHangupTimer();
+              hangupTimer = setTimeout(() => {
+                void this.tenant.run({ tenantId: s.tenantId, memberId: s.memberId }, () =>
+                  this.calls.end(s.callSessionId),
+                );
+              }, 10_000);
+              hangupTimer.unref();
+            }
           } catch (error) {
             if (controller.signal.aborted) {
               send({ type: 'brain.done', turnId });
@@ -144,7 +161,13 @@ export class BrainHandler {
         );
         const voiceMessage = (v: typeof settings): CoreToWorker => {
           const chosen = voiceById(v.voice);
-          return { type: 'brain.voice', speed: v.speed, model: chosen.model, voice: chosen.voice };
+          return {
+            type: 'brain.voice',
+            speed: v.speed,
+            model: chosen.model,
+            voice: chosen.voice,
+            senseEmotion: v.senseEmotion,
+          };
         };
         const current = session;
         current.voiceId = settings.voice;
@@ -190,10 +213,13 @@ export class BrainHandler {
       if (msg.type === 'brain.markup') {
         this.calls.setMarkup(session.callSessionId, msg.instructions || null, session.voiceId);
         markupArrived();
-      } else if (msg.type === 'brain.turn') run(msg.turnId, { speech: msg.text });
-      else if (msg.type === 'brain.cancel') turn?.abort();
-      else if (msg.type === 'brain.close') {
-        turn?.abort();
+      } else if (msg.type === 'brain.turn')
+        run(msg.turnId, { speech: msg.text, ...(msg.cues ? { cues: msg.cues } : {}) });
+      else if (msg.type === 'brain.cancel') {
+        if (turn && (!msg.turnId || turn.id === msg.turnId)) turn.controller.abort();
+      } else if (msg.type === 'brain.close') {
+        clearHangupTimer();
+        turn?.controller.abort();
         const s = session;
         await this.tenant.run({ tenantId: s.tenantId, memberId: s.memberId }, () =>
           this.calls.end(s.callSessionId),
@@ -203,7 +229,7 @@ export class BrainHandler {
     });
 
     socket.on('close', () => {
-      turn?.abort();
+      turn?.controller.abort();
       const s = session;
       // A worker can reconnect mid-call, so only a browser hang-up ends the call.
       if (s && !service) {

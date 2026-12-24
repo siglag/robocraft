@@ -1,6 +1,9 @@
 import { llm } from '@livekit/agents';
 import { describe, expect, it } from 'vitest';
 import { lastUserText } from './brain-llm.js';
+import { buildConnectChimeWav } from './chime.js';
+import { extractVoiceCues, synthesizeNonverbalText, VoiceCueTracker } from './emotion.js';
+import { sttModelOptions, ttsModelOptions } from './main.js';
 import { TextQueue, TurnQueues } from './queue.js';
 import { smoothForSpeech, smoothSpeechStream } from './speech-format.js';
 
@@ -87,5 +90,102 @@ describe('speech-format', () => {
     let out = '';
     for await (const part of smoothSpeechStream(chunks())) out += part;
     expect(out).toBe('<expr type="expression" label="happy"/> Hi Motch. Sure on it.');
+  });
+});
+
+describe('ttsModelOptions & sttModelOptions', () => {
+  it('maps xAI, Cartesia, and Inworld options to each provider schema', () => {
+    expect(ttsModelOptions('xai/tts-1', 1)).toEqual({ speed: 1 });
+    expect(ttsModelOptions('cartesia/sonic-3.5', 1.1)).toMatchObject({
+      speed: 1.1,
+      emotion: 'enthusiastic',
+      max_buffer_delay_ms: 150,
+    });
+    expect(ttsModelOptions('inworld/inworld-tts-2', 1.0)).toEqual({
+      speaking_rate: 1.0,
+      delivery_mode: 'BALANCED',
+    });
+    expect(sttModelOptions('inworld/inworld-stt-1')).toMatchObject({
+      enable_voice_profile: true,
+    });
+    expect(sttModelOptions('deepgram/nova-3')).toMatchObject({
+      smart_format: true,
+      punctuate: true,
+    });
+  });
+});
+
+describe('emotion detection', () => {
+  it('extracts clear laughing and crying cues while ignoring low-confidence late-night voice noise', () => {
+    expect(
+      extractVoiceCues({
+        vocalStyle: [{ label: 'laughing', confidence: 0.92 }],
+        emotion: [{ label: 'happy', confidence: 0.75 }],
+      }),
+    ).toEqual(['laughing/giggling', 'sounding happy/amused']);
+
+    expect(
+      extractVoiceCues({
+        vocalStyle: [{ label: 'crying', confidence: 0.65 }],
+        emotion: [{ label: 'sad', confidence: 0.88 }],
+      }),
+    ).toEqual(['crying/sobbing', 'sounding genuinely sad']);
+
+    // Relaxed/quiet speech that scores mid-confidence sad/whispering must NOT trigger false alarms.
+    expect(
+      extractVoiceCues({
+        vocalStyle: [
+          { label: 'whispering', confidence: 0.58 },
+          { label: 'crying', confidence: 0.12 },
+        ],
+        emotion: [{ label: 'sad', confidence: 0.55 }],
+      }),
+    ).toEqual([]);
+
+    // Laughing never pairs with a contradictory "sad" label.
+    expect(
+      extractVoiceCues({
+        vocalStyle: [{ label: 'laughing', confidence: 0.55 }],
+        emotion: [{ label: 'sad', confidence: 0.82 }],
+      }),
+    ).toEqual(['laughing/giggling']);
+  });
+
+  it('synthesizes non-verbal text for clear wordless laughs and cries only', () => {
+    expect(synthesizeNonverbalText({ vocalStyle: [{ label: 'laughing', confidence: 0.7 }] })).toBe(
+      '(laughs)',
+    );
+    expect(synthesizeNonverbalText({ vocalStyle: [{ label: 'crying', confidence: 0.6 }] })).toBe(
+      '(crying)',
+    );
+    expect(
+      synthesizeNonverbalText({
+        vocalStyle: [{ label: 'whispering', confidence: 0.5 }],
+        emotion: [{ label: 'sad', confidence: 0.7 }],
+      }),
+    ).toBeNull();
+  });
+
+  it('accumulates and clears turn cues only when enabled', () => {
+    const tracker = new VoiceCueTracker(false);
+    tracker.observe({ vocalStyle: [{ label: 'laughing', confidence: 0.8 }] });
+    expect(tracker.take()).toBeUndefined();
+
+    tracker.setEnabled(true);
+    tracker.observe({ vocalStyle: [{ label: 'laughing', confidence: 0.8 }] });
+    tracker.observe({ emotion: [{ label: 'happy', confidence: 0.75 }] });
+    expect(tracker.take()).toBe('laughing/giggling, sounding happy/amused');
+    expect(tracker.take()).toBeUndefined();
+  });
+});
+
+describe('connect chime', () => {
+  it('generates a valid 48kHz 16-bit mono PCM WAV chime', () => {
+    const wav = buildConnectChimeWav();
+    expect(wav.subarray(0, 4).toString('ascii')).toBe('RIFF');
+    expect(wav.subarray(8, 12).toString('ascii')).toBe('WAVE');
+    expect(wav.readUInt32LE(24)).toBe(48_000);
+    expect(wav.readUInt16LE(22)).toBe(1);
+    expect(wav.length).toBeGreaterThan(40_000);
   });
 });

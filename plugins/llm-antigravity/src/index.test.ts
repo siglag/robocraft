@@ -1,3 +1,5 @@
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { describeLlmContract } from '@friday/test-kit';
 import { describe, expect, it } from 'vitest';
 import {
@@ -9,6 +11,7 @@ import {
   toStreamInput,
   withMediaNotes,
 } from './index.js';
+import type { ProcessSpawner, SpawnedProcess } from './pool.js';
 
 const cfg = configSchema.parse({});
 const line = (o: unknown) => JSON.stringify(o);
@@ -203,5 +206,109 @@ describe('AntigravityLlm', () => {
       resolveCwd('/mnt/c/Users/me/AppData/Local/agy/bin/agy.exe', '/mnt/d/work', 'linux'),
     ).toBe('/mnt/d/work');
     expect(resolveCwd('agy', '/tmp/friday-antigravity', 'linux')).toBe('/tmp/friday-antigravity');
+  });
+
+  it('omits --effort when the configured model already encodes a different effort suffix', () => {
+    const llm = new AntigravityLlm(configSchema.parse({ voiceModel: 'gemini-helium-medium' }));
+    const args = llm.args('voice');
+    expect(args).toEqual(expect.arrayContaining(['--model', 'gemini-helium-medium']));
+    expect(args).not.toContain('--effort');
+    llm.dispose();
+  });
+
+  it('reuses a warm persistent process across consecutive turns even when the minute clock ticks', async () => {
+    let spawns = 0;
+    const inputs: string[][] = [];
+
+    const spawner: ProcessSpawner = () => {
+      const idx = spawns++;
+      const procInputs: string[] = [];
+      inputs.push(procInputs);
+      const stdout = new PassThrough();
+      const stderr = new PassThrough();
+      const emitter = new EventEmitter();
+      let exitCode: number | null = null;
+      let killed = false;
+
+      // Emit init eagerly like real agy.exe does on startup.
+      stdout.write(`${line({ event: 'init', conversation_id: `conv-${idx}` })}\n`);
+
+      const proc: SpawnedProcess = {
+        stdin: {
+          write: (chunk: string) => {
+            procInputs.push(chunk);
+            const turnNum = procInputs.length;
+            queueMicrotask(() => {
+              if (killed) return;
+              stdout.write(`${delta(`Reply ${turnNum}`, 'DONE')}\n`);
+              stdout.write(`${result({ response: `Reply ${turnNum}` })}\n`);
+            });
+            return true;
+          },
+          end: () => {},
+          on: () => proc.stdin,
+        },
+        stdout,
+        stderr,
+        get exitCode() {
+          return exitCode;
+        },
+        get killed() {
+          return killed;
+        },
+        kill: () => {
+          killed = true;
+          exitCode = 0;
+          stdout.end();
+          emitter.emit('close', 0);
+          return true;
+        },
+        on: (ev, cb) => {
+          emitter.on(ev, cb);
+          return proc;
+        },
+      };
+      return proc;
+    };
+
+    const llm = new AntigravityLlm(
+      configSchema.parse({ voiceModel: 'gemini-helium-low', prewarmVoice: false }),
+      undefined,
+      spawner,
+    );
+    try {
+      const collect = async (
+        system: string,
+        messages: { role: 'user' | 'assistant'; text: string }[],
+      ) => {
+        let out = '';
+        for await (const e of llm.stream({ profile: 'voice', system, messages, tools })) {
+          if (e.type === 'text-delta') out += e.text;
+        }
+        return out;
+      };
+
+      const r1 = await collect('Be Friday.\n- Current time: 12:00', [
+        { role: 'user', text: 'Hey Friday' },
+      ]);
+      expect(r1).toBe('Reply 1');
+      expect(spawns).toBe(1);
+
+      // Turn 2 with a ticked clock should reuse process #0 and send only the delta message!
+      const r2 = await collect('Be Friday.\n- Current time: 12:01', [
+        { role: 'user', text: 'Hey Friday' },
+        { role: 'assistant', text: 'Reply 1' },
+        { role: 'user', text: 'How are you?' },
+      ]);
+      expect(r2).toBe('Reply 2');
+      expect(spawns).toBe(1);
+      expect(inputs[0]).toHaveLength(2);
+      const turn2Payload = JSON.parse(inputs[0]?.[1] ?? '{}') as { message: { content: string } };
+      expect(turn2Payload.message.content).toContain('How are you?');
+      expect(turn2Payload.message.content).toContain('[Current time: 12:01]');
+      expect(turn2Payload.message.content).not.toContain('inventory.check');
+    } finally {
+      llm.dispose();
+    }
   });
 });

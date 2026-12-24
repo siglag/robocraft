@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Row, Section } from '@/components/page';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { VoicePicker } from '@/components/VoicePicker';
 import { api } from '@/lib/api';
 
@@ -37,6 +38,7 @@ function VoiceOnCalls() {
           now && {
             speed: change.speed ?? now.speed,
             voice: change.voice ?? now.voice,
+            senseEmotion: change.senseEmotion ?? now.senseEmotion,
           },
       ),
     onSuccess: (v) => queryClient.setQueryData(['voice'], v),
@@ -44,6 +46,7 @@ function VoiceOnCalls() {
   });
   const speed = voice.data?.speed ?? VOICE_SPEED.default;
   const chosen = voice.data?.voice ?? DEFAULT_VOICE;
+  const senseEmotion = voice.data?.senseEmotion ?? false;
   const step = (d: number) =>
     set.mutate({ speed: Number((speed + d * VOICE_SPEED.step).toFixed(1)) });
   return (
@@ -82,6 +85,18 @@ function VoiceOnCalls() {
               <Plus />
             </Button>
           </>
+        }
+      />
+      <Row
+        title="Sense how I sound"
+        description="Listen for laughs, sighs, and mood in your voice. Off by default for sharper transcription."
+        control={
+          <Switch
+            checked={senseEmotion}
+            disabled={!voice.data}
+            onCheckedChange={(on) => set.mutate({ senseEmotion: on })}
+            aria-label="Sense how I sound"
+          />
         }
       />
     </>

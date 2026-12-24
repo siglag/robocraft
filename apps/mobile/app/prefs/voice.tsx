@@ -1,11 +1,12 @@
 import { VOICE_SPEED, type VoiceSettings, type VoiceSettingsInput } from '@friday/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  HeartIcon as Heart,
   MinusIcon as Minus,
   PlusIcon as Plus,
   SpeakerHighIcon as Volume2,
 } from 'phosphor-react-native';
-import { Text, View } from 'react-native';
+import { Switch, Text, View } from 'react-native';
 import { useClient } from '../../src/client';
 import { haptic } from '../../src/haptics';
 import { SettingsPage } from '../../src/page';
@@ -22,6 +23,7 @@ export default function Voice() {
       >
         <VoiceChoice />
         <SpeakingSpeed />
+        <MoodSensing />
       </Section>
     </SettingsPage>
   );
@@ -37,7 +39,12 @@ function useVoiceSettings() {
     onMutate: (change) =>
       queryClient.setQueryData<VoiceSettings>(
         ['voice'],
-        (now) => now && { speed: change.speed ?? now.speed, voice: change.voice ?? now.voice },
+        (now) =>
+          now && {
+            speed: change.speed ?? now.speed,
+            voice: change.voice ?? now.voice,
+            senseEmotion: change.senseEmotion ?? now.senseEmotion,
+          },
       ),
     onSuccess: (v) => queryClient.setQueryData(['voice'], v),
     onError: () => void queryClient.invalidateQueries({ queryKey: ['voice'] }),
@@ -96,6 +103,43 @@ function SpeakingSpeed() {
         size={34}
         disabled={speed >= VOICE_SPEED.max}
         onPress={() => step(1)}
+      />
+    </View>
+  );
+}
+
+/** Off by default for sharper Deepgram transcription; turn on to detect laughs, sighs, and mood. */
+function MoodSensing() {
+  const { voice, set } = useVoiceSettings();
+  const enabled = voice.data?.senseEmotion ?? false;
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+        minHeight: 56,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+      }}
+    >
+      <Heart size={20} color={t.muted} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[type.body, { color: t.ink }]}>Sense how I sound</Text>
+        <Text style={[type.footnote, { color: t.muted }]}>
+          Listen for laughs, sighs, and mood. Off by default for sharper transcription.
+        </Text>
+      </View>
+      <Switch
+        accessibilityLabel="Sense how I sound"
+        value={enabled}
+        disabled={!voice.data}
+        onValueChange={(on) => {
+          haptic.tick();
+          set.mutate({ senseEmotion: on });
+        }}
+        trackColor={{ true: t.ink, false: t.subtle }}
+        thumbColor={t.raised}
       />
     </View>
   );

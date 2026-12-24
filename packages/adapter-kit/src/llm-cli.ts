@@ -133,17 +133,24 @@ export function parseToolCalls(
   const calls: LlmToolCall[] = [];
   const re = /<tool_call>([\s\S]*?)<\/tool_call>/g;
   for (let m = re.exec(text); m; m = re.exec(text)) {
-    let parsed: { tool?: unknown; input?: unknown };
+    let parsed: {
+      tool?: unknown;
+      name?: unknown;
+      input?: unknown;
+      arguments?: unknown;
+      parameters?: unknown;
+    };
     try {
       parsed = JSON.parse(m[1]?.trim() ?? '');
     } catch {
       continue;
     }
-    if (typeof parsed.tool !== 'string' || !known.has(parsed.tool)) continue;
+    const toolId = typeof parsed.tool === 'string' ? parsed.tool : parsed.name;
+    if (typeof toolId !== 'string' || !known.has(toolId)) continue;
     calls.push({
       callId: `${idPrefix}_${crypto.randomUUID()}`,
-      toolId: parsed.tool,
-      input: parsed.input ?? {},
+      toolId,
+      input: parsed.input ?? parsed.arguments ?? parsed.parameters ?? {},
     });
   }
   return calls;

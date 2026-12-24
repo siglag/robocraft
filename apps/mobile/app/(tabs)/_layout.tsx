@@ -11,9 +11,19 @@ import {
   SquaresFourIcon as Squares,
   UsersIcon as Users,
 } from 'phosphor-react-native';
-import { type ColorValue, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef } from 'react';
+import { type ColorValue, type LayoutChangeEvent, Text, View } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import { useCall } from '../../src/call';
 import { useClient, useServerEvents } from '../../src/client';
+import { haptic } from '../../src/haptics';
 import { font, lift, radius, theme as t, type } from '../../src/theme';
 import { IconButton, Press } from '../../src/ui';
 
@@ -115,11 +125,54 @@ function CallButton() {
   );
 }
 
+const PILL_SPRING = { damping: 24, stiffness: 280, mass: 0.75 } as const;
+const TAB_LAYOUT = LinearTransition.springify().damping(24).stiffness(280).mass(0.75);
+
 /**
  * The tabs as the website's pill nav: one rounded tray, the current tab a white pill with its
- * name, the others just icons. The white pill slides between tabs.
+ * name, the others just icons. The white active pill springs smoothly between tabs.
  */
 function PillBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const layouts = useRef<Record<number, { x: number; width: number }>>({});
+  const placed = useRef(false);
+  const pillX = useSharedValue(0);
+  const pillW = useSharedValue(0);
+  const pillOpacity = useSharedValue(0);
+
+  const moveTo = useCallback(
+    (index: number) => {
+      const rect = layouts.current[index];
+      if (!rect || rect.width <= 0) return;
+      if (!placed.current) {
+        placed.current = true;
+        pillX.value = rect.x;
+        pillW.value = rect.width;
+        pillOpacity.value = 1;
+        return;
+      }
+      pillX.value = withSpring(rect.x, PILL_SPRING);
+      pillW.value = withSpring(rect.width, PILL_SPRING);
+      pillOpacity.value = 1;
+    },
+    [pillX, pillW, pillOpacity],
+  );
+
+  useEffect(() => {
+    moveTo(state.index);
+  }, [state.index, moveTo]);
+
+  const onTabLayout = (index: number) => (e: LayoutChangeEvent) => {
+    const { x, width } = e.nativeEvent.layout;
+    layouts.current[index] = { x, width };
+    if (index === state.index) moveTo(index);
+  };
+
+  const pillStyle = useAnimatedStyle(() => ({
+    opacity: pillOpacity.value,
+    width: pillW.value,
+    transform: [{ translateX: pillX.value }],
+  }));
+
   return (
     <View
       style={{
@@ -132,6 +185,7 @@ function PillBar({ state, descriptors, emitter, navigateToTab, insets }: BottomT
       <View
         accessibilityRole="tablist"
         style={{
+          position: 'relative',
           flexDirection: 'row',
           backgroundColor: t.card,
           borderRadius: radius.pill,
@@ -140,6 +194,21 @@ function PillBar({ state, descriptors, emitter, navigateToTab, insets }: BottomT
           ...lift,
         }}
       >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              top: 5,
+              bottom: 5,
+              left: 0,
+              borderRadius: radius.pill,
+              backgroundColor: t.raised,
+              ...lift,
+            },
+            pillStyle,
+          ]}
+        />
         {state.routes.map((route, index) => {
           const options = descriptors[route.key]?.options;
           const focused = state.index === index;
@@ -147,67 +216,74 @@ function PillBar({ state, descriptors, emitter, navigateToTab, insets }: BottomT
           const color = focused ? t.ink : t.muted;
           const badge = options?.tabBarBadge;
           return (
-            <Press
+            <Animated.View
               key={route.key}
-              accessibilityRole="tab"
-              accessibilityLabel={badge ? `${label}, ${badge} waiting` : label}
-              accessibilityState={{ selected: focused }}
-              testID={`tab-${route.name}`}
-              scaleTo={0.95}
-              onPress={() => {
-                const event = emitter.emit({
-                  type: 'tabPress',
-                  target: route.key,
-                  canPreventDefault: true,
-                });
-                if (!focused && !event.defaultPrevented) navigateToTab(route.key);
-              }}
-              style={{
-                flexGrow: focused ? 3 : 1,
-                flexBasis: 0,
-                height: 46,
-                borderRadius: radius.pill,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                backgroundColor: focused ? t.raised : 'transparent',
-                ...(focused ? lift : null),
-              }}
+              layout={TAB_LAYOUT}
+              onLayout={onTabLayout(index)}
+              style={{ flexGrow: focused ? 3 : 1, flexBasis: 0 }}
             >
-              {options?.tabBarIcon?.({ focused, color, size: 22 })}
-              {focused && (
-                <Text
-                  numberOfLines={1}
-                  style={[type.footnote, { color: t.ink, fontFamily: font.semibold }]}
-                >
-                  {label}
-                </Text>
-              )}
-              {badge !== undefined && (
-                <View
-                  style={{
-                    minWidth: 18,
-                    height: 18,
-                    borderRadius: 9,
-                    paddingHorizontal: 5,
-                    backgroundColor: t.ink,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    ...(focused ? null : { position: 'absolute', top: 4, right: '22%' }),
-                  }}
-                >
-                  <Text
-                    style={[
-                      type.caption,
-                      { color: t.brandInk, fontFamily: font.bold, fontSize: 11 },
-                    ]}
+              <Press
+                accessibilityRole="tab"
+                accessibilityLabel={badge ? `${label}, ${badge} waiting` : label}
+                accessibilityState={{ selected: focused }}
+                testID={`tab-${route.name}`}
+                scaleTo={0.95}
+                onPress={() => {
+                  const event = emitter.emit({
+                    type: 'tabPress',
+                    target: route.key,
+                    canPreventDefault: true,
+                  });
+                  if (!focused && !event.defaultPrevented) {
+                    haptic.tick();
+                    navigateToTab(route.key);
+                  }
+                }}
+                style={{
+                  height: 46,
+                  borderRadius: radius.pill,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                {options?.tabBarIcon?.({ focused, color, size: 22 })}
+                {focused && (
+                  <Animated.Text
+                    entering={FadeIn.duration(160)}
+                    exiting={FadeOut.duration(90)}
+                    numberOfLines={1}
+                    style={[type.footnote, { color: t.ink, fontFamily: font.semibold }]}
                   >
-                    {badge}
-                  </Text>
-                </View>
-              )}
-            </Press>
+                    {label}
+                  </Animated.Text>
+                )}
+                {badge !== undefined && (
+                  <View
+                    style={{
+                      minWidth: 18,
+                      height: 18,
+                      borderRadius: 9,
+                      paddingHorizontal: 5,
+                      backgroundColor: t.ink,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      ...(focused ? null : { position: 'absolute', top: 4, right: '22%' }),
+                    }}
+                  >
+                    <Text
+                      style={[
+                        type.caption,
+                        { color: t.brandInk, fontFamily: font.bold, fontSize: 11 },
+                      ]}
+                    >
+                      {badge}
+                    </Text>
+                  </View>
+                )}
+              </Press>
+            </Animated.View>
           );
         })}
       </View>

@@ -10,6 +10,7 @@ import llmAntigravity from '@friday/plugin-llm-antigravity';
 import llmClaudeCode from '@friday/plugin-llm-claude-code';
 import llmCodex from '@friday/plugin-llm-codex';
 import llmDemo from '@friday/plugin-llm-demo';
+import llmLivekit from '@friday/plugin-llm-livekit';
 import mailSmtp from '@friday/plugin-mail-smtp';
 import mediaLivekit from '@friday/plugin-media-livekit';
 import openData from '@friday/plugin-open-data';
@@ -113,6 +114,26 @@ export function buildComposition(
       },
     ];
   }
+  // Optional low-latency LLM for live voice calls via LiveKit Inference. Opt-in via
+  // FRIDAY__VOICE_LLM__ADAPTER=livekit (so voice stays on the main CLI harness by default and
+  // never unexpectedly consumes LiveKit Inference gateway credits).
+  if (
+    config.NODE_ENV !== 'test' &&
+    env.FRIDAY__VOICE_LLM__ADAPTER?.trim() === 'livekit' &&
+    env.LIVEKIT_API_KEY &&
+    env.LIVEKIT_API_SECRET
+  ) {
+    defaults['voice-llm'] = [
+      {
+        adapterId: 'livekit',
+        config: {
+          apiKey: env.LIVEKIT_API_KEY,
+          apiSecret: env.LIVEKIT_API_SECRET,
+          ...(env.FRIDAY__VOICE_LLM__MODEL ? { model: env.FRIDAY__VOICE_LLM__MODEL } : {}),
+        },
+      },
+    ];
+  }
   // Phones ring through push, so ringing is on whenever push is configured (FRIDAY__PUSH__*).
   if (env.FRIDAY__PUSH__ADAPTER) defaults.ring = [{ adapterId: 'push' }];
 
@@ -127,6 +148,7 @@ export function buildComposition(
       llmClaudeCode,
       llmCodex,
       llmDemo,
+      llmLivekit,
       mailSmtp,
       mediaLivekit,
       openData,

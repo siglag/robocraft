@@ -64,3 +64,10 @@ export interface LlmPort {
   stream(request: LlmRequest): AsyncIterable<LlmEvent>;
 }
 export const LlmPort = definePort<LlmPort>('llm');
+
+/**
+ * Optional low-latency model port for live phone calls (`profile: 'voice'`).
+ * When bound (e.g. LiveKit Inference `google/gemini-2.5-flash`), voice turns use it for sub-second
+ * replies while chat and background tasks keep using the main `LlmPort` harness.
+ */
+export const VoiceLlmPort = definePort<LlmPort>('voice-llm');

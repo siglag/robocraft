@@ -1,5 +1,6 @@
 import { type APIConnectOptions, DEFAULT_API_CONNECT_OPTIONS, llm } from '@livekit/agents';
 import type { BrainBridge } from './brain.js';
+import type { VoiceCueTracker } from './emotion.js';
 import { smoothSpeechStream } from './speech-format.js';
 
 /** What the person said last: the newest user message in the conversation. */
@@ -15,7 +16,10 @@ export function lastUserText(chatCtx: llm.ChatContext): string {
  * comes from core's agent (tools, policy, memory), streamed back over the brain protocol.
  */
 export class BrainLLM extends llm.LLM {
-  constructor(private readonly brain: BrainBridge) {
+  constructor(
+    private readonly brain: BrainBridge,
+    private readonly cues?: VoiceCueTracker,
+  ) {
     super();
   }
 
@@ -30,7 +34,7 @@ export class BrainLLM extends llm.LLM {
     chatCtx: llm.ChatContext;
     connOptions?: APIConnectOptions;
   }): llm.LLMStream {
-    return new BrainStream(this, this.brain, { chatCtx, connOptions });
+    return new BrainStream(this, this.brain, this.cues, { chatCtx, connOptions });
   }
 }
 
@@ -38,6 +42,7 @@ class BrainStream extends llm.LLMStream {
   constructor(
     owner: BrainLLM,
     private readonly brain: BrainBridge,
+    private readonly cues: VoiceCueTracker | undefined,
     input: { chatCtx: llm.ChatContext; connOptions: APIConnectOptions },
   ) {
     super(owner, input);
@@ -46,7 +51,8 @@ class BrainStream extends llm.LLMStream {
   protected async run(): Promise<void> {
     const text = lastUserText(this.chatCtx);
     if (!text) return;
-    const turn = this.brain.turn(text);
+    const voiceCues = this.cues?.take();
+    const turn = this.brain.turn(text, voiceCues);
     // Barge-in: the framework aborts the stream when the person talks over Friday.
     this.abortController.signal.addEventListener('abort', () => turn.cancel(), { once: true });
     for await (const content of smoothSpeechStream(turn.text)) {

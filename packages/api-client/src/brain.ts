@@ -12,7 +12,12 @@ export interface BrainHandlers {
     data?: Record<string, unknown>,
   ): void;
   /** How to sound: pace (1 is the voice's natural pace) and, when it changes, which voice. */
-  onVoice?(voice: { speed: number; model?: string | undefined; voice?: string | undefined }): void;
+  onVoice?(voice: {
+    speed: number;
+    model?: string | undefined;
+    voice?: string | undefined;
+    senseEmotion?: boolean | undefined;
+  }): void;
   onClose?(): void;
 }
 
@@ -56,7 +61,12 @@ export class BrainClient {
         handlers.onDone?.(m.turnId);
       } else if (m.type === 'brain.error') handlers.onError?.(m.code, m.message, m.retryable);
       else if (m.type === 'brain.voice')
-        handlers.onVoice?.({ speed: m.speed, model: m.model, voice: m.voice });
+        handlers.onVoice?.({
+          speed: m.speed,
+          model: m.model,
+          voice: m.voice,
+          senseEmotion: m.senseEmotion,
+        });
       else handlers.onAction?.(m.action, m.data);
     };
     this.#ws.onclose = () => handlers.onClose?.();
@@ -67,10 +77,10 @@ export class BrainClient {
   }
 
   /** What the person said. Returns the turn id the reply streams under. */
-  turn(text: string, lang: 'en' | 'ar'): string {
+  turn(text: string, lang: 'en' | 'ar', cues?: string): string {
     const turnId = `t${++this.#turn}`;
     this.#current = turnId;
-    this.#send({ type: 'brain.turn', turnId, text, lang });
+    this.#send({ type: 'brain.turn', turnId, text, lang, ...(cues ? { cues } : {}) });
     return turnId;
   }
 
@@ -79,9 +89,13 @@ export class BrainClient {
     this.#send({ type: 'brain.markup', instructions });
   }
 
-  /** Barge-in: the person started talking, so stop the current reply. */
-  cancel(): void {
-    if (this.#current) this.#send({ type: 'brain.cancel', turnId: this.#current });
+  /** Barge-in: the person started talking, so stop the active reply (or a specific turn). */
+  cancel(turnId?: string): void {
+    const target = turnId ?? this.#current;
+    if (!target) return;
+    // Never cancel a newer turn when an older superseded stream cleans up.
+    if (turnId && this.#current && this.#current !== turnId) return;
+    this.#send({ type: 'brain.cancel', turnId: target });
   }
 
   close(reason: 'hangup' | 'timeout' | 'error' = 'hangup'): void {
