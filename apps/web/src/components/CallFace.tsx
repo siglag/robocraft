@@ -197,20 +197,26 @@ export function CallFace({
   };
 
   if (!mounted) {
-    return <div className="mx-auto size-44 shrink-0 md:size-52" aria-hidden />;
+    return (
+      <div
+        className="mx-auto size-52 shrink-0 sm:size-60 md:size-72 lg:size-88 xl:size-[26rem]"
+        aria-hidden
+      />
+    );
   }
 
   return (
-    <div className="flex shrink-0 flex-col items-center pt-2">
+    <div className="flex shrink-0 flex-col items-center justify-center gap-2">
       <button
         type="button"
         onClick={cycleFigure}
         title={`Tap to switch avatar (${figure})`}
         aria-label={`Friday avatar (${figure}). Tap to switch character`}
-        className="relative size-44 cursor-pointer rounded-full transition-transform duration-300 hover:scale-[1.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring md:size-52"
+        className="relative size-52 cursor-pointer rounded-full transition-transform duration-300 hover:scale-[1.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-60 md:size-72 lg:size-88 xl:size-[26rem]"
       >
         <Visi visi={visi} className="size-full" />
       </button>
+      <span className="text-xs capitalize text-muted-foreground/70">{figure}</span>
     </div>
   );
 }

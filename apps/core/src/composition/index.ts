@@ -114,12 +114,12 @@ export function buildComposition(
       },
     ];
   }
-  // Low-latency LLM for live voice calls (~270–450 ms TTFT via LiveKit Inference) while chat and
-  // background work keep using the main CLI harness. Set FRIDAY_VOICE_FAST_LLM=off to route voice
-  // calls through the main LlmPort adapter instead.
+  // Optional low-latency LLM for live voice calls via LiveKit Inference. Opt-in via
+  // FRIDAY__VOICE_LLM__ADAPTER=livekit (so voice stays on the main CLI harness by default and
+  // never unexpectedly consumes LiveKit Inference gateway credits).
   if (
     config.NODE_ENV !== 'test' &&
-    env.FRIDAY_VOICE_FAST_LLM !== 'off' &&
+    env.FRIDAY__VOICE_LLM__ADAPTER?.trim() === 'livekit' &&
     env.LIVEKIT_API_KEY &&
     env.LIVEKIT_API_SECRET
   ) {
