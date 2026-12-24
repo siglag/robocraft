@@ -2,6 +2,7 @@ import { llm } from '@livekit/agents';
 import { describe, expect, it } from 'vitest';
 import { lastUserText } from './brain-llm.js';
 import { TextQueue, TurnQueues } from './queue.js';
+import { smoothForSpeech, smoothSpeechStream } from './speech-format.js';
 
 describe('TextQueue', () => {
   it('delivers pushed text in order, before and after the reader starts, until ended', async () => {
@@ -52,5 +53,39 @@ describe('TurnQueues', () => {
     expect(turns.size).toBe(1);
     turns.finish('t1');
     expect(turns.size).toBe(0);
+  });
+});
+
+describe('speech-format', () => {
+  it('removes unnatural commas in greetings and short openers while keeping real clauses', () => {
+    expect(smoothForSpeech('Hi, Motch. How you doing?')).toBe('Hi Motch. How you doing?');
+    expect(smoothForSpeech('Hey, Motch! Good morning, boss.')).toBe(
+      'Hey Motch! Good morning boss.',
+    );
+    expect(smoothForSpeech('Sure, let me check. Yeah, got it.')).toBe(
+      'Sure let me check. Yeah got it.',
+    );
+    expect(smoothForSpeech('We need cups, lids, and milk.')).toBe('We need cups, lids, and milk.');
+    expect(smoothForSpeech('<expr type="expression" label="happy"/> Hi, Motch. How are you?')).toBe(
+      '<expr type="expression" label="happy"/> Hi Motch. How are you?',
+    );
+  });
+
+  it('smooths across arbitrary streaming chunk boundaries', async () => {
+    async function* chunks() {
+      for (const c of [
+        '<expr type="expression" ',
+        'label="happy"/> ',
+        'Hi',
+        ',',
+        ' Motch',
+        '. Sure',
+        ', on it.',
+      ])
+        yield c;
+    }
+    let out = '';
+    for await (const part of smoothSpeechStream(chunks())) out += part;
+    expect(out).toBe('<expr type="expression" label="happy"/> Hi Motch. Sure on it.');
   });
 });

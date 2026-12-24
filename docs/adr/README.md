@@ -14,6 +14,7 @@ Each record is short: context, decision, consequences. A record is never edited 
 | 0008 | Game-style onboarding interview; it proposes policy, never activates it | Proposed |
 | 0009 | Voice can reject, but T2/T3 approvals need on-screen confirmation | Proposed |
 | 0010 | Use Prisma 7.10 until Prisma 8 is stable (ADR-0004's fallback) | Accepted |
+| 0011 | Swappable AI CLI harnesses (Antigravity, Codex, Claude) behind `LlmPort` and `SubagentPort` | Accepted |
 
 ---
 
@@ -158,3 +159,20 @@ Supersedes 0004's choice of version. The repository boundary from 0004 stays.
 **Consequences.**
 - The MVP builds on a stable, documented ORM.
 - Moving to Prisma 8 after GA rewrites the repositories and the schema file, and nothing else.
+
+## 0011 — Swappable AI CLI harnesses behind `LlmPort` and `SubagentPort`
+
+**Context.**
+- Relying on a single vendor CLI (Claude Code) ties Friday to one login and quota pool.
+- Teams want to run Friday on Google Antigravity CLI (`agy`), OpenAI Codex CLI (`codex`), or Claude Code CLI (`claude`) by switching an environment variable, without touching core modules.
+- All three CLIs speak their own NDJSON stream format, but Friday needs identical single-step tool execution so `ToolPipeline` and the policy gate control every tool call.
+
+**Decision.**
+- Extract the shared CLI text tool protocol (`<tool_call>`), prompt serialization, process runner, and streaming step driver into `@friday/adapter-kit` (`llm-cli.ts`).
+- Ship one plugin package per CLI harness (`@friday/plugin-llm-antigravity`, `@friday/plugin-llm-codex`, `@friday/plugin-llm-claude-code`), each disabling the CLI's own tools and passing `describeLlmContract`.
+- Register matching `SubagentPort` adapters (`antigravity`, `codex`, `claude-code`) in `@friday/plugin-terminal` so `web.research` and helper tasks follow the chosen harness.
+- Select the harness from `FRIDAY__LLM__ADAPTER` (`antigravity | codex | claude-code | anthropic | demo`), with auto-detection preferring Antigravity CLI, then Codex CLI, then Claude Code CLI, then Anthropic API, then demo.
+
+**Consequences.**
+- Switching AI providers is a single env var change with no core code edits (preserving ADR-0001).
+- Adding a future CLI harness means implementing a small line parser and flag builder over `streamCliStep`.

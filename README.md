@@ -12,10 +12,12 @@ Team Ice&Fire · Track: Small & Medium Enterprises · RoboCraft 2.0.0
 
 - **Node.js 24** and **pnpm 12** (`npm i -g pnpm@12`)
 - **Docker** (or Podman) for the database, or any PostgreSQL 18
-- **A Claude model**, either of:
-  - the [Claude Code CLI](https://docs.claude.com/en/docs/claude-code) installed and signed in (`claude` on your PATH): no key needed;
+- **An AI model harness** (pick explicitly with `FRIDAY__LLM__ADAPTER=antigravity | codex | claude-code | anthropic | demo`):
+  - the **Antigravity CLI** (`agy` on your PATH, signed in with `agy login`): default when installed, no API key needed;
+  - the **Codex CLI** (`codex` on your PATH, signed in with `codex login`): no API key needed;
+  - the [Claude Code CLI](https://docs.claude.com/en/docs/claude-code) (`claude` on your PATH): no API key needed;
   - or an Anthropic API key: put `ANTHROPIC_API_KEY=...` in `.env`.
-- Internet access (Claude, email, weather and exchange-rate services)
+- Internet access (model provider, email, weather and exchange-rate services)
 
 Linux, macOS and Windows (WSL) all work. Computer use (browser, WhatsApp Web, desktop apps) is an extra that only turns on under Windows/WSL.
 
@@ -31,7 +33,7 @@ pnpm --filter @friday/core db:deploy        # create the tables
 pnpm dev                                    # core on :3000, web app on :5173
 ```
 
-Open **http://localhost:5173**. `curl localhost:3000/health` shows which model adapter is in use (`claude-code` or `anthropic`).
+Open **http://localhost:5173**. `curl localhost:3000/health` shows which model adapter is in use (`antigravity`, `codex`, `claude-code`, `anthropic`, or `demo`).
 
 ## The demo case (try this first)
 
@@ -90,18 +92,18 @@ pnpm e2e          # browser tests of the demo story (Playwright)
 
 ## Layout
 
-| Path                                         | What                                                                                                               |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `apps/core`                                  | NestJS core: agent runtime, policy gate, approvals and escalation, inventory, onboarding, calls, scheduled reviews |
-| `apps/web`                                   | Web app (shadcn/ui): chat, approvals, stock, first day, settings, calls                                            |
-| `apps/mobile`                                | Android app (Expo)                                                                                                 |
-| `apps/voice-worker`                          | LiveKit voice agent: Deepgram and Cartesia for speech, core as the brain                                           |
-| `plugins/media-livekit`                      | Starts LiveKit call rooms and sends the voice agent in                                                             |
-| `packages/contracts`                         | Zod schemas shared by every app                                                                                    |
-| `packages/adapter-kit`                       | Ports, `definePlugin` / `defineAdapter` / `defineTool`, resolver, decorators                                       |
-| `packages/test-kit`                          | In-memory fakes for every port, and contract tests                                                                 |
-| `plugins/mail-smtp`                          | Email (SMTP or Ethereal) and purchase orders by email                                                              |
-| `plugins/open-data`                          | Live weather (Open-Meteo) and exchange rates                                                                       |
-| `plugins/llm-*`                              | Claude through the Claude Code CLI or the API, and the offline demo model                                          |
-| `plugins/browser`, `plugins/desktop-windows` | Computer use: Chrome, WhatsApp Web, webmail, Windows apps, voice notes                                             |
-| `plugins/*` (others)                         | pg-boss queue, push (FCM), ringing, dev sign-in, demo supplier                                                     |
+| Path                                         | What                                                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `apps/core`                                  | NestJS core: agent runtime, policy gate, approvals and escalation, inventory, onboarding, calls, scheduled reviews  |
+| `apps/web`                                   | Web app (shadcn/ui): chat, approvals, stock, first day, settings, calls                                             |
+| `apps/mobile`                                | Android app (Expo)                                                                                                  |
+| `apps/voice-worker`                          | LiveKit voice agent: Deepgram and Cartesia for speech, core as the brain                                            |
+| `plugins/media-livekit`                      | Starts LiveKit call rooms and sends the voice agent in                                                              |
+| `packages/contracts`                         | Zod schemas shared by every app                                                                                     |
+| `packages/adapter-kit`                       | Ports, `definePlugin` / `defineAdapter` / `defineTool`, resolver, decorators                                        |
+| `packages/test-kit`                          | In-memory fakes for every port, and contract tests                                                                  |
+| `plugins/mail-smtp`                          | Email (SMTP or Ethereal) and purchase orders by email                                                               |
+| `plugins/open-data`                          | Live weather (Open-Meteo) and exchange rates                                                                        |
+| `plugins/llm-*`                              | Antigravity CLI (`agy`), Codex CLI (`codex`), Claude Code CLI (`claude`), Anthropic API, and the offline demo model |
+| `plugins/browser`, `plugins/desktop-windows` | Computer use: Chrome, WhatsApp Web, webmail, Windows apps, voice notes                                              |
+| `plugins/*` (others)                         | pg-boss queue, push (FCM), ringing, dev sign-in, demo supplier                                                      |

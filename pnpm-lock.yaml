@@ -362,9 +362,15 @@ importers:
       '@friday/plugin-llm-anthropic':
         specifier: workspace:*
         version: link:../../plugins/llm-anthropic
+      '@friday/plugin-llm-antigravity':
+        specifier: workspace:*
+        version: link:../../plugins/llm-antigravity
       '@friday/plugin-llm-claude-code':
         specifier: workspace:*
         version: link:../../plugins/llm-claude-code
+      '@friday/plugin-llm-codex':
+        specifier: workspace:*
+        version: link:../../plugins/llm-codex
       '@friday/plugin-llm-demo':
         specifier: workspace:*
         version: link:../../plugins/llm-demo
@@ -610,6 +616,9 @@ importers:
       '@livekit/agents':
         specifier: 1.12.0
         version: 1.12.0(@livekit/rtc-node@1.2.4)(@modelcontextprotocol/client@2.5.0)(@types/node@24.19.2)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+      '@livekit/noise-cancellation-node':
+        specifier: 0.3.1
+        version: 0.3.1(@livekit/rtc-node@1.2.4)
     devDependencies:
       '@friday/tooling':
         specifier: workspace:*
@@ -900,7 +909,51 @@ importers:
         specifier: 5.1.1
         version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.4))
 
+  plugins/llm-antigravity:
+    dependencies:
+      '@friday/adapter-kit':
+        specifier: workspace:*
+        version: link:../../packages/adapter-kit
+      '@friday/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@friday/test-kit':
+        specifier: workspace:*
+        version: link:../../packages/test-kit
+      '@friday/tooling':
+        specifier: workspace:*
+        version: link:../../packages/tooling
+      vitest:
+        specifier: 5.1.1
+        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.4))
+
   plugins/llm-claude-code:
+    dependencies:
+      '@friday/adapter-kit':
+        specifier: workspace:*
+        version: link:../../packages/adapter-kit
+      '@friday/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@friday/test-kit':
+        specifier: workspace:*
+        version: link:../../packages/test-kit
+      '@friday/tooling':
+        specifier: workspace:*
+        version: link:../../packages/tooling
+      vitest:
+        specifier: 5.1.1
+        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.4))
+
+  plugins/llm-codex:
     dependencies:
       '@friday/adapter-kit':
         specifier: workspace:*
@@ -2255,6 +2308,36 @@ packages:
 
   '@livekit/mutex@1.1.1':
     resolution: {integrity: sha512-EsshAucklmpuUAfkABPxJNhzj9v2sG7JuzFDL4ML1oJQSV14sqrpTYnsaOudMAw9yOaW53NU3QQTlUQoRs4czw==}
+
+  '@livekit/noise-cancellation-darwin-arm64@0.3.1':
+    resolution: {integrity: sha512-w0Mrh3XY1wUsB93CLHxmRtzCLPtNi1iSZlIyCmyCqU+zDTajXm6f0YlzuApn3OpzVRkU4fMMToxPk9uGM4qMng==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@livekit/noise-cancellation-darwin-x64@0.3.1':
+    resolution: {integrity: sha512-pKIDy6CoBAV39E/A9rVIEfHEJELJIVwpVPH+eo0DJYvo1YlBkf7PX0+VYxxCU5g019RPFRtW2N4LBATtDmk2Tg==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@livekit/noise-cancellation-linux-arm64@0.3.1':
+    resolution: {integrity: sha512-g7hgdHSnj6/kYjCPFGhWa8yzGZxll7PQVQ6fqkiucH+QzW+E0v81cV2Jm52cG9F+YvoVa59jQY7tt5jnM2A0QA==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@livekit/noise-cancellation-linux-x64@0.3.1':
+    resolution: {integrity: sha512-M42kOATxjwQvKX0kvvyvW6GNh7jv4/BXNmORyYg3MW4y1Ld0C77l0s5eIQB5ttu4YHIAddbxIJ0gwnpzNQwZVg==}
+    cpu: [x64]
+    os: [linux]
+
+  '@livekit/noise-cancellation-node@0.3.1':
+    resolution: {integrity: sha512-o4jBs8oDqKCjDK9iALldHDruwE56lrczrJHnND/EFiBRCNmQmrfc7mqEXjPbe5q6WX0mo2iUfQ2StAEUyU2bFQ==}
+    peerDependencies:
+      '@livekit/rtc-node': ^0.13.11 || ^1.0.0
+
+  '@livekit/noise-cancellation-win32-x64@0.3.1':
+    resolution: {integrity: sha512-5gRp+sh2sTNMrJOq8vnn/SP/Gzq6DFuv5y6NX94J192ceDyjizCdYZ9EFhZiLDKaGlxgRMtLUe4YG5YIPQscVg==}
+    cpu: [x64]
+    os: [win32]
 
   '@livekit/protocol@1.53.0':
     resolution: {integrity: sha512-dM562Q7sEQbJ9ZghjIpcVuRxRApGNwJW/JfXRub+dJT8J1cC2Tep0SyYkDzOawix7+0x969fnjXt0qEZOxkjbQ==}
@@ -9049,6 +9132,31 @@ snapshots:
       '@livekit/local-inference-win32-x64-msvc': 0.3.2
 
   '@livekit/mutex@1.1.1': {}
+
+  '@livekit/noise-cancellation-darwin-arm64@0.3.1':
+    optional: true
+
+  '@livekit/noise-cancellation-darwin-x64@0.3.1':
+    optional: true
+
+  '@livekit/noise-cancellation-linux-arm64@0.3.1':
+    optional: true
+
+  '@livekit/noise-cancellation-linux-x64@0.3.1':
+    optional: true
+
+  '@livekit/noise-cancellation-node@0.3.1(@livekit/rtc-node@1.2.4)':
+    dependencies:
+      '@livekit/rtc-node': 1.2.4
+    optionalDependencies:
+      '@livekit/noise-cancellation-darwin-arm64': 0.3.1
+      '@livekit/noise-cancellation-darwin-x64': 0.3.1
+      '@livekit/noise-cancellation-linux-arm64': 0.3.1
+      '@livekit/noise-cancellation-linux-x64': 0.3.1
+      '@livekit/noise-cancellation-win32-x64': 0.3.1
+
+  '@livekit/noise-cancellation-win32-x64@0.3.1':
+    optional: true
 
   '@livekit/protocol@1.53.0':
     dependencies:

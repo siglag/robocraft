@@ -8,13 +8,16 @@ import {
   ServerOptions,
   voice,
 } from '@livekit/agents';
+import { BackgroundVoiceCancellation, NoiseCancellation } from '@livekit/noise-cancellation-node';
 import { BrainBridge } from './brain.js';
 import { BrainLLM } from './brain-llm.js';
+import { smoothSpeechStream } from './speech-format.js';
 
 /**
  * Friday's voice worker (ADR-0003): joins each call's LiveKit room, hears the person through
- * Deepgram and speaks with the voice the business chose (via LiveKit Inference), and leaves every decision to
- * core over the brain protocol.
+ * Deepgram (after LiveKit Cloud Background Voice Cancellation strips room noise and background
+ * speakers) and speaks with the voice the business chose (via LiveKit Inference), leaving every
+ * decision to core over the brain protocol.
  */
 
 const CORE_URL = process.env.FRIDAY_CORE_URL ?? 'http://localhost:3000';
@@ -23,10 +26,26 @@ const STT_MODEL = process.env.FRIDAY_STT_MODEL ?? 'deepgram/nova-3';
 const TTS_MODEL = process.env.FRIDAY_TTS_MODEL ?? 'cartesia/sonic-3.5';
 /** Cartesia "Jacqueline": a calm, clear voice that also speaks Arabic. */
 const TTS_VOICE = process.env.FRIDAY_TTS_VOICE ?? '9626c31c-bec5-4cca-baa8-f8ba9e84c8bc';
+/**
+ * Server-side audio filtering on LiveKit Cloud:
+ * - "bvc" (default): Background Voice Cancellation — isolates the primary caller from both room
+ *   noise and other people talking in the background.
+ * - "nc": standard noise cancellation (non-speech noise only).
+ * - "off": disable server-side noise cancellation.
+ */
+const NOISE_CANCELLATION = (process.env.FRIDAY_NOISE_CANCELLATION ?? 'bvc').toLowerCase();
+/** Optional thinking sound while Friday works ("off" by default; set "keyboard" to re-enable). */
+const THINKING_SOUND = (process.env.FRIDAY_THINKING_SOUND ?? 'off').toLowerCase();
 
 interface CallMetadata {
   callSessionId?: string;
   lang?: string;
+}
+
+function noiseCancellationOption() {
+  if (NOISE_CANCELLATION === 'off') return undefined;
+  if (NOISE_CANCELLATION === 'nc') return NoiseCancellation();
+  return BackgroundVoiceCancellation();
 }
 
 export default defineAgent({
@@ -78,17 +97,33 @@ export default defineAgent({
     ctx.addShutdownCallback(async () => brain.close());
 
     const session = new voice.AgentSession({
-      stt: new inference.STT({ model: STT_MODEL, language: lang }),
+      stt: new inference.STT({
+        model: STT_MODEL,
+        language: lang,
+        modelOptions: { smart_format: true, punctuate: true, endpointing: 300 },
+      }),
+      // Higher activation threshold rejects quiet room noise and distant voices; 450 ms trailing
+      // silence closes turns promptly once the caller stops talking.
+      vad: new inference.VAD({
+        activationThreshold: 0.65,
+        minSpeechDuration: 120,
+        minSilenceDuration: 450,
+      }),
       tts,
       llm: new BrainLLM(brain),
       // Friday's voice markers become the TTS's own markup and never reach captions.
       expressive: true,
       turnHandling: {
-        // People pause mid-sentence; half a second (the default) cut sentences into turns that
-        // cancelled each other. Learn each caller's rhythm, between 0.9s and 4s of silence.
-        endpointing: { mode: 'dynamic', minDelay: 900, maxDelay: 4000 },
-        // "Okay", "mm" or a cough while Friday talks isn't a turn: it takes two words to cut in.
-        interruption: { minWords: 2, minDuration: 600 },
+        // Dynamic endpointing adapts to the caller's pace (0.6s–2.5s) once BVC + VAD hear silence.
+        endpointing: { mode: 'dynamic', minDelay: 600, maxDelay: 2500 },
+        // Require two real words to cut in; if stray noise pauses Friday with no speech following,
+        // resume automatically after 1.5s instead of dropping the reply.
+        interruption: {
+          minWords: 2,
+          minDuration: 500,
+          falseInterruptionTimeout: 1500,
+          resumeFalseInterruption: true,
+        },
       },
     });
     const started = Date.now();
@@ -103,20 +138,25 @@ export default defineAgent({
     });
     session.on(voice.AgentSessionEventTypes.Error, (e) => log(`error: ${String(e.error)}`));
     session.on(voice.AgentSessionEventTypes.Close, (e) => log(`closed: ${e.reason}`));
+    const noiseCancellation = noiseCancellationOption();
     await session.start({
       agent: new voice.Agent({ instructions: 'Replies come from Friday core.' }),
       room: ctx.room,
+      ...(noiseCancellation ? { inputOptions: { noiseCancellation } } : {}),
     });
-    // While Friday works (a lookup can take a while), soft typing instead of a dead line.
-    const background = new voice.BackgroundAudioPlayer({
-      thinkingSound: { source: voice.BuiltinAudioClip.KEYBOARD_TYPING, volume: 0.35 },
-    });
-    await background.start({ room: ctx.room, agentSession: session });
-    ctx.addShutdownCallback(async () => background.close());
+    if (THINKING_SOUND === 'keyboard') {
+      const background = new voice.BackgroundAudioPlayer({
+        thinkingSound: { source: voice.BuiltinAudioClip.KEYBOARD_TYPING, volume: 0.25 },
+      });
+      await background.start({ room: ctx.room, agentSession: session });
+      ctx.addShutdownCallback(async () => background.close());
+    }
     await brain.ready;
-    log('brain ready, greeting');
+    log(`brain ready (nc=${NOISE_CANCELLATION}, thinking=${THINKING_SOUND}), greeting`);
     // The opening line plays whole: a "Hello?" while it starts shouldn't cut it off.
-    session.say(ReadableStream.from(brain.greeting()), { allowInterruptions: false });
+    session.say(ReadableStream.from(smoothSpeechStream(brain.greeting())), {
+      allowInterruptions: false,
+    });
   },
 });
 

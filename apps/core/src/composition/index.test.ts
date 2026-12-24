@@ -1,45 +1,125 @@
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../platform/config.js';
-import { buildComposition, findPowershell, onPath, withWindowsPath } from './index.js';
+import {
+  buildComposition,
+  findPowershell,
+  inferCliHarness,
+  onPath,
+  withWindowsPath,
+} from './index.js';
 
-const dir = mkdtempSync(join(tmpdir(), 'friday-cli-'));
-const fakeClaude = join(dir, 'claude');
-writeFileSync(fakeClaude, '#!/bin/sh\n');
-chmodSync(fakeClaude, 0o755);
+function makeBinDir(...names: string[]) {
+  const dir = mkdtempSync(join(tmpdir(), 'friday-cli-'));
+  for (const name of names) {
+    const file = join(dir, name);
+    writeFileSync(file, '#!/bin/sh\n');
+    chmodSync(file, 0o755);
+  }
+  return dir;
+}
+
+const claudeDir = makeBinDir('claude');
+const codexDir = makeBinDir('codex');
+const agyDir = makeBinDir('agy');
+const fakeClaude = join(claudeDir, 'claude');
+const fakeAgy = join(agyDir, 'agy');
+const fakeCodex = join(codexDir, 'codex');
 
 const config = loadConfig({ DATABASE_URL: 'postgresql://x@localhost/x', NODE_ENV: 'development' });
-const llm = (env: NodeJS.ProcessEnv) => buildComposition(config, env).defaults?.llm?.[0]?.adapterId;
+const llm = (env: NodeJS.ProcessEnv) => buildComposition(config, env).defaults?.llm?.[0];
+const subagent = (env: NodeJS.ProcessEnv) => buildComposition(config, env).defaults?.subagent?.[0];
 
 describe('LLM default', () => {
-  it('prefers the Claude Code CLI, then the API key, then the demo model', () => {
-    expect(llm({ PATH: dir, ANTHROPIC_API_KEY: 'sk-x' })).toBe('claude-code');
-    expect(llm({ PATH: '/nowhere', ANTHROPIC_API_KEY: 'sk-x' })).toBe('anthropic');
-    expect(llm({ PATH: '/nowhere' })).toBe('demo');
-    expect(llm({ PATH: '/nowhere', FRIDAY__LLM__COMMAND: fakeClaude })).toBe('claude-code');
+  it('prefers Antigravity CLI, then Codex CLI, then Claude Code CLI, then API key, then demo', () => {
+    const allPaths = [agyDir, codexDir, claudeDir].join(delimiter);
+    expect(llm({ PATH: allPaths, ANTHROPIC_API_KEY: 'sk-x' })?.adapterId).toBe('antigravity');
+    expect(
+      llm({ PATH: [codexDir, claudeDir].join(delimiter), ANTHROPIC_API_KEY: 'sk-x' })?.adapterId,
+    ).toBe('codex');
+    expect(llm({ PATH: claudeDir, ANTHROPIC_API_KEY: 'sk-x' })?.adapterId).toBe('claude-code');
+    expect(llm({ PATH: '/nowhere', ANTHROPIC_API_KEY: 'sk-x' })?.adapterId).toBe('anthropic');
+    expect(llm({ PATH: '/nowhere' })?.adapterId).toBe('demo');
   });
 
-  it('finds the CLI where its installer puts it, even off PATH', () => {
+  it('respects FRIDAY__LLM__ADAPTER and resolves the matching CLI even off PATH', () => {
+    const home = mkdtempSync(join(tmpdir(), 'friday-home-'));
+    mkdirSync(join(home, '.local', 'bin'), { recursive: true });
+    writeFileSync(join(home, '.local', 'bin', 'agy'), '#!/bin/sh\n', { mode: 0o755 });
+    writeFileSync(join(home, '.local', 'bin', 'claude'), '#!/bin/sh\n', { mode: 0o755 });
+
+    expect(
+      llm({ PATH: '/nowhere', HOME: home, FRIDAY__LLM__ADAPTER: 'claude-code' }),
+    ).toMatchObject({
+      adapterId: 'claude-code',
+      config: { command: join(home, '.local', 'bin', 'claude') },
+    });
+    expect(
+      llm({ PATH: '/nowhere', HOME: home, FRIDAY__LLM__ADAPTER: 'antigravity' }),
+    ).toMatchObject({
+      adapterId: 'antigravity',
+      config: { command: join(home, '.local', 'bin', 'agy') },
+    });
+    expect(
+      llm({ PATH: agyDir, FRIDAY__LLM__ADAPTER: 'codex', FRIDAY__LLM__COMMAND: fakeCodex }),
+    ).toMatchObject({
+      adapterId: 'codex',
+      config: { command: fakeCodex },
+    });
+    expect(llm({ PATH: agyDir, FRIDAY__LLM__ADAPTER: 'demo' })?.adapterId).toBe('demo');
+  });
+
+  it('infers the harness from FRIDAY__LLM__COMMAND when FRIDAY__LLM__ADAPTER is unset', () => {
+    expect(llm({ PATH: '/nowhere', FRIDAY__LLM__COMMAND: fakeClaude })?.adapterId).toBe(
+      'claude-code',
+    );
+    expect(llm({ PATH: '/nowhere', FRIDAY__LLM__COMMAND: fakeCodex })?.adapterId).toBe('codex');
+    expect(llm({ PATH: '/nowhere', FRIDAY__LLM__COMMAND: fakeAgy })?.adapterId).toBe('antigravity');
+    expect(inferCliHarness('C:\\Users\\me\\AppData\\Local\\agy\\bin\\agy.exe')).toBe('antigravity');
+    expect(inferCliHarness('/usr/local/bin/codex')).toBe('codex');
+    expect(inferCliHarness('/home/me/.local/bin/claude')).toBe('claude-code');
+  });
+
+  it('finds CLIs where their installers put them, even off PATH', () => {
     const home = mkdtempSync(join(tmpdir(), 'friday-home-'));
     mkdirSync(join(home, '.local', 'bin'), { recursive: true });
     writeFileSync(join(home, '.local', 'bin', 'claude'), '#!/bin/sh\n', { mode: 0o755 });
-    expect(llm({ PATH: '/nowhere', HOME: home })).toBe('claude-code');
-    expect(llm({ PATH: '/nowhere', HOME: '/nowhere' })).toBe('demo');
+    expect(llm({ PATH: '/nowhere', HOME: home })?.adapterId).toBe('claude-code');
+    writeFileSync(join(home, '.local', 'bin', 'agy'), '#!/bin/sh\n', { mode: 0o755 });
+    expect(llm({ PATH: '/nowhere', HOME: home })?.adapterId).toBe('antigravity');
+    expect(llm({ PATH: '/nowhere', HOME: '/nowhere' })?.adapterId).toBe('demo');
+  });
+
+  it('pairs the helper subagent with the chosen CLI harness', () => {
+    const allPaths = [agyDir, codexDir, claudeDir].join(delimiter);
+    expect(subagent({ PATH: allPaths })?.adapterId).toBe('antigravity');
+    expect(subagent({ PATH: allPaths, FRIDAY__LLM__ADAPTER: 'codex' })?.adapterId).toBe('codex');
+    expect(subagent({ PATH: allPaths, FRIDAY__LLM__ADAPTER: 'claude-code' })?.adapterId).toBe(
+      'claude-code',
+    );
+    expect(
+      subagent({
+        PATH: allPaths,
+        FRIDAY__LLM__ADAPTER: 'codex',
+        FRIDAY__SUBAGENT__ADAPTER: 'antigravity',
+      })?.adapterId,
+    ).toBe('antigravity');
   });
 
   it('finds executables only', () => {
-    expect(onPath('claude', { PATH: dir })).toBe(true);
-    expect(onPath('nope', { PATH: dir })).toBe(false);
+    expect(onPath('claude', { PATH: claudeDir })).toBe(true);
+    expect(onPath('agy', { PATH: agyDir })).toBe(true);
+    expect(onPath('nope', { PATH: claudeDir })).toBe(false);
   });
 });
 
 describe('PowerShell', () => {
   it('is found off PATH at its Windows location, so a bare service PATH keeps computer use on', () => {
-    const ps = join(dir, 'powershell.exe');
+    const ps = join(claudeDir, 'powershell.exe');
     writeFileSync(ps, '#!/bin/sh\n', { mode: 0o755 });
-    expect(findPowershell({ PATH: dir })).toBe('powershell.exe');
+    expect(findPowershell({ PATH: claudeDir })).toBe('powershell.exe');
     expect(findPowershell({ PATH: '/usr/bin' }, ps)).toBe(ps);
     expect(findPowershell({ PATH: '/usr/bin' }, '/nowhere/powershell.exe')).toBe(null);
   });
@@ -47,8 +127,12 @@ describe('PowerShell', () => {
 
 describe('Windows PATH', () => {
   it("adds Windows' folders that exist and are missing, once", () => {
-    expect(withWindowsPath('/usr/bin', [dir, '/nowhere'])).toBe(`/usr/bin:${dir}`);
-    expect(withWindowsPath(`/usr/bin:${dir}`, [dir])).toBe(`/usr/bin:${dir}`);
+    expect(withWindowsPath('/usr/bin', [claudeDir, '/nowhere'])).toBe(
+      `/usr/bin${delimiter}${claudeDir}`,
+    );
+    expect(withWindowsPath(`/usr/bin${delimiter}${claudeDir}`, [claudeDir])).toBe(
+      `/usr/bin${delimiter}${claudeDir}`,
+    );
     expect(withWindowsPath(undefined, ['/nowhere'])).toBe(undefined);
   });
 });

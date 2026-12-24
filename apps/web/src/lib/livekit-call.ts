@@ -47,7 +47,11 @@ export class LiveKitCall {
 
   async connect(url: string, token: string): Promise<void> {
     await this.#room.connect(url, token);
-    await this.#room.localParticipant.setMicrophoneEnabled(true);
+    await this.#room.localParticipant.setMicrophoneEnabled(true, {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    });
   }
 
   /** Typed words go to the agent as if spoken. */

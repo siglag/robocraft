@@ -481,7 +481,7 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
     const markup = this.markupFor(task.callSessionId);
     if (markup)
       lines.push(
-        'Your voice can be shaped with markers. They are performed, never read out, and never shown. Use them to sound the way the owner wants you to sound, and to sound like a person rather than someone reading: a short pause before something that matters, a little quicker through small talk and easy confirmations, slower and clearer for numbers, names and decisions, and a laugh or a sigh when it fits the moment (never every sentence). If they ask you to go faster or slower for something, change it with the markers only for that part, then return to your usual delivery; use voice.speed only when they want a lasting change.',
+        'Your voice can be shaped with markers. They are performed, never read out, and never shown. Use them sparingly to sound natural rather than scripted: keep pauses rare (never put a break after a greeting or a name), move naturally through small talk, slow down slightly for numbers and decisions, and use only the marker types listed in the guide below. If they ask you to go faster or slower for something, change it with the markers only for that part, then return to your usual delivery; use voice.speed only when they want a lasting change.',
         markup,
       );
     for (const a of open.filter((x) => OPEN.includes(x.state))) {

@@ -1,5 +1,6 @@
 import { type APIConnectOptions, DEFAULT_API_CONNECT_OPTIONS, llm } from '@livekit/agents';
 import type { BrainBridge } from './brain.js';
+import { smoothSpeechStream } from './speech-format.js';
 
 /** What the person said last: the newest user message in the conversation. */
 export function lastUserText(chatCtx: llm.ChatContext): string {
@@ -48,7 +49,7 @@ class BrainStream extends llm.LLMStream {
     const turn = this.brain.turn(text);
     // Barge-in: the framework aborts the stream when the person talks over Friday.
     this.abortController.signal.addEventListener('abort', () => turn.cancel(), { once: true });
-    for await (const content of turn.text) {
+    for await (const content of smoothSpeechStream(turn.text)) {
       if (this.abortController.signal.aborted) break;
       this.queue.put({ id: turn.id, delta: { role: 'assistant', content } });
     }

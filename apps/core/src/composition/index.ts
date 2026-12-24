@@ -1,12 +1,14 @@
-import { accessSync, constants, accessSync as exists } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { accessSync, constants, accessSync as exists, statSync } from 'node:fs';
+import { basename, delimiter, join } from 'node:path';
 import { type BindingInput } from '@friday/adapter-kit';
 import authDev from '@friday/plugin-auth-dev';
 import browser from '@friday/plugin-browser';
 import desktopWindows from '@friday/plugin-desktop-windows';
 import gmail from '@friday/plugin-gmail';
 import llmAnthropic from '@friday/plugin-llm-anthropic';
+import llmAntigravity from '@friday/plugin-llm-antigravity';
 import llmClaudeCode from '@friday/plugin-llm-claude-code';
+import llmCodex from '@friday/plugin-llm-codex';
 import llmDemo from '@friday/plugin-llm-demo';
 import mailSmtp from '@friday/plugin-mail-smtp';
 import mediaLivekit from '@friday/plugin-media-livekit';
@@ -18,6 +20,14 @@ import supplierDemo from '@friday/plugin-supplier-demo';
 import terminal from '@friday/plugin-terminal';
 import { type Composition } from '../platform/adapters.js';
 import { AppConfig } from '../platform/config.js';
+
+export type CliHarnessId = 'antigravity' | 'codex' | 'claude-code';
+
+const CLI_HARNESSES: readonly CliHarnessId[] = ['antigravity', 'codex', 'claude-code'];
+
+function isCliHarness(id: string | undefined): id is CliHarnessId {
+  return id === 'antigravity' || id === 'codex' || id === 'claude-code';
+}
 
 /**
  * The composition root: the only place in core that names plugins (Principle 3).
@@ -40,17 +50,15 @@ export function buildComposition(
     defaults.supplier = [{ adapterId: 'email' }];
   }
   if (config.NODE_ENV !== 'production') defaults.auth = [{ adapterId: 'dev' }];
-  // The model, in order of preference (FRIDAY__LLM__ADAPTER picks one explicitly):
-  // the Claude Code CLI with its own login, the API with a key, then the offline demo model.
-  const claudeCli = env.FRIDAY__LLM__COMMAND ?? findClaude(env);
-  if (claudeCli && onPath(claudeCli, env)) {
-    defaults.llm = [{ adapterId: 'claude-code', config: { command: claudeCli } }];
-  } else if (env.ANTHROPIC_API_KEY) {
-    defaults.llm = [{ adapterId: 'anthropic', config: { apiKey: env.ANTHROPIC_API_KEY } }];
-  } else if (config.NODE_ENV !== 'production') {
-    // No key: the offline demo model, so the app still works end to end.
-    defaults.llm = [{ adapterId: 'demo' }];
-  }
+
+  // The model harness (FRIDAY__LLM__ADAPTER picks one explicitly:
+  // antigravity | codex | claude-code | anthropic | demo).
+  // Without FRIDAY__LLM__ADAPTER, Friday prefers the installed CLI harnesses in order:
+  // Antigravity CLI (`agy`), Codex CLI (`codex`), Claude Code CLI (`claude`), then the
+  // Anthropic API when ANTHROPIC_API_KEY is set, and outside production the offline demo model.
+  const selectedLlm = resolveDefaultLlm(config, env);
+  if (selectedLlm) defaults.llm = [selectedLlm];
+
   // Computer use: on Windows (or WSL), Friday drives Chrome (or Edge) and the desktop by default.
   // FRIDAY_COMPUTER_USE=off turns it off; FRIDAY__BROWSER__* and FRIDAY__DESKTOP__* override it.
   if (env.FRIDAY_COMPUTER_USE !== 'off' && config.NODE_ENV !== 'test') {
@@ -63,8 +71,9 @@ export function buildComposition(
         defaults.browser = [{ adapterId: 'playwright', config: { mode: 'windows' } }];
     }
   }
-  // The owner's own computer: a terminal (bash, plus PowerShell on Windows or WSL) and a Claude
-  // Code helper agent, offered only in tasks the owner started. FRIDAY_TERMINAL=off turns both off.
+  // The owner's own computer: a terminal (bash, plus PowerShell on Windows or WSL) and a helper
+  // subagent using the active CLI harness, offered only in tasks the owner started.
+  // FRIDAY_TERMINAL=off turns both off; FRIDAY__SUBAGENT__ADAPTER picks the helper CLI explicitly.
   if (env.FRIDAY_TERMINAL !== 'off' && config.NODE_ENV !== 'test') {
     const powershell = env.FRIDAY_POWERSHELL ?? findPowershell(env);
     defaults.terminal = [
@@ -73,8 +82,8 @@ export function buildComposition(
         config: powershell && onPath(powershell, env) ? { powershell } : {},
       },
     ];
-    if (claudeCli && onPath(claudeCli, env))
-      defaults.subagent = [{ adapterId: 'claude-code', config: { command: claudeCli } }];
+    const subagent = resolveDefaultSubagent(selectedLlm, env);
+    if (subagent) defaults.subagent = [subagent];
   }
   // Gmail through Google's Gmail MCP server, one sign-in per address (Settings → Mailboxes).
   // Needs an OAuth client from the owner's Google Cloud project; without it, mail goes through
@@ -114,7 +123,9 @@ export function buildComposition(
       desktopWindows,
       gmail,
       llmAnthropic,
+      llmAntigravity,
       llmClaudeCode,
+      llmCodex,
       llmDemo,
       mailSmtp,
       mediaLivekit,
@@ -128,6 +139,85 @@ export function buildComposition(
     defaults,
     env,
   };
+}
+
+function resolveDefaultLlm(config: AppConfig, env: NodeJS.ProcessEnv): BindingInput | null {
+  const requested = env.FRIDAY__LLM__ADAPTER?.trim();
+  if (requested) {
+    if (isCliHarness(requested)) {
+      const command = env.FRIDAY__LLM__COMMAND ?? findCli(requested, env);
+      return { adapterId: requested, ...(command ? { config: { command } } : {}) };
+    }
+    if (requested === 'anthropic') {
+      return {
+        adapterId: 'anthropic',
+        ...(env.ANTHROPIC_API_KEY ? { config: { apiKey: env.ANTHROPIC_API_KEY } } : {}),
+      };
+    }
+    return { adapterId: requested };
+  }
+
+  // FRIDAY__LLM__COMMAND without FRIDAY__LLM__ADAPTER: infer the harness from the binary name.
+  if (env.FRIDAY__LLM__COMMAND && onPath(env.FRIDAY__LLM__COMMAND, env)) {
+    const inferred = inferCliHarness(env.FRIDAY__LLM__COMMAND);
+    return { adapterId: inferred, config: { command: env.FRIDAY__LLM__COMMAND } };
+  }
+
+  for (const id of CLI_HARNESSES) {
+    const command = findCli(id, env);
+    if (command) return { adapterId: id, config: { command } };
+  }
+  if (env.ANTHROPIC_API_KEY) {
+    return { adapterId: 'anthropic', config: { apiKey: env.ANTHROPIC_API_KEY } };
+  }
+  if (config.NODE_ENV !== 'production') {
+    // No CLI or key: the offline demo model, so the app still works end to end.
+    return { adapterId: 'demo' };
+  }
+  return null;
+}
+
+function resolveDefaultSubagent(
+  selectedLlm: BindingInput | null,
+  env: NodeJS.ProcessEnv,
+): BindingInput | null {
+  const requested = env.FRIDAY__SUBAGENT__ADAPTER?.trim();
+  if (requested) {
+    if (isCliHarness(requested)) {
+      const command = env.FRIDAY__SUBAGENT__COMMAND ?? findCli(requested, env);
+      return { adapterId: requested, ...(command ? { config: { command } } : {}) };
+    }
+    return { adapterId: requested };
+  }
+  if (selectedLlm && isCliHarness(selectedLlm.adapterId)) {
+    const command =
+      (selectedLlm.config as { command?: string } | undefined)?.command ??
+      findCli(selectedLlm.adapterId, env);
+    if (command && onPath(command, env)) {
+      return { adapterId: selectedLlm.adapterId, config: { command } };
+    }
+  }
+  for (const id of CLI_HARNESSES) {
+    const command = findCli(id, env);
+    if (command) return { adapterId: id, config: { command } };
+  }
+  return null;
+}
+
+/** Guesses the CLI harness from an explicit command path when FRIDAY__LLM__ADAPTER is unset. */
+export function inferCliHarness(command: string): CliHarnessId {
+  const name = basename(command)
+    .toLowerCase()
+    .replace(/\.(exe|cmd|bat)$/i, '');
+  if (name.includes('claude')) return 'claude-code';
+  if (name.includes('codex')) return 'codex';
+  return 'antigravity';
+}
+
+export function findCli(id: CliHarnessId, env: NodeJS.ProcessEnv): string | null {
+  if (id === 'antigravity') return findAntigravity(env);
+  if (id === 'codex') return findCodex(env);
+  return findClaude(env);
 }
 
 const WINDOWS_BROWSERS = [
@@ -146,17 +236,52 @@ function canRead(file: string): boolean {
 }
 
 /**
+ * The Antigravity CLI (`agy` / `agy.exe`): on PATH, or where its installers put it
+ * (`~/.local/bin/agy`, `%LOCALAPPDATA%\agy\bin\agy.exe`).
+ */
+export function findAntigravity(env: NodeJS.ProcessEnv): string | null {
+  for (const name of ['agy', 'agy.exe']) {
+    if (onPath(name, env)) return name;
+  }
+  const home = env.HOME ?? env.USERPROFILE;
+  const localAppData = env.LOCALAPPDATA ?? (home ? join(home, 'AppData', 'Local') : undefined);
+  const candidates = [
+    ...(home ? [join(home, '.local', 'bin', 'agy'), join(home, '.agy', 'bin', 'agy')] : []),
+    ...(localAppData ? [join(localAppData, 'agy', 'bin', 'agy.exe')] : []),
+  ];
+  return candidates.find((file) => onPath(file, env)) ?? null;
+}
+
+/** The OpenAI Codex CLI (`codex`): on PATH, or in common user bin folders. */
+export function findCodex(env: NodeJS.ProcessEnv): string | null {
+  for (const name of ['codex', 'codex.exe', 'codex.cmd']) {
+    if (onPath(name, env)) return name;
+  }
+  const home = env.HOME ?? env.USERPROFILE;
+  if (!home) return null;
+  return (
+    [join(home, '.local', 'bin', 'codex'), join(home, '.npm-global', 'bin', 'codex')].find((file) =>
+      onPath(file, env),
+    ) ?? null
+  );
+}
+
+/**
  * The Claude Code CLI: on PATH, or where its installers put it (~/.local/bin, ~/.claude/local),
  * which a shell started without the user's profile (an IDE, a service, turbo) may not have on PATH.
  */
 export function findClaude(env: NodeJS.ProcessEnv): string | null {
-  if (onPath('claude', env)) return 'claude';
+  for (const name of ['claude', 'claude.exe']) {
+    if (onPath(name, env)) return name;
+  }
   const home = env.HOME ?? env.USERPROFILE;
   if (!home) return null;
   return (
-    [join(home, '.local', 'bin', 'claude'), join(home, '.claude', 'local', 'claude')].find((file) =>
-      onPath(file, env),
-    ) ?? null
+    [
+      join(home, '.local', 'bin', 'claude'),
+      join(home, '.local', 'bin', 'claude.exe'),
+      join(home, '.claude', 'local', 'claude'),
+    ].find((file) => onPath(file, env)) ?? null
   );
 }
 
@@ -196,20 +321,29 @@ export function findPowershell(
   return onPath(fallback, env) ? fallback : null;
 }
 
+const WINDOWS_EXTS = ['.exe', '.cmd', '.bat'];
+
+function isExecutableFile(file: string): boolean {
+  try {
+    if (!statSync(file).isFile()) return false;
+    accessSync(file, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** True when `command` is an executable path, or found on PATH. */
 export function onPath(command: string, env: NodeJS.ProcessEnv = process.env): boolean {
-  const candidates = command.includes('/')
-    ? [command]
-    : (env.PATH ?? '')
-        .split(delimiter)
-        .filter(Boolean)
-        .map((dir) => join(dir, command));
-  return candidates.some((file) => {
-    try {
-      accessSync(file, constants.X_OK);
-      return true;
-    } catch {
-      return false;
+  const isPath = command.includes('/') || command.includes('\\');
+  const dirs = isPath ? [''] : (env.PATH ?? env.Path ?? '').split(delimiter).filter(Boolean);
+  const exts =
+    process.platform === 'win32' && !/\.[a-z0-9]+$/i.test(command) ? ['', ...WINDOWS_EXTS] : [''];
+  for (const dir of dirs) {
+    const base = isPath ? command : join(dir, command);
+    for (const ext of exts) {
+      if (isExecutableFile(`${base}${ext}`)) return true;
     }
-  });
+  }
+  return false;
 }

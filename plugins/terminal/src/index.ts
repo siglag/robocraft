@@ -338,6 +338,279 @@ export class ClaudeCodeHelper implements SubagentPort {
   }
 }
 
+// ── the Antigravity CLI helper ────────────────────────────────────────────
+
+export const antigravitySubagentConfig = z.object({
+  command: z.string().min(1).default('agy'),
+  cwd: z.string().default(homedir()),
+  /** Leave empty for the CLI's own default model. */
+  model: z.string().default(''),
+});
+export type AntigravitySubagentConfig = z.infer<typeof antigravitySubagentConfig>;
+
+const AGY_RESEARCH_SETTINGS = JSON.stringify({
+  permissions: {
+    allow: ['read_url(*)'],
+    deny: [
+      'read_file(*)',
+      'write_file(*)',
+      'command(*)',
+      'mcp(*)',
+      'execute_url(*)',
+      'download_url(*)',
+    ],
+  },
+});
+
+interface AgyResultPayload {
+  conversation_id?: string;
+  status?: string;
+  response?: string;
+  error?: string;
+  num_turns?: number;
+}
+
+export function parseAgyResult(stdout: string): AgyResultPayload | null {
+  const lines = stdout.trim().split(/\r?\n/).reverse();
+  for (const line of lines) {
+    try {
+      const parsed = JSON.parse(line) as { event?: string; result?: AgyResultPayload };
+      if (parsed.event === 'result' && parsed.result) return parsed.result;
+    } catch {
+      // not JSON
+    }
+  }
+  return null;
+}
+
+export class AntigravityHelper implements SubagentPort {
+  constructor(
+    private readonly cfg: AntigravitySubagentConfig,
+    private readonly spawner: Spawner = spawnProcess,
+  ) {}
+
+  args(o: Pick<SubagentOptions, 'sessionId'>): string[] {
+    return [
+      '--input-format',
+      'stream-json',
+      '--output-format',
+      'stream-json',
+      '--dangerously-skip-permissions',
+      ...(this.cfg.model ? ['--model', this.cfg.model] : []),
+      ...(o.sessionId ? ['--conversation', o.sessionId] : []),
+    ];
+  }
+
+  researchArgs(): string[] {
+    return [
+      '--input-format',
+      'stream-json',
+      '--output-format',
+      'stream-json',
+      '--settings',
+      AGY_RESEARCH_SETTINGS,
+      ...(this.cfg.model ? ['--model', this.cfg.model] : []),
+    ];
+  }
+
+  async research(question: string, o: Omit<SubagentOptions, 'cwd' | 'sessionId'>): Promise<string> {
+    const prompt = `${RESEARCH_BRIEF}\n\n${question}`;
+    const r = await this.#spawn(prompt, this.researchArgs(), this.cfg.cwd, o);
+    if (!r.ok) throw new Error(`Web research failed: ${r.result.slice(0, 500)}`);
+    return r.result;
+  }
+
+  async run(task: string, o: SubagentOptions): Promise<SubagentResult> {
+    const cwd = o.cwd ? (process.platform === 'win32' ? o.cwd : wslPath(o.cwd)) : this.cfg.cwd;
+    const prompt = o.sessionId ? task : `${HELPER_BRIEF}\n\n${task}`;
+    return this.#spawn(prompt, this.args(o), cwd, o);
+  }
+
+  async #spawn(
+    prompt: string,
+    args: string[],
+    cwd: string,
+    o: { timeoutMs: number; signal: AbortSignal },
+  ): Promise<SubagentResult> {
+    const effectiveCwd =
+      process.platform !== 'win32' &&
+      /\.exe$/i.test(this.cfg.command) &&
+      !/^\/mnt\/[a-z]\//i.test(cwd)
+        ? '/mnt/c/Windows/Temp'
+        : cwd;
+    const stdin = `${JSON.stringify({ event: 'user', message: { content: prompt } })}\n`;
+    let r: Spawned;
+    try {
+      r = await this.spawner({
+        file: this.cfg.command,
+        args,
+        cwd: effectiveCwd,
+        env: { ...process.env },
+        stdin,
+        timeoutMs: o.timeoutMs,
+        signal: o.signal,
+      });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+        throw new Error(`Antigravity CLI isn't installed here ("${this.cfg.command}" not found).`);
+      throw error;
+    }
+    if (r.timedOut)
+      throw new Error(
+        `The helper didn't finish within ${Math.round(o.timeoutMs / 60_000)} minutes and was stopped.`,
+      );
+    const line = parseAgyResult(r.stdout);
+    if (!line)
+      throw new Error(
+        `Antigravity CLI failed (exit ${r.exitCode}): ${clip(r.stderr.trim() || r.stdout.trim(), 800) || 'no output'}`,
+      );
+    const ok = line.status === 'SUCCESS';
+    return {
+      ok,
+      result: clip(ok ? (line.response ?? '') : (line.error ?? line.status ?? ''), 16_000),
+      sessionId: line.conversation_id || null,
+      turns: line.num_turns ?? null,
+    };
+  }
+}
+
+// ── the Codex CLI helper ──────────────────────────────────────────────────
+
+export const codexSubagentConfig = z.object({
+  command: z.string().min(1).default('codex'),
+  cwd: z.string().default(homedir()),
+  /** Leave empty for the CLI's own default model. */
+  model: z.string().default(''),
+  useApiKey: z.coerce.boolean().default(false),
+});
+export type CodexSubagentConfig = z.infer<typeof codexSubagentConfig>;
+
+export function parseCodexResult(stdout: string): {
+  ok: boolean;
+  text: string;
+  sessionId: string | null;
+} | null {
+  let sessionId: string | null = null;
+  let lastText = '';
+  let errorMsg = '';
+  let sawEvent = false;
+  for (const raw of stdout.trim().split(/\r?\n/)) {
+    try {
+      const ev = JSON.parse(raw) as {
+        type?: string;
+        thread_id?: string;
+        message?: string;
+        item?: { type?: string; text?: string };
+        error?: { message?: string };
+      };
+      if (!ev.type) continue;
+      sawEvent = true;
+      if (ev.type === 'thread.started' && ev.thread_id) sessionId = ev.thread_id;
+      else if (ev.type === 'item.completed' && ev.item?.type === 'agent_message' && ev.item.text)
+        lastText = ev.item.text;
+      else if (ev.type === 'turn.failed') errorMsg = ev.error?.message ?? 'turn failed';
+      else if (ev.type === 'error') errorMsg = ev.message ?? ev.error?.message ?? 'error';
+    } catch {
+      // not JSON
+    }
+  }
+  if (!sawEvent) return null;
+  return errorMsg
+    ? { ok: false, text: errorMsg, sessionId }
+    : { ok: true, text: lastText, sessionId };
+}
+
+export class CodexHelper implements SubagentPort {
+  constructor(
+    private readonly cfg: CodexSubagentConfig,
+    private readonly spawner: Spawner = spawnProcess,
+  ) {}
+
+  args(o: Pick<SubagentOptions, 'sessionId'>): string[] {
+    return [
+      'exec',
+      ...(o.sessionId ? ['resume', o.sessionId] : []),
+      '--json',
+      '--skip-git-repo-check',
+      '--dangerously-bypass-approvals-and-sandbox',
+      ...(this.cfg.model ? ['--model', this.cfg.model] : []),
+      '-',
+    ];
+  }
+
+  researchArgs(): string[] {
+    return [
+      'exec',
+      '--json',
+      '--skip-git-repo-check',
+      '--sandbox',
+      'read-only',
+      '--ephemeral',
+      '--search',
+      ...(this.cfg.model ? ['--model', this.cfg.model] : []),
+      '-',
+    ];
+  }
+
+  async research(question: string, o: Omit<SubagentOptions, 'cwd' | 'sessionId'>): Promise<string> {
+    const r = await this.#spawn(
+      `${RESEARCH_BRIEF}\n\n${question}`,
+      this.researchArgs(),
+      this.cfg.cwd,
+      o,
+    );
+    if (!r.ok) throw new Error(`Web research failed: ${r.result.slice(0, 500)}`);
+    return r.result;
+  }
+
+  async run(task: string, o: SubagentOptions): Promise<SubagentResult> {
+    const cwd = o.cwd ? (process.platform === 'win32' ? o.cwd : wslPath(o.cwd)) : this.cfg.cwd;
+    const prompt = o.sessionId ? task : `${HELPER_BRIEF}\n\n${task}`;
+    return this.#spawn(prompt, this.args(o), cwd, o);
+  }
+
+  async #spawn(
+    stdin: string,
+    args: string[],
+    cwd: string,
+    o: { timeoutMs: number; signal: AbortSignal },
+  ): Promise<SubagentResult> {
+    const env = { ...process.env };
+    if (!this.cfg.useApiKey) delete env.OPENAI_API_KEY;
+    let r: Spawned;
+    try {
+      r = await this.spawner({
+        file: this.cfg.command,
+        args,
+        cwd,
+        env,
+        stdin,
+        timeoutMs: o.timeoutMs,
+        signal: o.signal,
+      });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+        throw new Error(`Codex CLI isn't installed here ("${this.cfg.command}" not found).`);
+      throw error;
+    }
+    if (r.timedOut)
+      throw new Error(
+        `The helper didn't finish within ${Math.round(o.timeoutMs / 60_000)} minutes and was stopped.`,
+      );
+    const parsed = parseCodexResult(r.stdout);
+    if (!parsed)
+      throw new Error(
+        `Codex CLI failed (exit ${r.exitCode}): ${clip(r.stderr.trim() || r.stdout.trim(), 800) || 'no output'}`,
+      );
+    return {
+      ok: parsed.ok,
+      result: clip(parsed.text, 16_000),
+      sessionId: parsed.sessionId,
+      turns: null,
+    };
+  }
+}
+
 // ── tools ─────────────────────────────────────────────────────────────────
 
 const cwd = z
@@ -453,6 +726,20 @@ export default definePlugin({
       decorate: false,
       configSchema: terminalConfig,
       create: (cfg) => new LocalTerminal(cfg),
+    }),
+    defineAdapter({
+      port: SubagentPort,
+      id: 'antigravity',
+      decorate: false,
+      configSchema: antigravitySubagentConfig,
+      create: (cfg) => new AntigravityHelper(cfg),
+    }),
+    defineAdapter({
+      port: SubagentPort,
+      id: 'codex',
+      decorate: false,
+      configSchema: codexSubagentConfig,
+      create: (cfg) => new CodexHelper(cfg),
     }),
     defineAdapter({
       port: SubagentPort,
