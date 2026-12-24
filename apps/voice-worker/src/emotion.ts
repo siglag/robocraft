@@ -24,20 +24,21 @@ function scoreOf(list: readonly ScoredLabel[] | undefined, name: string): number
   return 0;
 }
 
-function topNonNeutralEmotion(list: readonly ScoredLabel[] | undefined): ScoredLabel | null {
+function topEmotion(list: readonly ScoredLabel[] | undefined): ScoredLabel | null {
   if (!list) return null;
   let best: ScoredLabel | null = null;
   for (const item of list) {
     const label = item.label?.toLowerCase();
-    if (!label || label === 'neutral' || label === 'calm' || label === 'unclear') continue;
+    if (!label || label === 'unclear') continue;
     if (!best || (item.confidence ?? 0) > (best.confidence ?? 0)) best = item;
   }
   return best;
 }
 
 /**
- * Turns a raw `voice_profile` into concise human cues (e.g. `["laughing/giggling", "happy"]`),
- * or an empty list when the caller sounds neutral/ordinary.
+ * Turns a raw `voice_profile` into concise human cues (e.g. `["laughing/giggling"]`),
+ * or an empty list when the caller sounds ordinary. Thresholds are deliberately strict so relaxed
+ * or quiet late-night speech never falsely triggers sadness/crying.
  */
 export function extractVoiceCues(profile: VoiceProfile | undefined | null): string[] {
   if (!profile) return [];
@@ -45,57 +46,48 @@ export function extractVoiceCues(profile: VoiceProfile | undefined | null): stri
 
   const laughing = scoreOf(profile.vocalStyle, 'laughing');
   const crying = scoreOf(profile.vocalStyle, 'crying');
-  const whispering = scoreOf(profile.vocalStyle, 'whispering');
   const shouting = scoreOf(profile.vocalStyle, 'shouting');
   const singing = scoreOf(profile.vocalStyle, 'singing');
-  const sad = scoreOf(profile.emotion, 'sad');
-  const fearful = scoreOf(profile.emotion, 'fearful');
 
-  if (laughing >= 0.18) cues.push('laughing/giggling');
-  if (crying >= 0.1) cues.push('crying/sobbing');
-  if (shouting >= 0.28) cues.push('raising their voice');
-  if (singing >= 0.35) cues.push('singing');
-  if (whispering >= 0.35) {
-    if (sad >= 0.45 && crying < 0.1) cues.push('sighing or speaking softly');
-    else cues.push('speaking softly/whispering');
-  }
+  if (laughing >= 0.42) cues.push('laughing/giggling');
+  if (crying >= 0.45 && laughing < 0.2) cues.push('crying/sobbing');
+  if (shouting >= 0.55) cues.push('raising their voice');
+  if (singing >= 0.6) cues.push('singing');
 
-  const topEmotion = topNonNeutralEmotion(profile.emotion);
-  const topLabel = topEmotion?.label?.toLowerCase();
-  const topConf = topEmotion?.confidence ?? 0;
-  const emotionThreshold = crying >= 0.1 || whispering >= 0.35 ? 0.22 : 0.34;
-  if (topLabel && topConf >= emotionThreshold) {
-    const friendly: Record<string, string> = {
-      happy: 'sounding happy/warm',
-      sad: 'sounding sad/down',
-      angry: 'sounding frustrated/angry',
-      fearful: 'sounding anxious/scared',
-      surprised: 'sounding surprised',
-      tender: 'sounding tender/affectionate',
-      disgusted: 'sounding disgusted/annoyed',
-    };
-    const desc = friendly[topLabel];
-    if (desc) cues.push(desc);
-  } else if (sad >= 0.45 && !cues.some((c) => c.includes('sad') || c.includes('crying'))) {
-    cues.push('sounding sad/down');
-  } else if (fearful >= 0.45 && !cues.some((c) => c.includes('anxious'))) {
-    cues.push('sounding anxious');
+  const top = topEmotion(profile.emotion);
+  const topLabel = top?.label?.toLowerCase();
+  const topConf = top?.confidence ?? 0;
+  // Only report an emotion when it is genuinely dominant (strictly beats neutral/calm) and high-confidence.
+  if (topLabel && topLabel !== 'neutral' && topLabel !== 'calm') {
+    const minConf = topLabel === 'sad' ? 0.78 : 0.7;
+    const contradictsLaugh = topLabel === 'sad' && laughing >= 0.15;
+    if (topConf >= minConf && !contradictsLaugh) {
+      const friendly: Record<string, string> = {
+        happy: 'sounding happy/amused',
+        sad: 'sounding genuinely sad',
+        angry: 'sounding frustrated/angry',
+        fearful: 'sounding anxious/scared',
+        surprised: 'sounding surprised',
+        tender: 'sounding warm/tender',
+        disgusted: 'sounding annoyed',
+      };
+      const desc = friendly[topLabel];
+      if (desc) cues.push(desc);
+    }
   }
 
   return cues;
 }
 
 /**
- * When a caller laughs, cries, or sighs with no spoken words (empty transcript), synthesizes a
- * short non-verbal marker so the voice session still hears them and lets Friday respond.
+ * When a caller laughs or cries with no spoken words (empty transcript), synthesizes a short
+ * non-verbal marker so the voice session still hears them and lets Friday respond.
  */
 export function synthesizeNonverbalText(profile: VoiceProfile | undefined | null): string | null {
   if (!profile) return null;
-  if (scoreOf(profile.vocalStyle, 'crying') >= 0.15) return '(crying)';
-  if (scoreOf(profile.vocalStyle, 'laughing') >= 0.28) return '(laughs)';
-  if (scoreOf(profile.vocalStyle, 'whispering') >= 0.45 && scoreOf(profile.emotion, 'sad') >= 0.5) {
-    return '(sighs)';
-  }
+  if (scoreOf(profile.vocalStyle, 'crying') >= 0.5 && scoreOf(profile.vocalStyle, 'laughing') < 0.2)
+    return '(crying)';
+  if (scoreOf(profile.vocalStyle, 'laughing') >= 0.5) return '(laughs)';
   return null;
 }
 

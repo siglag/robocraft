@@ -93,15 +93,16 @@ describe('speech-format', () => {
 });
 
 describe('ttsModelOptions & sttModelOptions', () => {
-  it('maps Cartesia and Inworld speed/energy options to each provider schema', () => {
+  it('maps xAI, Cartesia, and Inworld options to each provider schema', () => {
+    expect(ttsModelOptions('xai/tts-1', 1)).toEqual({ speed: 1 });
     expect(ttsModelOptions('cartesia/sonic-3.5', 1.1)).toMatchObject({
       speed: 1.1,
       emotion: 'enthusiastic',
       max_buffer_delay_ms: 150,
     });
-    expect(ttsModelOptions('inworld/inworld-tts-2', 1.1)).toEqual({
-      speaking_rate: 1.1,
-      delivery_mode: 'CREATIVE',
+    expect(ttsModelOptions('inworld/inworld-tts-2', 1.0)).toEqual({
+      speaking_rate: 1.0,
+      delivery_mode: 'BALANCED',
     });
     expect(sttModelOptions('inworld/inworld-stt-1')).toMatchObject({
       enable_voice_profile: true,
@@ -114,41 +115,46 @@ describe('ttsModelOptions & sttModelOptions', () => {
 });
 
 describe('emotion detection', () => {
-  it('extracts laughing, crying, sighing, and emotional cues from voice_profile', () => {
+  it('extracts clear laughing and crying cues while ignoring low-confidence late-night voice noise', () => {
     expect(
       extractVoiceCues({
         vocalStyle: [{ label: 'laughing', confidence: 0.92 }],
-        emotion: [{ label: 'happy', confidence: 0.6 }],
+        emotion: [{ label: 'happy', confidence: 0.75 }],
       }),
-    ).toEqual(['laughing/giggling', 'sounding happy/warm']);
+    ).toEqual(['laughing/giggling', 'sounding happy/amused']);
 
     expect(
       extractVoiceCues({
-        vocalStyle: [{ label: 'crying', confidence: 0.25 }],
+        vocalStyle: [{ label: 'crying', confidence: 0.65 }],
         emotion: [{ label: 'sad', confidence: 0.88 }],
       }),
-    ).toEqual(['crying/sobbing', 'sounding sad/down']);
+    ).toEqual(['crying/sobbing', 'sounding genuinely sad']);
 
+    // Relaxed/quiet speech that scores mid-confidence sad/whispering must NOT trigger false alarms.
     expect(
       extractVoiceCues({
-        vocalStyle: [{ label: 'whispering', confidence: 0.58 }],
-        emotion: [{ label: 'sad', confidence: 0.9 }],
-      }),
-    ).toEqual(['sighing or speaking softly', 'sounding sad/down']);
-
-    expect(
-      extractVoiceCues({
-        vocalStyle: [{ label: 'normal', confidence: 0.95 }],
-        emotion: [{ label: 'neutral', confidence: 0.9 }],
+        vocalStyle: [
+          { label: 'whispering', confidence: 0.58 },
+          { label: 'crying', confidence: 0.12 },
+        ],
+        emotion: [{ label: 'sad', confidence: 0.55 }],
       }),
     ).toEqual([]);
+
+    // Laughing never pairs with a contradictory "sad" label.
+    expect(
+      extractVoiceCues({
+        vocalStyle: [{ label: 'laughing', confidence: 0.55 }],
+        emotion: [{ label: 'sad', confidence: 0.82 }],
+      }),
+    ).toEqual(['laughing/giggling']);
   });
 
-  it('synthesizes non-verbal text for wordless laughs, cries, and sighs', () => {
+  it('synthesizes non-verbal text for clear wordless laughs and cries only', () => {
     expect(synthesizeNonverbalText({ vocalStyle: [{ label: 'laughing', confidence: 0.7 }] })).toBe(
       '(laughs)',
     );
-    expect(synthesizeNonverbalText({ vocalStyle: [{ label: 'crying', confidence: 0.2 }] })).toBe(
+    expect(synthesizeNonverbalText({ vocalStyle: [{ label: 'crying', confidence: 0.6 }] })).toBe(
       '(crying)',
     );
     expect(
@@ -156,14 +162,14 @@ describe('emotion detection', () => {
         vocalStyle: [{ label: 'whispering', confidence: 0.5 }],
         emotion: [{ label: 'sad', confidence: 0.7 }],
       }),
-    ).toBe('(sighs)');
+    ).toBeNull();
   });
 
   it('accumulates and clears turn cues cleanly', () => {
     const tracker = new VoiceCueTracker();
     tracker.observe({ vocalStyle: [{ label: 'laughing', confidence: 0.8 }] });
-    tracker.observe({ emotion: [{ label: 'happy', confidence: 0.7 }] });
-    expect(tracker.take()).toBe('laughing/giggling, sounding happy/warm');
+    tracker.observe({ emotion: [{ label: 'happy', confidence: 0.75 }] });
+    expect(tracker.take()).toBe('laughing/giggling, sounding happy/amused');
     expect(tracker.take()).toBeUndefined();
   });
 });

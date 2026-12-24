@@ -9,6 +9,22 @@ export const VOICE_SPEED = { min: 0.7, max: 1.3, step: 0.1, default: 1 } as cons
  */
 export const VOICES = [
   {
+    id: 'ara',
+    name: 'Ara',
+    note: 'Warm, grounded and witty — chuckles, giggles, sighs and laugh-speaks',
+    model: 'xai/tts-1',
+    voice: 'ara',
+    expressive: true,
+  },
+  {
+    id: 'eve',
+    name: 'Eve',
+    note: 'Bright, lively and playful — laughs, giggles and sighs naturally',
+    model: 'xai/tts-1',
+    voice: 'eve',
+    expressive: true,
+  },
+  {
     id: 'friday',
     name: 'Friday',
     note: 'Irish, quick and dry: the lab-assistant voice',
@@ -82,7 +98,7 @@ export const VOICES = [
   },
 ] as const;
 export type VoiceId = (typeof VOICES)[number]['id'];
-export const DEFAULT_VOICE: VoiceId = 'ashley';
+export const DEFAULT_VOICE: VoiceId = 'ara';
 /** What each voice says in its preview sample. */
 export const VOICE_SAMPLE_LINE: Partial<Record<string, string>> = {
   friday:

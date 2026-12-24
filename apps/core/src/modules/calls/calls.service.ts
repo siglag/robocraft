@@ -46,8 +46,8 @@ interface PreparedGreeting {
 /** What Friday is told when a call connects, so it opens the conversation. */
 export function greetingNote(direction: 'inbound' | 'outbound', name: string): string {
   return direction === 'outbound'
-    ? `${name} just answered your call. Greet them by name with bright, lively energy and say why you called.`
-    : `${name} just called you. Greet them briefly with bright, upbeat energy.`;
+    ? `${name} just answered your call. Say a quick, relaxed hi and why you called.`
+    : `${name} just called you. Open with a brief, natural, relaxed greeting (just a few words, like "Hey." or "Hey ${name}, what's up?").`;
 }
 
 @Injectable()
@@ -481,7 +481,7 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
     const markup = this.markupFor(task.callSessionId);
     if (markup)
       lines.push(
-        'Your voice can be shaped with markers. They are performed, never read out, and never shown. Express real emotion freely: lead with bright, lively, warm delivery by default, laugh naturally with <expr type="sound" label="laugh"/> when something is funny, playful, or when they laugh, and use gentle <expr type="sound" label="sigh"/> or <expr type="sound" label="breathe"/> with a really soft, tender, caring expression when they sigh, cry, or sound hurt (whenever this voice supports sound markers). Prefer expressive emotions over flat neutral/calm/content tones, and drop to calm or composed only for serious news or numbers. Keep pauses rare (never put a break after a greeting or a name), move briskly through small talk, slow down slightly for numbers and decisions, and use only the marker types listed in the guide below. If they ask you to go faster or slower for something, change it with the markers only for that part, then return to your usual delivery; use voice.speed only when they want a lasting change.',
+        'Your voice can be shaped with markers. They are performed, never read out, and never shown. Keep delivery natural, grounded, and effortless — never over-act or stack dramatic tags on every sentence. Reach for subtle, real human touches where they genuinely land: a quick <expr type="sound" label="chuckle"/>, <expr type="sound" label="giggle"/>, or <expr type="sound" label="laugh"/> when something is funny or playful (or when they laugh or ask you to), <expr type="prosody" label="laugh-speak">...</expr> when teasing through a smile (if supported), and a gentle <expr type="sound" label="sigh"/> or soft tone only when a moment is genuinely heavy. Keep pauses rare (never put a break after a greeting or a name), and use only the marker types listed in the guide below. If they ask you to go faster or slower for something, change it with the markers only for that part, then return to your usual delivery; use voice.speed only when they want a lasting change.',
         markup,
       );
     for (const a of open.filter((x) => OPEN.includes(x.state))) {

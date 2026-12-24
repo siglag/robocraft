@@ -26,9 +26,9 @@ const CORE_URL = process.env.FRIDAY_CORE_URL ?? 'http://localhost:3000';
 const AGENT_NAME = process.env.FRIDAY_AGENT_NAME ?? 'friday';
 /** Inworld STT-1 supports both EN & AR and streams real-time Voice Profile emotion/vocalStyle cues. */
 const STT_MODEL = process.env.FRIDAY_STT_MODEL ?? 'inworld/inworld-stt-1';
-const TTS_MODEL = process.env.FRIDAY_TTS_MODEL ?? 'inworld/inworld-tts-2';
-/** Inworld "Ashley": expressive voice that laughs, sighs, breathes, and speaks EN + AR. */
-const TTS_VOICE = process.env.FRIDAY_TTS_VOICE ?? 'Ashley';
+const TTS_MODEL = process.env.FRIDAY_TTS_MODEL ?? 'xai/tts-1';
+/** xAI "Ara": warm, grounded, natural voice with chuckles, giggles, laughs, sighs, and EN + AR. */
+const TTS_VOICE = process.env.FRIDAY_TTS_VOICE ?? 'ara';
 /**
  * Server-side audio filtering on LiveKit Cloud:
  * - "bvc" (default): Background Voice Cancellation — isolates the primary caller from both room
@@ -44,10 +44,13 @@ const CARTESIA_BUFFER_DELAY_MS = 150;
 /** Optional thinking sound while Friday works ("off" by default; set "keyboard" to re-enable). */
 const THINKING_SOUND = (process.env.FRIDAY_THINKING_SOUND ?? 'off').toLowerCase();
 
-/** Provider-specific TTS options so both Cartesia and Inworld honor pace, speed, and energy. */
+/** Provider-specific TTS options so xAI, Inworld, and Cartesia each sound natural and responsive. */
 export function ttsModelOptions(model: string, speed: number): Record<string, unknown> {
+  if (model.startsWith('xai/')) {
+    return { speed };
+  }
   if (model.startsWith('inworld/')) {
-    return { speaking_rate: speed, delivery_mode: 'CREATIVE' };
+    return { speaking_rate: speed, delivery_mode: 'BALANCED' };
   }
   if (model.startsWith('cartesia/')) {
     return {
