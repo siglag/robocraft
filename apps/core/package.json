@@ -26,6 +26,7 @@
     "@friday/plugin-llm-claude-code": "workspace:*",
     "@friday/plugin-llm-codex": "workspace:*",
     "@friday/plugin-llm-demo": "workspace:*",
+    "@friday/plugin-llm-livekit": "workspace:*",
     "@friday/plugin-mail-smtp": "workspace:*",
     "@friday/plugin-media-livekit": "workspace:*",
     "@friday/plugin-open-data": "workspace:*",

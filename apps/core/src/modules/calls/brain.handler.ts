@@ -63,7 +63,7 @@ export class BrainHandler {
     let turn: { id: string; controller: AbortController } | null = null;
     let chain = Promise.resolve();
 
-    const run = (turnId: string, input: { speech: string } | { update: string }) => {
+    const run = (turnId: string, input: { speech: string; cues?: string } | { update: string }) => {
       turn?.controller.abort();
       const controller = new AbortController();
       turn = { id: turnId, controller };
@@ -178,7 +178,8 @@ export class BrainHandler {
       if (msg.type === 'brain.markup') {
         this.calls.setMarkup(session.callSessionId, msg.instructions || null, session.voiceId);
         markupArrived();
-      } else if (msg.type === 'brain.turn') run(msg.turnId, { speech: msg.text });
+      } else if (msg.type === 'brain.turn')
+        run(msg.turnId, { speech: msg.text, ...(msg.cues ? { cues: msg.cues } : {}) });
       else if (msg.type === 'brain.cancel') {
         if (turn && (!msg.turnId || turn.id === msg.turnId)) turn.controller.abort();
       } else if (msg.type === 'brain.close') {

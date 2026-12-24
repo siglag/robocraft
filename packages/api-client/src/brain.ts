@@ -67,10 +67,10 @@ export class BrainClient {
   }
 
   /** What the person said. Returns the turn id the reply streams under. */
-  turn(text: string, lang: 'en' | 'ar'): string {
+  turn(text: string, lang: 'en' | 'ar', cues?: string): string {
     const turnId = `t${++this.#turn}`;
     this.#current = turnId;
-    this.#send({ type: 'brain.turn', turnId, text, lang });
+    this.#send({ type: 'brain.turn', turnId, text, lang, ...(cues ? { cues } : {}) });
     return turnId;
   }
 

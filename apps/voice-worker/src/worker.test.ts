@@ -1,7 +1,8 @@
 import { llm } from '@livekit/agents';
 import { describe, expect, it } from 'vitest';
 import { lastUserText } from './brain-llm.js';
-import { ttsModelOptions } from './main.js';
+import { extractVoiceCues, synthesizeNonverbalText, VoiceCueTracker } from './emotion.js';
+import { sttModelOptions, ttsModelOptions } from './main.js';
 import { TextQueue, TurnQueues } from './queue.js';
 import { smoothForSpeech, smoothSpeechStream } from './speech-format.js';
 
@@ -91,7 +92,7 @@ describe('speech-format', () => {
   });
 });
 
-describe('ttsModelOptions', () => {
+describe('ttsModelOptions & sttModelOptions', () => {
   it('maps Cartesia and Inworld speed/energy options to each provider schema', () => {
     expect(ttsModelOptions('cartesia/sonic-3.5', 1.1)).toMatchObject({
       speed: 1.1,
@@ -102,5 +103,67 @@ describe('ttsModelOptions', () => {
       speaking_rate: 1.1,
       delivery_mode: 'CREATIVE',
     });
+    expect(sttModelOptions('inworld/inworld-stt-1')).toMatchObject({
+      enable_voice_profile: true,
+    });
+    expect(sttModelOptions('deepgram/nova-3')).toMatchObject({
+      smart_format: true,
+      punctuate: true,
+    });
+  });
+});
+
+describe('emotion detection', () => {
+  it('extracts laughing, crying, sighing, and emotional cues from voice_profile', () => {
+    expect(
+      extractVoiceCues({
+        vocalStyle: [{ label: 'laughing', confidence: 0.92 }],
+        emotion: [{ label: 'happy', confidence: 0.6 }],
+      }),
+    ).toEqual(['laughing/giggling', 'sounding happy/warm']);
+
+    expect(
+      extractVoiceCues({
+        vocalStyle: [{ label: 'crying', confidence: 0.25 }],
+        emotion: [{ label: 'sad', confidence: 0.88 }],
+      }),
+    ).toEqual(['crying/sobbing', 'sounding sad/down']);
+
+    expect(
+      extractVoiceCues({
+        vocalStyle: [{ label: 'whispering', confidence: 0.58 }],
+        emotion: [{ label: 'sad', confidence: 0.9 }],
+      }),
+    ).toEqual(['sighing or speaking softly', 'sounding sad/down']);
+
+    expect(
+      extractVoiceCues({
+        vocalStyle: [{ label: 'normal', confidence: 0.95 }],
+        emotion: [{ label: 'neutral', confidence: 0.9 }],
+      }),
+    ).toEqual([]);
+  });
+
+  it('synthesizes non-verbal text for wordless laughs, cries, and sighs', () => {
+    expect(synthesizeNonverbalText({ vocalStyle: [{ label: 'laughing', confidence: 0.7 }] })).toBe(
+      '(laughs)',
+    );
+    expect(synthesizeNonverbalText({ vocalStyle: [{ label: 'crying', confidence: 0.2 }] })).toBe(
+      '(crying)',
+    );
+    expect(
+      synthesizeNonverbalText({
+        vocalStyle: [{ label: 'whispering', confidence: 0.5 }],
+        emotion: [{ label: 'sad', confidence: 0.7 }],
+      }),
+    ).toBe('(sighs)');
+  });
+
+  it('accumulates and clears turn cues cleanly', () => {
+    const tracker = new VoiceCueTracker();
+    tracker.observe({ vocalStyle: [{ label: 'laughing', confidence: 0.8 }] });
+    tracker.observe({ emotion: [{ label: 'happy', confidence: 0.7 }] });
+    expect(tracker.take()).toBe('laughing/giggling, sounding happy/warm');
+    expect(tracker.take()).toBeUndefined();
   });
 });

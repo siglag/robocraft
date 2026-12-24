@@ -19,6 +19,8 @@ export const WorkerToCore = z.discriminatedUnion('type', [
     turnId: z.string().min(1),
     text: z.string(),
     lang: Lang,
+    /** Acoustic vocal/emotional cues heard in the caller's voice (e.g. "laughing/giggling, happy"). */
+    cues: z.string().max(240).optional(),
   }),
   z.object({ type: z.literal('brain.cancel'), turnId: z.string().min(1) }),
   /** How the active voice can be shaped (pauses, pace, sounds): the TTS's own markup guide. */

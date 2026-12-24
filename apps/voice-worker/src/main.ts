@@ -11,21 +11,24 @@ import {
 import { BackgroundVoiceCancellation, NoiseCancellation } from '@livekit/noise-cancellation-node';
 import { BrainBridge } from './brain.js';
 import { BrainLLM } from './brain-llm.js';
+import { trackVoiceCues, VoiceCueTracker } from './emotion.js';
 import { smoothSpeechStream } from './speech-format.js';
 
 /**
- * Friday's voice worker (ADR-0003): joins each call's LiveKit room, hears the person through
- * Deepgram (after LiveKit Cloud Background Voice Cancellation strips room noise and background
- * speakers) and speaks with the voice the business chose (via LiveKit Inference), leaving every
- * decision to core over the brain protocol.
+ * Friday's voice worker (ADR-0003): joins each call's LiveKit room, hears the person (including
+ * vocal emotions & non-verbal sounds like laughter, sighs, and crying via Inworld STT Voice
+ * Profile, after LiveKit Cloud Background Voice Cancellation strips room noise and background
+ * speakers) and speaks with the expressive voice the business chose, leaving every decision to
+ * core over the brain protocol.
  */
 
 const CORE_URL = process.env.FRIDAY_CORE_URL ?? 'http://localhost:3000';
 const AGENT_NAME = process.env.FRIDAY_AGENT_NAME ?? 'friday';
-const STT_MODEL = process.env.FRIDAY_STT_MODEL ?? 'deepgram/nova-3';
-const TTS_MODEL = process.env.FRIDAY_TTS_MODEL ?? 'cartesia/sonic-3.5';
-/** Cartesia "Jacqueline": a calm, clear voice that also speaks Arabic. */
-const TTS_VOICE = process.env.FRIDAY_TTS_VOICE ?? '9626c31c-bec5-4cca-baa8-f8ba9e84c8bc';
+/** Inworld STT-1 supports both EN & AR and streams real-time Voice Profile emotion/vocalStyle cues. */
+const STT_MODEL = process.env.FRIDAY_STT_MODEL ?? 'inworld/inworld-stt-1';
+const TTS_MODEL = process.env.FRIDAY_TTS_MODEL ?? 'inworld/inworld-tts-2';
+/** Inworld "Ashley": expressive voice that laughs, sighs, breathes, and speaks EN + AR. */
+const TTS_VOICE = process.env.FRIDAY_TTS_VOICE ?? 'Ashley';
 /**
  * Server-side audio filtering on LiveKit Cloud:
  * - "bvc" (default): Background Voice Cancellation — isolates the primary caller from both room
@@ -59,6 +62,38 @@ export function ttsModelOptions(model: string, speed: number): Record<string, un
 interface CallMetadata {
   callSessionId?: string;
   lang?: string;
+}
+
+/** Provider-specific STT options so Inworld emits real-time voice_profile cues and Deepgram stays fast. */
+export function sttModelOptions(model: string): Record<string, unknown> {
+  if (model.startsWith('inworld/')) {
+    return {
+      enable_voice_profile: true,
+      voice_profile_top_n: 6,
+      include_word_timestamps: true,
+      end_of_turn_confidence_threshold: 0.45,
+      min_end_of_turn_silence_when_confident: 220,
+    };
+  }
+  if (model.startsWith('deepgram/')) {
+    return { smart_format: true, punctuate: true, endpointing: 250 };
+  }
+  return {};
+}
+
+class EmotionAwareAgent extends voice.Agent {
+  constructor(private readonly cues: VoiceCueTracker) {
+    super({ instructions: 'Replies come from Friday core.' });
+  }
+
+  override async sttNode(
+    audio: Parameters<voice.Agent['sttNode']>[0],
+    modelSettings: Parameters<voice.Agent['sttNode']>[1],
+  ) {
+    const upstream = await voice.Agent.default.sttNode(this, audio, modelSettings);
+    if (!upstream) return null;
+    return trackVoiceCues(upstream, this.cues);
+  }
 }
 
 function noiseCancellationOption() {
@@ -116,28 +151,28 @@ export default defineAgent({
     });
     ctx.addShutdownCallback(async () => brain.close());
 
+    const cues = new VoiceCueTracker();
     const session = new voice.AgentSession({
       stt: new inference.STT({
         model: STT_MODEL,
         language: lang,
-        modelOptions: { smart_format: true, punctuate: true, endpointing: 250 },
+        modelOptions: sttModelOptions(STT_MODEL),
       }),
-      // Higher activation threshold rejects quiet room noise and distant voices; 320 ms trailing
-      // silence closes turns snappily once the caller stops talking.
+      // 0.60 rejects background noise (after BVC) while still picking up soft giggles, sighs, and
+      // whispers; 240 ms trailing silence hands turns off crisply.
       vad: new inference.VAD({
-        activationThreshold: 0.65,
-        minSpeechDuration: 100,
-        minSilenceDuration: 320,
+        activationThreshold: 0.6,
+        minSpeechDuration: 80,
+        minSilenceDuration: 240,
       }),
       tts,
-      llm: new BrainLLM(brain),
+      llm: new BrainLLM(brain, cues),
       // Friday's voice markers become the TTS's own markup and never reach captions.
       expressive: true,
       turnHandling: {
-        // Dynamic endpointing keeps turn handoff brisk (0.3s–1.6s) once BVC + VAD hear silence.
-        endpointing: { mode: 'dynamic', minDelay: 300, maxDelay: 1600 },
-        // Wait for the finished utterance instead of firing speculative mid-sentence LLM turns,
-        // which would abort and reset the warm CLI session and its prompt cache.
+        // Dynamic endpointing keeps turn handoff snappy (0.2s–1.2s) once BVC + VAD hear silence.
+        endpointing: { mode: 'dynamic', minDelay: 200, maxDelay: 1200 },
+        // Wait for the finished utterance instead of firing speculative mid-sentence LLM turns.
         preemptiveGeneration: { enabled: false },
         // Require two real words to cut in; if stray noise pauses Friday with no speech following,
         // resume automatically after 1.2s instead of dropping the reply.
@@ -163,7 +198,7 @@ export default defineAgent({
     session.on(voice.AgentSessionEventTypes.Close, (e) => log(`closed: ${e.reason}`));
     const noiseCancellation = noiseCancellationOption();
     await session.start({
-      agent: new voice.Agent({ instructions: 'Replies come from Friday core.' }),
+      agent: new EmotionAwareAgent(cues),
       room: ctx.room,
       ...(noiseCancellation ? { inputOptions: { noiseCancellation } } : {}),
     });

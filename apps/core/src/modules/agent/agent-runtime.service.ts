@@ -6,6 +6,7 @@ import {
   type LlmToolCall,
   type LlmToolSpec,
   QueuePort,
+  VoiceLlmPort,
 } from '@friday/adapter-kit';
 import type { ActivityItem, Attachment, MessageDto } from '@friday/contracts';
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
@@ -270,12 +271,13 @@ export class AgentRuntime implements OnApplicationBootstrap {
    */
   async voiceTurn(
     callSessionId: string,
-    input: { speech: string } | { update: string },
+    input: { speech: string; cues?: string } | { update: string },
     onDelta: (text: string) => void,
     signal?: AbortSignal,
     voice: { markup: boolean } = { markup: false },
   ): Promise<string> {
     const text = 'speech' in input ? input.speech : null;
+    const cues = 'speech' in input ? input.cues : undefined;
     const task = await this.tasks.findByCall(callSessionId);
     if (!task) throw new Error(`No task for call ${callSessionId}`);
     return this.#locked(task.taskId, async () => {
@@ -283,10 +285,13 @@ export class AgentRuntime implements OnApplicationBootstrap {
       // A long sentence can arrive in pieces, each a turn that the next one cancels before any
       // reply: the newer piece repeats the older and goes on, so it replaces it.
       const history = text ? supersede(fresh.transcript, text) : fresh.transcript;
-      const transcript: LlmMessage[] = [
-        ...history,
-        { role: 'user', text: 'speech' in input ? input.speech : `[Update] ${input.update}` },
-      ];
+      const llmText =
+        'speech' in input
+          ? cues
+            ? `${input.speech}\n[Caller's voice right now: ${cues}]`
+            : input.speech
+          : `[Update] ${input.update}`;
+      const transcript: LlmMessage[] = [...history, { role: 'user', text: llmText }];
       if (text && fresh.threadId) {
         const [last] = await this.conversation.repo.recent(fresh.threadId, 1);
         if (last?.role === 'user' && continues(last.text, text))
@@ -386,10 +391,16 @@ export class AgentRuntime implements OnApplicationBootstrap {
     keepTags?: ReadonlySet<string>,
     hooks: RunHooks = {},
   ): Promise<RunResult> {
-    const llm = await this.ports.get(LlmPort, task.tenantId);
-    const tools = await this.#available(task);
+    const [llm, tools, system] = await Promise.all([
+      task.profile === 'voice'
+        ? this.ports
+            .optional(VoiceLlmPort, task.tenantId)
+            .then((v) => v ?? this.ports.get(LlmPort, task.tenantId))
+        : this.ports.get(LlmPort, task.tenantId),
+      this.#available(task),
+      this.context.system(task),
+    ]);
     const specs = tools.map((t) => this.#spec(t));
-    const system = await this.context.system(task);
     let text = '';
     let waitingApproval = false;
 

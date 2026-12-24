@@ -82,7 +82,7 @@ export const VOICES = [
   },
 ] as const;
 export type VoiceId = (typeof VOICES)[number]['id'];
-export const DEFAULT_VOICE: VoiceId = 'jacqueline';
+export const DEFAULT_VOICE: VoiceId = 'ashley';
 /** What each voice says in its preview sample. */
 export const VOICE_SAMPLE_LINE: Partial<Record<string, string>> = {
   friday:

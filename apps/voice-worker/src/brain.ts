@@ -52,8 +52,8 @@ export class BrainBridge {
     return this.#turns.take('greeting');
   }
 
-  turn(text: string): Turn {
-    const id = this.#client.turn(text, this.lang);
+  turn(text: string, cues?: string): Turn {
+    const id = this.#client.turn(text, this.lang, cues);
     const queue = this.#turns.take(id);
     return {
       id,
