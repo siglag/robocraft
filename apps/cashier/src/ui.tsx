@@ -2,7 +2,9 @@ import { X } from 'phosphor-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   type PressableProps,
   ScrollView,
@@ -12,10 +14,24 @@ import {
   TextInput,
   type TextInputProps,
   type TextStyle,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { c, f, lift, r, t } from './theme';
+
+export function useViewport() {
+  const { width, height } = useWindowDimensions();
+  return {
+    width,
+    height,
+    compact: width < 640,
+    tablet: width >= 768,
+    narrow: width < 900,
+    short: height < 700,
+  };
+}
 
 type Variant = keyof typeof t;
 
@@ -60,6 +76,7 @@ export function Button({
   size?: 'm' | 'l';
   style?: StyleProp<ViewStyle>;
 }) {
+  const { compact } = useViewport();
   const bg = { primary: c.accent, secondary: c.surface, ghost: 'transparent', danger: c.badSoft }[
     kind
   ];
@@ -71,7 +88,8 @@ export function Button({
       disabled={disabled || busy}
       style={({ pressed }) => [
         s.button,
-        size === 'l' && s.buttonL,
+        compact && s.buttonCompact,
+        size === 'l' && (compact ? s.buttonLCompact : s.buttonL),
         { backgroundColor: bg, opacity: disabled ? 0.45 : 1 },
         kind === 'secondary' && s.outlined,
         pressed && { transform: [{ scale: 0.97 }] },
@@ -79,7 +97,16 @@ export function Button({
       ]}
     >
       {busy ? <ActivityIndicator color={fg} /> : icon}
-      <Text style={[size === 'l' ? t.heading : t.strong, { color: fg }]}>{label}</Text>
+      <Text
+        numberOfLines={1}
+        style={[
+          size === 'l' ? (compact ? t.strong : t.heading) : t.strong,
+          compact && size === 'm' && { fontSize: 15, lineHeight: 20 },
+          { color: fg },
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -140,11 +167,12 @@ export function Field({
   );
 }
 
-/** A centred panel over a dimmed screen, for one task at a time. */
+/** A centred panel over a dimmed screen on tablets, or a bottom sheet on phones. */
 export function Sheet({
   open,
   onClose,
   title,
+  headerAction,
   children,
   width = 560,
   footer,
@@ -152,41 +180,68 @@ export function Sheet({
   open: boolean;
   onClose: () => void;
   title?: string;
+  headerAction?: ReactNode;
   children: ReactNode;
   width?: number;
   footer?: ReactNode;
 }) {
+  const { compact } = useViewport();
+  const insets = useSafeAreaInsets();
   return (
     <Modal
       visible={open}
       transparent
-      animationType="fade"
+      animationType={compact ? 'slide' : 'fade'}
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <View style={s.scrim}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[s.sheet, lift, { width, maxWidth: '94%' }]}>
-          {title ? (
-            <View style={s.sheetHead}>
-              <T v="title" style={{ flex: 1 }}>
-                {title}
-              </T>
-              <Press onPress={onClose} accessibilityLabel="Close" style={s.close} hitSlop={10}>
-                <X size={20} color={c.ink2} />
-              </Press>
-            </View>
-          ) : null}
-          <ScrollView
-            style={{ flexGrow: 0 }}
-            contentContainerStyle={{ gap: 16 }}
-            keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={
+          Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined
+        }
+      >
+        <View style={[s.scrim, compact && s.scrimBottom]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+          <View
+            style={[
+              s.sheet,
+              lift,
+              compact
+                ? [s.sheetBottom, { paddingBottom: Math.max(18, insets.bottom + 12) }]
+                : { width, maxWidth: '94%' },
+            ]}
           >
-            {children}
-          </ScrollView>
-          {footer ? <View style={s.sheetFoot}>{footer}</View> : null}
+            {compact ? <View style={s.handle} /> : null}
+            {title ? (
+              <View style={s.sheetHead}>
+                <T
+                  v={compact ? 'heading' : 'title'}
+                  style={[{ flex: 1 }, compact && { fontSize: 21, lineHeight: 26 }]}
+                  lines={1}
+                >
+                  {title}
+                </T>
+                {headerAction}
+                <Press onPress={onClose} accessibilityLabel="Close" style={s.close} hitSlop={10}>
+                  <X size={20} color={c.ink2} />
+                </Press>
+              </View>
+            ) : null}
+            <ScrollView
+              style={{ flexGrow: 0 }}
+              contentContainerStyle={{ gap: compact ? 14 : 16 }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={!compact}
+            >
+              {children}
+            </ScrollView>
+            {footer ? (
+              <View style={[s.sheetFoot, compact && s.sheetFootCompact]}>{footer}</View>
+            ) : null}
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -217,13 +272,16 @@ export function Chips<V extends string>({
   value,
   options,
   onChange,
+  wrap = true,
 }: {
   value: V;
   options: readonly { value: V; label: string }[];
   onChange: (v: V) => void;
+  wrap?: boolean;
 }) {
+  const { compact } = useViewport();
   return (
-    <View style={s.chips}>
+    <View style={[s.chips, !wrap && { flexWrap: 'nowrap' }, compact && { gap: 6 }]}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -232,9 +290,11 @@ export function Chips<V extends string>({
             onPress={() => onChange(o.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            style={[s.chip, on && { backgroundColor: c.ink }]}
+            style={[s.chip, compact && s.chipCompact, on && { backgroundColor: c.ink }]}
           >
-            <Text style={[t.label, { fontSize: 15, color: on ? c.surface : c.ink2 }]}>
+            <Text
+              style={[t.label, { fontSize: compact ? 14 : 15, color: on ? c.surface : c.ink2 }]}
+            >
               {o.label}
             </Text>
           </Pressable>
@@ -253,9 +313,12 @@ export function Empty({
   body?: string;
   action?: ReactNode;
 }) {
+  const { compact } = useViewport();
   return (
-    <View style={s.empty}>
-      <T v="heading">{title}</T>
+    <View style={[s.empty, compact && { padding: 24 }]}>
+      <T v="heading" style={{ textAlign: 'center' }}>
+        {title}
+      </T>
       {body ? (
         <T color={c.ink2} style={{ textAlign: 'center', maxWidth: 380 }}>
           {body}
@@ -297,16 +360,30 @@ export function Stat({
   note?: string;
   tone?: string;
 }) {
+  const { compact } = useViewport();
   return (
-    <View style={s.stat}>
-      <T v="label" color={c.ink2}>
+    <View style={[s.stat, compact && s.statCompact]}>
+      <T v="label" color={c.ink2} lines={1}>
         {label}
       </T>
-      <Text style={[t.display, { color: tone ?? c.ink }]} numberOfLines={1} adjustsFontSizeToFit>
+      <Text
+        style={[
+          t.display,
+          compact && { fontSize: 28, lineHeight: 33, letterSpacing: -0.9 },
+          { color: tone ?? c.ink },
+        ]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
         {value}
       </Text>
       {note ? (
-        <T v="small" color={c.ink3}>
+        <T
+          v="small"
+          color={c.ink3}
+          lines={2}
+          style={compact ? { fontSize: 13, lineHeight: 17 } : undefined}
+        >
           {note}
         </T>
       ) : null}
@@ -315,7 +392,8 @@ export function Stat({
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[s.card, style]}>{children}</View>;
+  const { compact } = useViewport();
+  return <View style={[s.card, compact && s.cardCompact, style]}>{children}</View>;
 }
 
 /** Goes away by itself after `ms`. */
@@ -339,17 +417,19 @@ export const s = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
+  buttonCompact: { minHeight: 44, paddingHorizontal: 16, gap: 6 },
   buttonL: { minHeight: 64, paddingHorizontal: 28 },
+  buttonLCompact: { minHeight: 54, paddingHorizontal: 20 },
   outlined: { borderWidth: 1, borderColor: c.line },
   input: {
-    minHeight: 52,
+    minHeight: 48,
     borderRadius: r.s,
     borderWidth: 1,
     borderColor: c.line,
     backgroundColor: c.surface,
     paddingHorizontal: 14,
     fontFamily: f.regular,
-    fontSize: 17,
+    fontSize: 16,
     color: c.ink,
   },
   scrim: {
@@ -358,13 +438,36 @@ export const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  scrimBottom: {
+    alignItems: 'stretch',
+    justifyContent: 'flex-end',
+  },
   sheet: { backgroundColor: c.surface, borderRadius: r.l, padding: 28, gap: 20, maxHeight: '92%' },
+  sheetBottom: {
+    width: '100%',
+    maxWidth: '100%',
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    gap: 14,
+    maxHeight: '92%',
+  },
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: c.line,
+    alignSelf: 'center',
+    marginBottom: 2,
+  },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   sheetFoot: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
+  sheetFootCompact: { flexDirection: 'column', alignItems: 'stretch', gap: 10 },
   close: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: c.sunk,
     alignItems: 'center',
     justifyContent: 'center',
@@ -382,6 +485,10 @@ export const s = StyleSheet.create({
     paddingVertical: 9,
     backgroundColor: c.sunk,
   },
+  chipCompact: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+  },
   empty: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 40, flex: 1 },
   error: { backgroundColor: c.badSoft, borderRadius: r.s, padding: 12 },
   stat: {
@@ -392,5 +499,11 @@ export const s = StyleSheet.create({
     borderRadius: r.m,
     padding: 18,
   },
+  statCompact: {
+    minWidth: 145,
+    padding: 14,
+    gap: 3,
+  },
   card: { backgroundColor: c.surface, borderRadius: r.m, padding: 20, gap: 14 },
+  cardCompact: { padding: 16, gap: 12 },
 });

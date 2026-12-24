@@ -6,11 +6,13 @@ import { useApi } from '../../src/api';
 import { Page } from '../../src/page';
 import { useSession } from '../../src/session';
 import { c } from '../../src/theme';
-import { Button, Card, ErrorNote, Field, T, useFlash } from '../../src/ui';
+import { Button, Card, ErrorNote, Field, T, useFlash, useViewport } from '../../src/ui';
 
 export default function Settings() {
   const api = useApi();
   const qc = useQueryClient();
+  const { compact, tablet } = useViewport();
+  const stack = !tablet;
   const { apiUrl, forget, lock } = useSession();
   const shop = useQuery({ queryKey: ['shop'], queryFn: api.shop });
   const [f, setF] = useState({ name: '', currency: '', cliqAlias: '', cliqName: '', tabLimit: '' });
@@ -52,20 +54,27 @@ export default function Settings() {
 
   return (
     <Page title="Settings" note={flash ?? undefined}>
-      <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-        <Card style={{ flex: 1, minWidth: 340 }}>
+      <View
+        style={{
+          flexDirection: stack ? 'column' : 'row',
+          gap: stack ? 12 : 14,
+          flexWrap: stack ? 'nowrap' : 'wrap',
+          alignItems: stack ? 'stretch' : 'flex-start',
+        }}
+      >
+        <Card style={stack ? { width: '100%' } : { flex: 1, minWidth: 320 }}>
           <T v="heading">The shop</T>
           <Field label="Name" value={f.name} onChangeText={set('name')} />
-          <View style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
             <Field
               label="Currency"
               value={f.currency}
               onChangeText={set('currency')}
               autoCapitalize="characters"
-              style={{ width: 120 }}
+              style={{ width: compact ? 96 : 120 }}
             />
             <Field
-              label="Tab limit per customer"
+              label={compact ? 'Tab limit' : 'Tab limit per customer'}
               value={f.tabLimit}
               onChangeText={set('tabLimit')}
               keyboardType="decimal-pad"
@@ -86,13 +95,13 @@ export default function Settings() {
             kind="primary"
             busy={save.isPending}
             onPress={() => save.mutate()}
-            style={{ alignSelf: 'flex-start' }}
+            style={compact ? undefined : { alignSelf: 'flex-start' }}
           />
         </Card>
-        <View style={{ flex: 1, minWidth: 320, gap: 14 }}>
+        <View style={stack ? { width: '100%', gap: 12 } : { flex: 1, minWidth: 300, gap: 14 }}>
           <Card>
             <T v="heading">Owner PIN</T>
-            <View style={{ flexDirection: 'row', gap: 12 }}>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
               <Field
                 label="Current PIN"
                 value={pin.current}
@@ -117,11 +126,11 @@ export default function Settings() {
               busy={changePin.isPending}
               disabled={pin.current.length < 4 || pin.next.length !== 6}
               onPress={() => changePin.mutate()}
-              style={{ alignSelf: 'flex-start' }}
+              style={compact ? undefined : { alignSelf: 'flex-start' }}
             />
           </Card>
           <Card>
-            <T v="heading">This tablet</T>
+            <T v="heading">This device</T>
             <T v="small" color={c.ink2}>
               Connected to {apiUrl}
             </T>
@@ -134,7 +143,7 @@ export default function Settings() {
                 }}
               />
               <Button
-                label="Disconnect this tablet"
+                label="Disconnect"
                 kind="danger"
                 onPress={() => {
                   forget();

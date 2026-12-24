@@ -7,7 +7,7 @@ import { useApi } from '../../src/api';
 import { money, when } from '../../src/format';
 import { list, Page } from '../../src/page';
 import { c, t } from '../../src/theme';
-import { Card, Chips, ErrorNote, Loading, Pill, Stat, T } from '../../src/ui';
+import { Card, Chips, ErrorNote, Loading, Pill, Stat, T, useViewport } from '../../src/ui';
 
 const RANGES = [
   { value: '1', label: 'Today' },
@@ -17,6 +17,8 @@ const RANGES = [
 
 export default function Overview() {
   const api = useApi();
+  const { compact, tablet } = useViewport();
+  const stack = !tablet;
   const [range, setRange] = useState<'1' | '7' | '30'>('7');
   const days = Number(range);
   const shop = useQuery({ queryKey: ['shop'], queryFn: api.shop });
@@ -39,11 +41,11 @@ export default function Overview() {
         <Loading />
       ) : (
         <>
-          <View style={st.stats}>
+          <View style={[st.stats, compact && { gap: 10 }]}>
             <Stat
               label={days === 1 ? 'Sales today' : `Sales, last ${days} days`}
               value={m(o.data.period.revenue)}
-              note={`${o.data.period.sales} sales · ${m(o.data.period.averageBasket)} on average`}
+              note={`${o.data.period.sales} sales · ${m(o.data.period.averageBasket)} avg`}
             />
             <Stat
               label="Gross profit"
@@ -57,43 +59,53 @@ export default function Overview() {
               tone={o.data.tabs.owed > 0 ? c.warn : c.ink}
             />
             <Stat
-              label="Salaries due this month"
+              label="Salaries due"
               value={m(o.data.salaries.due)}
               note={`${m(o.data.salaries.paid)} of ${m(o.data.salaries.total)} paid`}
             />
           </View>
 
-          <View style={st.cols}>
-            <Card style={{ flex: 3, minWidth: 340 }}>
+          <View style={[st.cols, stack && st.colsStack]}>
+            <Card style={stack ? st.full : { flex: 3, minWidth: 320 }}>
               <T v="heading">Sales by day</T>
-              <Bars days={o.data.period.byDay} format={m} />
-              <View style={st.methods}>
+              <Bars days={o.data.period.byDay} format={m} compact={compact} />
+              <View style={[st.methods, compact && st.methodsCompact]}>
                 {(['cash', 'cliq', 'tab'] as const).map((k) => (
-                  <View key={k} style={{ gap: 2 }}>
+                  <View key={k} style={compact ? { flex: 1, minWidth: 85, gap: 2 } : { gap: 2 }}>
                     <T v="label" color={c.ink2}>
                       {{ cash: 'Cash', cliq: 'CliQ', tab: 'On tabs' }[k]}
                     </T>
-                    <Text style={[t.price, { color: c.ink }]}>
+                    <Text
+                      style={[
+                        t.price,
+                        compact && { fontSize: 19, lineHeight: 24 },
+                        { color: c.ink },
+                      ]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                    >
                       {m(o.data.period.byMethod[k] ?? 0)}
                     </Text>
                   </View>
                 ))}
               </View>
             </Card>
-            <Card style={{ flex: 2, minWidth: 280 }}>
+            <Card style={stack ? st.full : { flex: 2, minWidth: 260 }}>
               <T v="heading">Top sellers</T>
               {o.data.topSellers.length === 0 ? (
                 <T color={c.ink3}>No sales in this period.</T>
               ) : (
                 o.data.topSellers.map((p, i) => (
                   <View key={p.productId} style={st.top}>
-                    <Text style={[t.price, { color: c.ink3, width: 28, fontSize: 20 }]}>
+                    <Text style={[t.price, { color: c.ink3, width: 24, fontSize: 18 }]}>
                       {i + 1}
                     </Text>
-                    <T v="strong" style={{ flex: 1 }} lines={1}>
+                    <T v="strong" style={{ flex: 1, minWidth: 0 }} lines={1}>
                       {p.name}
                     </T>
-                    <T color={c.ink2}>{p.qty} sold</T>
+                    <T color={c.ink2} v={compact ? 'small' : 'body'}>
+                      {p.qty} sold
+                    </T>
                   </View>
                 ))
               )}
@@ -106,8 +118,8 @@ export default function Overview() {
         </>
       )}
 
-      <View style={st.cols}>
-        <Card style={{ flex: 1, minWidth: 340 }}>
+      <View style={[st.cols, stack && st.colsStack]}>
+        <Card style={stack ? st.full : { flex: 1, minWidth: 320 }}>
           <View style={{ gap: 2 }}>
             <T v="heading">Runs out most</T>
             <T v="small" color={c.ink2}>
@@ -119,42 +131,53 @@ export default function Overview() {
             .slice(0, 6)
             .map((p) => (
               <View key={p.id} style={st.top}>
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <T v="strong" lines={1}>
                     {p.name}
                   </T>
-                  <T v="small" color={c.ink2}>
+                  <T v="small" color={c.ink2} lines={2}>
                     {p.stock} left
-                    {p.daysLeft !== null ? ` · about ${p.daysLeft} days` : ''}
-                    {p.runOuts ? ` · ran out ${p.runOuts}×` : ''}
+                    {p.daysLeft !== null ? ` · ~${p.daysLeft}d` : ''}
+                    {p.runOuts ? ` · out ${p.runOuts}×` : ''}
                   </T>
                 </View>
-                {p.status !== 'ok' ? (
-                  <Pill
-                    label={p.status === 'out' ? 'Sold out' : 'Low'}
-                    tone={p.status === 'out' ? 'bad' : 'warn'}
-                  />
-                ) : null}
-                {p.suggestedRestock ? (
-                  <T v="strong" color={c.accent}>
-                    +{p.suggestedRestock}
-                  </T>
-                ) : null}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  {p.status !== 'ok' ? (
+                    <Pill
+                      label={p.status === 'out' ? 'Sold out' : 'Low'}
+                      tone={p.status === 'out' ? 'bad' : 'warn'}
+                    />
+                  ) : null}
+                  {p.suggestedRestock ? (
+                    <T v="strong" color={c.accent}>
+                      +{p.suggestedRestock}
+                    </T>
+                  ) : null}
+                </View>
               </View>
             ))}
         </Card>
-        <Card style={{ flex: 1, minWidth: 340, gap: 0, padding: 0 }}>
-          <T v="heading" style={{ padding: 20, paddingBottom: 8 }}>
+        <Card style={[stack ? st.full : { flex: 1, minWidth: 320 }, { gap: 0, padding: 0 }]}>
+          <T v="heading" style={{ padding: compact ? 16 : 20, paddingBottom: 8 }}>
             What happened
           </T>
           {(activity.data ?? []).map((a) => (
-            <View key={a.id} style={[list.row, { paddingVertical: 11 }]}>
-              {a.actorKind === 'integration' ? (
-                <Sparkle size={18} color={c.friday} weight="fill" />
-              ) : (
-                <View style={st.dot} />
-              )}
-              <View style={{ flex: 1, gap: 1 }}>
+            <View
+              key={a.id}
+              style={[
+                list.row,
+                compact && list.rowCompact,
+                { paddingVertical: 11, alignItems: compact ? 'flex-start' : 'center' },
+              ]}
+            >
+              <View style={compact ? { paddingTop: 3 } : undefined}>
+                {a.actorKind === 'integration' ? (
+                  <Sparkle size={18} color={c.friday} weight="fill" />
+                ) : (
+                  <View style={st.dot} />
+                )}
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <T v="small" lines={2}>
                   <Text
                     style={[t.label, { color: a.actorKind === 'integration' ? c.friday : c.ink }]}
@@ -163,10 +186,17 @@ export default function Overview() {
                   </Text>{' '}
                   {a.summary}
                 </T>
+                {compact ? (
+                  <T v="small" color={c.ink3} style={{ fontSize: 12 }}>
+                    {when(a.at)}
+                  </T>
+                ) : null}
               </View>
-              <T v="small" color={c.ink3}>
-                {when(a.at)}
-              </T>
+              {!compact ? (
+                <T v="small" color={c.ink3}>
+                  {when(a.at)}
+                </T>
+              ) : null}
             </View>
           ))}
         </Card>
@@ -178,14 +208,16 @@ export default function Overview() {
 function Bars({
   days,
   format,
+  compact,
 }: {
   days: { date: string; revenue: number; sales: number }[];
   format: (n: number) => string;
+  compact: boolean;
 }) {
   const [w, setW] = useState(0);
-  const h = 150;
+  const h = compact ? 120 : 150;
   const max = Math.max(1, ...days.map((d) => d.revenue));
-  const gap = days.length > 14 ? 3 : 8;
+  const gap = days.length > 14 ? 3 : compact ? 6 : 8;
   const bw = days.length ? (w - gap * (days.length - 1)) / days.length : 0;
   const best = days.reduce(
     (b, d) => (d.revenue > b.revenue ? d : b),
@@ -213,13 +245,20 @@ function Bars({
       ) : (
         <View style={{ height: h }} />
       )}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          gap: 8,
+          flexWrap: 'wrap',
+        }}
+      >
         <T v="small" color={c.ink3}>
           {days[0]?.date.slice(5) ?? ''}
         </T>
         {best.revenue > 0 ? (
-          <T v="small" color={c.ink2}>
-            Best day {best.date.slice(5)}: {format(best.revenue)}
+          <T v="small" color={c.ink2} style={{ flexShrink: 1, textAlign: 'center' }} lines={1}>
+            Best {best.date.slice(5)}: {format(best.revenue)}
           </T>
         ) : null}
         <T v="small" color={c.accent}>
@@ -233,7 +272,10 @@ function Bars({
 const st = StyleSheet.create({
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   cols: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' },
-  methods: { flexDirection: 'row', gap: 28, paddingTop: 4 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
+  colsStack: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', gap: 12 },
+  full: { width: '100%' },
+  methods: { flexDirection: 'row', gap: 28, paddingTop: 4, flexWrap: 'wrap' },
+  methodsCompact: { gap: 12, justifyContent: 'space-between' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.line, marginHorizontal: 5 },
 });

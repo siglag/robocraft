@@ -1,25 +1,29 @@
 import { useQuery } from '@tanstack/react-query';
-import { LockSimple, MagnifyingGlass, Minus, Plus, Sparkle } from 'phosphor-react-native';
-import { useEffect, useMemo, useState } from 'react';
 import {
-  FlatList,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from 'react-native';
-import Animated, { FadeInDown, FadeOutUp, LinearTransition } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+  LockSimple,
+  MagnifyingGlass,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Sparkle,
+  X,
+} from 'phosphor-react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, {
+  FadeInDown,
+  FadeOutDown,
+  FadeOutUp,
+  LinearTransition,
+} from 'react-native-reanimated';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApi } from '../src/api';
 import { money } from '../src/format';
 import { useLastActivity } from '../src/live';
 import { PaySheet } from '../src/pay';
 import { c, f, lift, r, t } from '../src/theme';
 import type { Product } from '../src/types';
-import { Chips, ErrorNote, Loading, Sheet, T } from '../src/ui';
+import { Chips, ErrorNote, Loading, Sheet, T, useViewport } from '../src/ui';
 import { UnlockSheet } from '../src/unlock';
 
 export type Basket = Map<string, number>;
@@ -27,8 +31,9 @@ export type Basket = Map<string, number>;
 /** The self checkout: customers tap what they took, check the basket and pay. */
 export default function Kiosk() {
   const api = useApi();
-  const { width } = useWindowDimensions();
-  const wide = width >= 900;
+  const { width, compact, narrow } = useViewport();
+  const insets = useSafeAreaInsets();
+  const wide = !narrow;
   const shop = useQuery({ queryKey: ['shop'], queryFn: api.shop });
   const catalog = useQuery({
     queryKey: ['catalog'],
@@ -84,47 +89,73 @@ export default function Kiosk() {
       return next;
     });
 
-  const columns = Math.max(2, Math.floor((wide ? width - 400 : width) / 210));
+  const columns = wide
+    ? Math.max(2, Math.floor((width - 380) / 195))
+    : compact
+      ? 2
+      : Math.max(3, Math.floor(width / 200));
+
+  const searchBox = (
+    <View style={[st.search, compact && st.searchCompact]}>
+      <MagnifyingGlass size={compact ? 18 : 20} color={c.ink3} />
+      <TextInput
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Search items"
+        placeholderTextColor={c.ink3}
+        style={[st.searchInput, compact && { height: 44, fontSize: 15 }]}
+        returnKeyType="search"
+      />
+      {search.length > 0 ? (
+        <Pressable
+          onPress={() => setSearch('')}
+          accessibilityLabel="Clear search"
+          hitSlop={8}
+          style={st.searchClear}
+        >
+          <X size={14} color={c.ink2} weight="bold" />
+        </Pressable>
+      ) : null}
+    </View>
+  );
 
   return (
-    <SafeAreaView style={st.screen} edges={['top', 'bottom', 'left', 'right']}>
-      <View style={[st.shelf, wide && { paddingRight: 12 }]}>
-        <View style={st.head}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <T v="title" lines={1}>
-              {shop.data?.name ?? ' '}
-            </T>
-            <T v="small" color={c.ink2}>
-              Tap what you're taking, then pay.
-            </T>
+    <SafeAreaView style={st.screen} edges={['top', 'left', 'right']}>
+      <View style={[st.shelf, compact && { gap: 10 }, wide && { paddingRight: 12 }]}>
+        <View style={[st.headWrap, compact && st.headWrapCompact]}>
+          <View style={st.head}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T v="title" lines={1} style={compact ? { fontSize: 22, lineHeight: 27 } : undefined}>
+                {shop.data?.name ?? ' '}
+              </T>
+              <T v="small" color={c.ink2} lines={1}>
+                Tap what you're taking, then pay.
+              </T>
+            </View>
+            {!compact ? searchBox : null}
+            <Pressable
+              onPress={() => setOwner(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Owner"
+              style={({ pressed }) => [
+                st.lock,
+                compact && st.lockCompact,
+                pressed && { backgroundColor: c.line },
+              ]}
+            >
+              <LockSimple size={compact ? 20 : 22} color={c.ink2} />
+            </Pressable>
           </View>
-          <View style={st.search}>
-            <MagnifyingGlass size={20} color={c.ink3} />
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search"
-              placeholderTextColor={c.ink3}
-              style={st.searchInput}
-              returnKeyType="search"
-            />
-          </View>
-          <Pressable
-            onPress={() => setOwner(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Owner"
-            style={({ pressed }) => [st.lock, pressed && { backgroundColor: c.line }]}
-          >
-            <LockSimple size={22} color={c.ink2} />
-          </Pressable>
+          {compact ? searchBox : null}
         </View>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           style={{ flexGrow: 0 }}
-          contentContainerStyle={{ paddingHorizontal: 24 }}
+          contentContainerStyle={{ paddingHorizontal: compact ? 16 : 24 }}
         >
           <Chips
+            wrap={false}
             value={category}
             onChange={setCategory}
             options={[
@@ -136,7 +167,7 @@ export default function Kiosk() {
         {catalog.isLoading ? (
           <Loading />
         ) : catalog.error ? (
-          <View style={{ padding: 24 }}>
+          <View style={{ padding: compact ? 16 : 24 }}>
             <ErrorNote error={catalog.error} />
           </View>
         ) : (
@@ -149,14 +180,23 @@ export default function Kiosk() {
             ]}
             numColumns={columns}
             keyExtractor={(p, i) => p?.id ?? `blank-${i}`}
-            contentContainerStyle={st.grid}
-            columnWrapperStyle={{ gap: 12 }}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[
+              st.grid,
+              compact && st.gridCompact,
+              {
+                paddingBottom:
+                  !wide && count > 0 ? 104 + insets.bottom : Math.max(28, insets.bottom + 16),
+              },
+            ]}
+            columnWrapperStyle={{ gap: compact ? 10 : 12 }}
             renderItem={({ item }) =>
               item ? (
                 <Tile
                   p={item}
                   qty={basket.get(item.id) ?? 0}
                   currency={currency}
+                  compact={compact}
                   onPress={() => add(item)}
                 />
               ) : (
@@ -164,7 +204,7 @@ export default function Kiosk() {
               )
             }
             ListEmptyComponent={
-              <T color={c.ink2} style={{ padding: 24 }}>
+              <T color={c.ink2} style={{ padding: compact ? 16 : 24 }}>
                 Nothing matches "{search}".
               </T>
             }
@@ -173,7 +213,7 @@ export default function Kiosk() {
       </View>
 
       {wide ? (
-        <View style={st.side}>
+        <View style={[st.side, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>
           <BasketPanel
             lines={lines}
             total={total}
@@ -184,26 +224,107 @@ export default function Kiosk() {
           />
         </View>
       ) : count > 0 ? (
-        <Pressable onPress={() => setBasketOpen(true)} style={[st.bar, lift]}>
-          <Text style={[t.strong, { color: c.accentInk, flex: 1 }]}>
-            {count} {count === 1 ? 'item' : 'items'} · {money(total, currency)} {currency}
-          </Text>
-          <Text style={[t.heading, { color: c.accentInk }]}>Pay</Text>
-        </Pressable>
+        <Animated.View
+          entering={FadeInDown.duration(180)}
+          exiting={FadeOutDown.duration(140)}
+          style={[st.barWrap, { bottom: Math.max(14, insets.bottom + 8) }, lift]}
+        >
+          <Pressable
+            onPress={() => setBasketOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="View basket"
+            style={({ pressed }) => [st.barMain, pressed && { opacity: 0.85 }]}
+          >
+            <View style={st.barCount}>
+              <ShoppingBag size={16} color={c.accent} weight="bold" />
+              <Text style={[t.label, { color: c.accent, fontFamily: f.numBold }]}>{count}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text
+                style={[t.strong, { color: c.accentInk, fontFamily: f.numBold, fontSize: 18 }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {money(total, currency)} {currency}
+              </Text>
+              <Text style={[t.label, { color: 'rgba(255,255,255,0.78)', fontSize: 12 }]}>
+                Tap to view basket
+              </Text>
+            </View>
+          </Pressable>
+          <Pressable
+            onPress={() => setPaying(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Pay now"
+            style={({ pressed }) => [st.barPay, pressed && { transform: [{ scale: 0.96 }] }]}
+          >
+            <Text style={[t.strong, { color: c.accent }]}>Pay</Text>
+          </Pressable>
+        </Animated.View>
       ) : null}
 
-      <Sheet open={basketOpen && !wide} onClose={() => setBasketOpen(false)} title="Your basket">
-        <BasketPanel
-          lines={lines}
-          total={total}
-          currency={currency}
-          onAdd={add}
-          onClear={() => setBasket(new Map())}
-          onPay={() => {
-            setBasketOpen(false);
-            setPaying(true);
-          }}
-        />
+      <Sheet
+        open={basketOpen && !wide}
+        onClose={() => setBasketOpen(false)}
+        title="Your basket"
+        headerAction={
+          lines.length ? (
+            <Pressable
+              onPress={() => {
+                setBasket(new Map());
+                setBasketOpen(false);
+              }}
+              hitSlop={8}
+              style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+            >
+              <T v="label" color={c.ink2}>
+                Clear
+              </T>
+            </Pressable>
+          ) : null
+        }
+        footer={
+          <View style={{ gap: 12, width: '100%' }}>
+            <View style={st.perforation} />
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'baseline',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <T v="label" color={c.ink2}>
+                Total, {currency}
+              </T>
+              <Text
+                style={[t.display, { fontSize: 32, lineHeight: 36, color: c.ink }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {money(total, currency)}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                setBasketOpen(false);
+                setPaying(true);
+              }}
+              disabled={!lines.length}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                st.pay,
+                st.payCompact,
+                !lines.length && { opacity: 0.35 },
+                pressed && { transform: [{ scale: 0.98 }] },
+              ]}
+            >
+              <Text style={[t.heading, { color: c.accentInk, fontSize: 19 }]}>Pay</Text>
+            </Pressable>
+          </View>
+        }
+      >
+        <BasketLines lines={lines} currency={currency} onAdd={add} />
       </Sheet>
 
       <PaySheet
@@ -224,11 +345,13 @@ function Tile({
   p,
   qty,
   currency,
+  compact,
   onPress,
 }: {
   p: Product;
   qty: number;
   currency: string;
+  compact: boolean;
   onPress: () => void;
 }) {
   const out = p.stock <= 0;
@@ -241,18 +364,29 @@ function Tile({
       accessibilityLabel={`${p.name}, ${money(p.price, currency)}${out ? ', sold out' : ''}`}
       style={({ pressed }) => [
         st.tile,
+        compact && st.tileCompact,
         qty > 0 && st.tileOn,
         out && { opacity: 0.5 },
         pressed && { transform: [{ scale: 0.97 }] },
       ]}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-        <T v="strong" style={{ flex: 1, fontSize: 17 }} lines={2}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
+        <T
+          v="strong"
+          style={{
+            flex: 1,
+            fontSize: compact ? 15 : 17,
+            lineHeight: compact ? 20 : 23,
+          }}
+          lines={2}
+        >
           {p.name}
         </T>
         {qty > 0 ? (
-          <View style={st.badge}>
-            <Text style={[t.label, { color: c.accentInk, fontSize: 14 }]}>{qty}</Text>
+          <View style={[st.badge, compact && st.badgeCompact]}>
+            <Text style={[t.label, { color: c.accentInk, fontSize: compact ? 12 : 14 }]}>
+              {qty}
+            </Text>
           </View>
         ) : null}
       </View>
@@ -262,20 +396,92 @@ function Tile({
           alignItems: 'baseline',
           justifyContent: 'space-between',
           gap: 6,
+          flexWrap: 'wrap',
         }}
       >
-        <Text style={[t.price, { color: c.ink }]}>{money(p.price, currency)}</Text>
+        <Text
+          style={[
+            t.price,
+            compact && { fontSize: 20, lineHeight: 24, letterSpacing: -0.4 },
+            { color: c.ink },
+          ]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {money(p.price, currency)}
+        </Text>
         {out ? (
-          <T v="label" color={c.bad}>
+          <T v="label" color={c.bad} style={compact ? { fontSize: 12 } : undefined}>
             Sold out
           </T>
         ) : p.status === 'low' ? (
-          <T v="label" color={c.warn}>
+          <T v="label" color={c.warn} style={compact ? { fontSize: 12 } : undefined}>
             {p.stock} left
           </T>
         ) : null}
       </View>
     </Pressable>
+  );
+}
+
+function BasketLines({
+  lines,
+  currency,
+  onAdd,
+}: {
+  lines: { p: Product; qty: number }[];
+  currency: string;
+  onAdd: (p: Product, by: number) => void;
+}) {
+  if (lines.length === 0) {
+    return (
+      <T color={c.ink3} style={{ paddingVertical: 24 }}>
+        Your items show up here.
+      </T>
+    );
+  }
+  return (
+    <View style={{ gap: 2 }}>
+      {lines.map(({ p, qty }) => (
+        <Animated.View
+          key={p.id}
+          layout={LinearTransition.duration(180)}
+          entering={FadeInDown.duration(160)}
+          style={st.line}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <T v="strong" lines={1}>
+              {p.name}
+            </T>
+            <T v="small" color={c.ink2}>
+              {money(p.price, currency)} each
+            </T>
+          </View>
+          <View style={st.stepper}>
+            <Pressable
+              onPress={() => onAdd(p, -1)}
+              accessibilityLabel={`One less ${p.name}`}
+              style={st.step}
+              hitSlop={6}
+            >
+              <Minus size={16} color={c.ink} weight="bold" />
+            </Pressable>
+            <Text style={[t.strong, { minWidth: 24, textAlign: 'center', fontFamily: f.num }]}>
+              {qty}
+            </Text>
+            <Pressable
+              onPress={() => onAdd(p, 1)}
+              disabled={qty >= p.stock}
+              accessibilityLabel={`One more ${p.name}`}
+              style={[st.step, qty >= p.stock && { opacity: 0.35 }]}
+              hitSlop={6}
+            >
+              <Plus size={16} color={c.ink} weight="bold" />
+            </Pressable>
+          </View>
+        </Animated.View>
+      ))}
+    </View>
   );
 }
 
@@ -309,51 +515,7 @@ function BasketPanel({
         ) : null}
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 2 }}>
-        {lines.length === 0 ? (
-          <T color={c.ink3} style={{ paddingVertical: 24 }}>
-            Your items show up here.
-          </T>
-        ) : (
-          lines.map(({ p, qty }) => (
-            <Animated.View
-              key={p.id}
-              layout={LinearTransition.duration(180)}
-              entering={FadeInDown.duration(160)}
-              style={st.line}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <T v="strong" lines={1}>
-                  {p.name}
-                </T>
-                <T v="small" color={c.ink2}>
-                  {money(p.price, currency)} each
-                </T>
-              </View>
-              <View style={st.stepper}>
-                <Pressable
-                  onPress={() => onAdd(p, -1)}
-                  accessibilityLabel={`One less ${p.name}`}
-                  style={st.step}
-                  hitSlop={6}
-                >
-                  <Minus size={16} color={c.ink} weight="bold" />
-                </Pressable>
-                <Text style={[t.strong, { minWidth: 22, textAlign: 'center', fontFamily: f.num }]}>
-                  {qty}
-                </Text>
-                <Pressable
-                  onPress={() => onAdd(p, 1)}
-                  disabled={qty >= p.stock}
-                  accessibilityLabel={`One more ${p.name}`}
-                  style={[st.step, qty >= p.stock && { opacity: 0.35 }]}
-                  hitSlop={6}
-                >
-                  <Plus size={16} color={c.ink} weight="bold" />
-                </Pressable>
-              </View>
-            </Animated.View>
-          ))
-        )}
+        <BasketLines lines={lines} currency={currency} onAdd={onAdd} />
       </ScrollView>
       <View style={st.perforation} />
       <View style={{ gap: 2 }}>
@@ -383,6 +545,8 @@ function BasketPanel({
 /** A short note when the owner or Friday changes something, so the counter sees it happen. */
 function LiveNotice() {
   const last = useLastActivity();
+  const { compact } = useViewport();
+  const insets = useSafeAreaInsets();
   const [shown, setShown] = useState<typeof last>(null);
   useEffect(() => {
     if (!last || last.actorKind === 'kiosk') return;
@@ -393,31 +557,41 @@ function LiveNotice() {
   if (!shown) return null;
   const friday = shown.actorKind === 'integration';
   return (
-    <Animated.View
-      key={shown.at}
-      entering={FadeInDown.duration(220)}
-      exiting={FadeOutUp.duration(160)}
-      style={[st.notice, lift]}
+    <View
       pointerEvents="none"
+      style={[
+        st.noticeHost,
+        { top: Math.max(14, insets.top + 8) },
+        compact && { paddingHorizontal: 14 },
+      ]}
     >
-      {friday ? <Sparkle size={18} color={c.friday} weight="fill" /> : null}
-      <Text style={[t.strong, { color: friday ? c.friday : c.ink }]}>{shown.actor}</Text>
-      <T color={c.ink2} lines={1} style={{ flexShrink: 1 }}>
-        {shown.summary}
-      </T>
-    </Animated.View>
+      <Animated.View
+        key={shown.at}
+        entering={FadeInDown.duration(220)}
+        exiting={FadeOutUp.duration(160)}
+        style={[st.notice, compact && st.noticeCompact, lift]}
+      >
+        {friday ? <Sparkle size={18} color={c.friday} weight="fill" /> : null}
+        <Text style={[t.strong, { color: friday ? c.friday : c.ink }]} numberOfLines={1}>
+          {shown.actor}
+        </Text>
+        <T color={c.ink2} lines={1} style={{ flexShrink: 1 }}>
+          {shown.summary}
+        </T>
+      </Animated.View>
+    </View>
   );
 }
 
 const st = StyleSheet.create({
   screen: { flex: 1, flexDirection: 'row', backgroundColor: c.ground },
   shelf: { flex: 1, gap: 14 },
+  headWrap: { paddingHorizontal: 24, paddingTop: 20, gap: 10 },
+  headWrapCompact: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
   head: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 24,
-    paddingTop: 20,
+    gap: 12,
   },
   search: {
     flexDirection: 'row',
@@ -430,7 +604,21 @@ const st = StyleSheet.create({
     width: 260,
     maxWidth: '40%',
   },
+  searchCompact: {
+    width: '100%',
+    maxWidth: '100%',
+    height: 44,
+    paddingHorizontal: 14,
+  },
   searchInput: { flex: 1, fontFamily: f.regular, fontSize: 16, color: c.ink, height: 48 },
+  searchClear: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: c.sunk,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   lock: {
     width: 48,
     height: 48,
@@ -439,7 +627,13 @@ const st = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: c.sunk,
   },
+  lockCompact: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+  },
   grid: { padding: 24, paddingTop: 4, gap: 12, paddingBottom: 120 },
+  gridCompact: { paddingHorizontal: 16, paddingTop: 4, gap: 10 },
   tile: {
     flex: 1,
     minHeight: 132,
@@ -449,6 +643,12 @@ const st = StyleSheet.create({
     justifyContent: 'space-between',
     borderWidth: 2,
     borderColor: c.surface,
+    gap: 10,
+  },
+  tileCompact: {
+    minHeight: 108,
+    padding: 13,
+    gap: 8,
   },
   tileOn: { borderColor: c.accent },
   badge: {
@@ -459,6 +659,12 @@ const st = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 7,
+  },
+  badgeCompact: {
+    minWidth: 24,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 6,
   },
   side: { width: 380, backgroundColor: c.surface, padding: 24, paddingTop: 28 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
@@ -471,9 +677,9 @@ const st = StyleSheet.create({
     padding: 4,
   },
   step: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
@@ -486,24 +692,53 @@ const st = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bar: {
+  payCompact: { height: 56 },
+  barWrap: {
     position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 16,
-    height: 64,
+    left: 14,
+    right: 14,
     borderRadius: r.m,
     backgroundColor: c.accent,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 22,
+    paddingLeft: 14,
+    paddingRight: 8,
+    paddingVertical: 8,
+    gap: 10,
+  },
+  barMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 48,
+  },
+  barCount: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: c.surface,
+    borderRadius: r.pill,
+    paddingHorizontal: 10,
+    height: 34,
+  },
+  barPay: {
+    backgroundColor: c.surface,
+    borderRadius: r.s + 2,
+    paddingHorizontal: 20,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noticeHost: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    paddingHorizontal: 24,
   },
   notice: {
-    position: 'absolute',
-    top: 20,
-    alignSelf: 'center',
-    left: '25%',
-    right: '25%',
+    maxWidth: 520,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -511,5 +746,10 @@ const st = StyleSheet.create({
     borderRadius: r.pill,
     paddingHorizontal: 18,
     paddingVertical: 12,
+  },
+  noticeCompact: {
+    width: '100%',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
 });
