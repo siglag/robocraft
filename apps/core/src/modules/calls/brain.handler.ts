@@ -61,7 +61,15 @@ export class BrainHandler {
       if (session) this.calls.setMarkup(session.callSessionId, null);
     });
     let turn: { id: string; controller: AbortController } | null = null;
+    let hangupTimer: ReturnType<typeof setTimeout> | null = null;
     let chain = Promise.resolve();
+
+    const clearHangupTimer = () => {
+      if (hangupTimer) {
+        clearTimeout(hangupTimer);
+        hangupTimer = null;
+      }
+    };
 
     const run = (turnId: string, input: { speech: string; cues?: string } | { update: string }) => {
       turn?.controller.abort();
@@ -82,8 +90,17 @@ export class BrainHandler {
             );
             send({ type: 'brain.done', turnId });
             // Friday ended the call: the worker hangs up once the goodbye is spoken.
-            if (this.calls.takeHangup(s.callSessionId))
+            if (this.calls.takeHangup(s.callSessionId)) {
               send({ type: 'brain.action', action: 'hangup' });
+              // Safety net: ensure the call closes even if the worker socket drops before brain.close.
+              clearHangupTimer();
+              hangupTimer = setTimeout(() => {
+                void this.tenant.run({ tenantId: s.tenantId, memberId: s.memberId }, () =>
+                  this.calls.end(s.callSessionId),
+                );
+              }, 10_000);
+              hangupTimer.unref();
+            }
           } catch (error) {
             if (controller.signal.aborted) {
               send({ type: 'brain.done', turnId });
@@ -141,7 +158,13 @@ export class BrainHandler {
         );
         const voiceMessage = (v: typeof settings): CoreToWorker => {
           const chosen = voiceById(v.voice);
-          return { type: 'brain.voice', speed: v.speed, model: chosen.model, voice: chosen.voice };
+          return {
+            type: 'brain.voice',
+            speed: v.speed,
+            model: chosen.model,
+            voice: chosen.voice,
+            senseEmotion: v.senseEmotion,
+          };
         };
         const current = session;
         current.voiceId = settings.voice;
@@ -183,6 +206,7 @@ export class BrainHandler {
       else if (msg.type === 'brain.cancel') {
         if (turn && (!msg.turnId || turn.id === msg.turnId)) turn.controller.abort();
       } else if (msg.type === 'brain.close') {
+        clearHangupTimer();
         turn?.controller.abort();
         const s = session;
         await this.tenant.run({ tenantId: s.tenantId, memberId: s.memberId }, () =>

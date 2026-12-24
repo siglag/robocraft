@@ -9,6 +9,7 @@ import {
 import { type FormEvent, useEffect, useRef, useState, ViewTransition } from 'react';
 import { useCall } from '../lib/call';
 import { ApprovalCard } from './ApprovalCard';
+import { CallFace } from './CallFace';
 
 /**
  * The call: an incoming-call card, then a full-screen surface with live captions. Friday's
@@ -109,11 +110,13 @@ export function CallOverlay() {
       ? 'Connecting…'
       : call.phase === 'ended'
         ? 'Call ended'
-        : call.speaking
-          ? 'Friday is talking'
-          : call.listening
-            ? 'Listening'
-            : 'Type to talk';
+        : call.agentState === 'thinking'
+          ? 'Thinking…'
+          : call.speaking
+            ? 'Friday is talking'
+            : call.listening
+              ? 'Listening'
+              : 'Type to talk';
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   const lines = call.lines;
 
@@ -151,9 +154,17 @@ export function CallOverlay() {
           )}
         </header>
 
+        <CallFace
+          phase={call.phase}
+          agentState={call.agentState}
+          expression={call.expression}
+          lastLine={lines.at(-1)}
+          subscribeVoiceLevel={call.subscribeVoiceLevel}
+        />
+
         <div className="relative min-h-0 flex-1">
           <div
-            className="h-full overflow-y-auto px-5 pt-10 pb-6 md:px-10"
+            className="h-full overflow-y-auto px-5 pt-4 pb-6 md:px-10"
             ref={transcript}
             data-testid="call-transcript"
           >

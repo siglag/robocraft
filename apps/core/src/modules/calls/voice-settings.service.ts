@@ -75,10 +75,15 @@ export class VoiceSettingsService implements OnModuleInit {
       where: { id: this.tenant.tenantId },
       select: { settings: true },
     });
-    const voice = (row?.settings as { voice?: { speed?: unknown; voice?: unknown } } | null)?.voice;
+    const voice = (
+      row?.settings as {
+        voice?: { speed?: unknown; voice?: unknown; senseEmotion?: unknown };
+      } | null
+    )?.voice;
     return {
       speed: typeof voice?.speed === 'number' ? clampSpeed(voice.speed) : VOICE_SPEED.default,
       voice: VOICES.some((v) => v.id === voice?.voice) ? (voice?.voice as VoiceId) : DEFAULT_VOICE,
+      senseEmotion: voice?.senseEmotion === true,
     };
   }
 
@@ -88,6 +93,7 @@ export class VoiceSettingsService implements OnModuleInit {
     const next: VoiceSettings = {
       speed: change.speed === undefined ? now.speed : clampSpeed(change.speed),
       voice: change.voice ?? now.voice,
+      senseEmotion: change.senseEmotion ?? now.senseEmotion,
     };
     const row = await this.prisma.db.tenant.findUnique({
       where: { id: tenantId },

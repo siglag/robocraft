@@ -116,12 +116,14 @@ const VoiceIdSchema = z.enum(VOICES.map((v) => v.id) as [VoiceId, ...VoiceId[]])
 export const VoiceSettings = z.object({
   speed: z.number().min(VOICE_SPEED.min).max(VOICE_SPEED.max),
   voice: VoiceIdSchema,
+  /** When on, listen for laughs, sighs, and mood in the caller's voice (off by default). */
+  senseEmotion: z.boolean().default(false),
 });
 export type VoiceSettings = z.infer<typeof VoiceSettings>;
 
 /** A change to some of the voice settings. */
 export const VoiceSettingsInput = VoiceSettings.partial().refine(
-  (v) => v.speed !== undefined || v.voice !== undefined,
-  'Set a speed or a voice',
+  (v) => v.speed !== undefined || v.voice !== undefined || v.senseEmotion !== undefined,
+  'Set a speed, voice, or mood sensing option',
 );
 export type VoiceSettingsInput = z.infer<typeof VoiceSettingsInput>;

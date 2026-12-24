@@ -12,7 +12,12 @@ export interface BrainHandlers {
     data?: Record<string, unknown>,
   ): void;
   /** How to sound: pace (1 is the voice's natural pace) and, when it changes, which voice. */
-  onVoice?(voice: { speed: number; model?: string | undefined; voice?: string | undefined }): void;
+  onVoice?(voice: {
+    speed: number;
+    model?: string | undefined;
+    voice?: string | undefined;
+    senseEmotion?: boolean | undefined;
+  }): void;
   onClose?(): void;
 }
 
@@ -56,7 +61,12 @@ export class BrainClient {
         handlers.onDone?.(m.turnId);
       } else if (m.type === 'brain.error') handlers.onError?.(m.code, m.message, m.retryable);
       else if (m.type === 'brain.voice')
-        handlers.onVoice?.({ speed: m.speed, model: m.model, voice: m.voice });
+        handlers.onVoice?.({
+          speed: m.speed,
+          model: m.model,
+          voice: m.voice,
+          senseEmotion: m.senseEmotion,
+        });
       else handlers.onAction?.(m.action, m.data);
     };
     this.#ws.onclose = () => handlers.onClose?.();

@@ -28,6 +28,7 @@ export class BrainBridge {
         speed: number;
         model?: string | undefined;
         voice?: string | undefined;
+        senseEmotion?: boolean | undefined;
       }): void;
     },
   ) {

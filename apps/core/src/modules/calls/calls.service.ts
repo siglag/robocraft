@@ -399,7 +399,7 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
       defineTool({
         id: 'call.end',
         description:
-          'End this call. Use it only when the conversation is clearly over: they said goodbye or asked you to hang up, and nothing is left open. Use it before you say anything, then say one short goodbye; the line closes after you finish speaking.',
+          'Hang up and end this phone call. Always call this tool right away when the person asks you to hang up, says goodbye / "talk later" / "see ya", or the conversation is clearly over. Call it first, then say one brief warm goodbye like "Talk soon!" and the line will disconnect automatically.',
         risk: 'T0_READ',
         latency: 'fast',
         input: z.object({}),
@@ -472,16 +472,24 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
 
   async #callContext(task: TaskInfo) {
     if (task.profile !== 'voice' || !task.callSessionId) return null;
-    const call = await this.repo.find(task.callSessionId);
-    const open = await this.approvals.list(true);
+    const [call, open, voiceSettings] = await Promise.all([
+      this.repo.find(task.callSessionId),
+      this.approvals.list(true),
+      this.voice.get(),
+    ]);
     const lines: string[] = [];
     if (call?.direction === 'outbound' && call.reason)
       lines.push(`You called them. Reason: ${call.reason}`);
     if (call?.direction === 'inbound') lines.push('They called you.');
+    if (voiceSettings.senseEmotion) {
+      lines.push(
+        'Mood sensing is enabled: you may occasionally see "[Caller\'s voice right now: ...]" as a subtle hint about their vocal tone (laughing/giggling, crying/sobbing). Treat it lightly and always trust their actual words first — laugh along when they laugh, soften gently if they are genuinely crying, and never interrogate them or say "I can hear it in your voice".',
+      );
+    }
     const markup = this.markupFor(task.callSessionId);
     if (markup)
       lines.push(
-        'Your voice can be shaped with markers. They are performed, never read out, and never shown. Keep delivery natural, grounded, and effortless — never over-act or stack dramatic tags on every sentence. Reach for subtle, real human touches where they genuinely land: a quick <expr type="sound" label="chuckle"/>, <expr type="sound" label="giggle"/>, or <expr type="sound" label="laugh"/> when something is funny or playful (or when they laugh or ask you to), <expr type="prosody" label="laugh-speak">...</expr> when teasing through a smile (if supported), and a gentle <expr type="sound" label="sigh"/> or soft tone only when a moment is genuinely heavy. Keep pauses rare (never put a break after a greeting or a name), and use only the marker types listed in the guide below. If they ask you to go faster or slower for something, change it with the markers only for that part, then return to your usual delivery; use voice.speed only when they want a lasting change.',
+        'Your voice can be shaped with markers. They are performed, never read out, and never shown. TONE CONSISTENCY IS KEY: speak most sentences in your plain, steady, natural voice with NO prosody wrappers so your timbre stays consistent and never jumps around. Never stack multiple markers in one reply, never ping-pong between soft/loud/laugh-speak in the same turn, and NEVER nest one <expr> tag inside another. Use at most ONE brief sound (<expr type="sound" label="chuckle"/>, <expr type="sound" label="giggle"/>, or <expr type="sound" label="laugh"/>) only when something is genuinely funny or they ask you to laugh, and skip <expr type="break"/> in casual chat. Use only the marker types listed in the guide below. If they ask you to go faster or slower for something, change it with the markers only for that part, then return to your usual delivery; use voice.speed only when they want a lasting change.',
         markup,
       );
     for (const a of open.filter((x) => OPEN.includes(x.state))) {

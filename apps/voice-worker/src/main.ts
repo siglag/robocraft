@@ -11,24 +11,40 @@ import {
 import { BackgroundVoiceCancellation, NoiseCancellation } from '@livekit/noise-cancellation-node';
 import { BrainBridge } from './brain.js';
 import { BrainLLM } from './brain-llm.js';
+import { ensureConnectChime } from './chime.js';
 import { trackVoiceCues, VoiceCueTracker } from './emotion.js';
 import { smoothSpeechStream } from './speech-format.js';
 
 /**
- * Friday's voice worker (ADR-0003): joins each call's LiveKit room, hears the person (including
- * vocal emotions & non-verbal sounds like laughter, sighs, and crying via Inworld STT Voice
- * Profile, after LiveKit Cloud Background Voice Cancellation strips room noise and background
- * speakers) and speaks with the expressive voice the business chose, leaving every decision to
- * core over the brain protocol.
+ * Friday's voice worker (ADR-0003): joins each call's LiveKit room, hears the person through
+ * Deepgram Nova-3 by default (or Inworld STT-1 with Voice Profile when mood sensing is enabled in
+ * Settings, after LiveKit Cloud Background Voice Cancellation strips room noise and background
+ * speakers), plays a warm connection chime, and speaks with the expressive voice the business
+ * chose — leaving every decision to core over the brain protocol.
  */
 
 const CORE_URL = process.env.FRIDAY_CORE_URL ?? 'http://localhost:3000';
 const AGENT_NAME = process.env.FRIDAY_AGENT_NAME ?? 'friday';
-/** Inworld STT-1 supports both EN & AR and streams real-time Voice Profile emotion/vocalStyle cues. */
-const STT_MODEL = process.env.FRIDAY_STT_MODEL ?? 'inworld/inworld-stt-1';
+/** Deepgram Nova-3 is the sharp, low-latency default STT; Inworld STT-1 is used when mood sensing is toggled on. */
+const STT_MODEL = process.env.FRIDAY_STT_MODEL ?? 'deepgram/nova-3';
+const EMOTION_STT_MODEL = process.env.FRIDAY_EMOTION_STT_MODEL ?? 'inworld/inworld-stt-1';
 const TTS_MODEL = process.env.FRIDAY_TTS_MODEL ?? 'xai/tts-1';
 /** xAI "Ara": warm, grounded, natural voice with chuckles, giggles, laughs, sighs, and EN + AR. */
 const TTS_VOICE = process.env.FRIDAY_TTS_VOICE ?? 'ara';
+/** Play a gentle warm chime right when the call connects ("on" by default; set "off" to disable). */
+const CONNECT_CHIME = (process.env.FRIDAY_CONNECT_CHIME ?? 'on').toLowerCase() !== 'off';
+/** Keep non-verbals focused on genuine laughs, sighs, and breaths — skip humming, mouth clicks, and coughs. */
+const MARKUP_STEERING = {
+  nonverbalSounds: {
+    laughing: true,
+    sighing: true,
+    breathing: true,
+    crying: true,
+    vocalizing: false,
+    mouthSounds: false,
+    reflexSounds: false,
+  },
+} as const;
 /**
  * Server-side audio filtering on LiveKit Cloud:
  * - "bvc" (default): Background Voice Cancellation — isolates the primary caller from both room
@@ -117,12 +133,14 @@ export default defineAgent({
     let hangingUp = false;
     let agentState = 'initializing';
     let left = false;
-    const leave = () => {
-      if (left) return;
-      left = true;
-      ctx.shutdown('friday hung up');
-    };
-    // Core sends the business's voice and pace on open and whenever they change (brain.voice).
+    let sttModel = STT_MODEL;
+    const cues = new VoiceCueTracker(false);
+    const stt = new inference.STT({
+      model: sttModel,
+      language: lang,
+      modelOptions: sttModelOptions(sttModel),
+    });
+    // Core sends the business's voice, pace, and mood-sensing toggle on open and whenever they change.
     const tts = new inference.TTS({
       model: TTS_MODEL,
       voice: TTS_VOICE,
@@ -130,37 +148,51 @@ export default defineAgent({
       modelOptions: ttsModelOptions(TTS_MODEL, VOICE_SPEED.default),
     });
     let currentVoice = TTS_VOICE;
+    let brainRef: BrainBridge | null = null;
+    const leave = () => {
+      if (left) return;
+      left = true;
+      // Tell core immediately so it marks the call Ended and closes the LiveKit room for all clients.
+      brainRef?.close();
+      ctx.shutdown('friday hung up');
+    };
     const brain = new BrainBridge(CORE_URL, token, meta.callSessionId, lang, {
-      onVoice: ({ speed, model, voice }) => {
+      onVoice: ({ speed, model, voice, senseEmotion }) => {
         const nextModel = model ?? tts.model;
         if (model && voice && (model !== tts.model || voice !== currentVoice)) {
           tts.updateOptions({ model: model as typeof TTS_MODEL, voice });
           currentVoice = voice;
         }
         tts.updateOptions({ modelOptions: ttsModelOptions(nextModel, speed) });
+        const wantEmotion = senseEmotion === true;
+        cues.setEnabled(wantEmotion);
+        const nextStt = wantEmotion ? EMOTION_STT_MODEL : STT_MODEL;
+        if (nextStt !== sttModel) {
+          sttModel = nextStt;
+          stt.updateOptions({
+            model: sttModel as typeof STT_MODEL,
+            modelOptions: sttModelOptions(sttModel),
+          });
+        }
         // Tell core how this voice can be shaped (pauses, pace, laughs), or that it can't.
-        brain.markup(tts.markup.llmInstructions() ?? '');
+        brain.markup(tts.markup.llmInstructions({ speechSteering: MARKUP_STEERING }) ?? '');
         console.log(
-          `[call ${meta.callSessionId?.slice(0, 8)}] ${tts.model} ${currentVoice} at ${speed}x`,
+          `[call ${meta.callSessionId?.slice(0, 8)}] ${tts.model} ${currentVoice} at ${speed}x (stt=${sttModel}, emotion=${wantEmotion ? 'on' : 'off'})`,
         );
       },
-      // Friday ended the call: leave once the goodbye has been spoken (or after 15s at most).
+      // Friday ended the call: leave right after the goodbye finishes playing (or after 12s at most).
       onHangup: () => {
         hangingUp = true;
-        if (agentState !== 'speaking' && agentState !== 'thinking') leave();
-        else setTimeout(leave, 15_000);
+        if (agentState !== 'speaking' && agentState !== 'thinking') setTimeout(leave, 350);
+        else setTimeout(leave, 12_000);
       },
       onError: (message) => console.warn(`[brain] ${message}`),
     });
+    brainRef = brain;
     ctx.addShutdownCallback(async () => brain.close());
 
-    const cues = new VoiceCueTracker();
     const session = new voice.AgentSession({
-      stt: new inference.STT({
-        model: STT_MODEL,
-        language: lang,
-        modelOptions: sttModelOptions(STT_MODEL),
-      }),
+      stt,
       // 0.60 rejects background noise (after BVC) while still picking up soft giggles, sighs, and
       // whispers; 260 ms trailing silence meets TurnDetector's 250 ms floor while staying snappy.
       vad: new inference.VAD({
@@ -171,7 +203,7 @@ export default defineAgent({
       tts,
       llm: new BrainLLM(brain, cues),
       // Friday's voice markers become the TTS's own markup and never reach captions.
-      expressive: true,
+      expressive: { speechSteering: MARKUP_STEERING },
       turnHandling: {
         // Dynamic endpointing keeps turn handoff snappy (0.25s–1.2s) once BVC + VAD hear silence.
         endpointing: { mode: 'dynamic', minDelay: 250, maxDelay: 1200 },
@@ -195,7 +227,7 @@ export default defineAgent({
     session.on(voice.AgentSessionEventTypes.AgentStateChanged, (e) => {
       agentState = e.newState;
       log(`agent ${e.newState}`);
-      if (hangingUp && e.newState === 'listening') leave();
+      if (hangingUp && e.newState === 'listening') setTimeout(leave, 350);
     });
     session.on(voice.AgentSessionEventTypes.Error, (e) => log(`error: ${String(e.error)}`));
     session.on(voice.AgentSessionEventTypes.Close, (e) => log(`closed: ${e.reason}`));
@@ -205,15 +237,28 @@ export default defineAgent({
       room: ctx.room,
       ...(noiseCancellation ? { inputOptions: { noiseCancellation } } : {}),
     });
-    if (THINKING_SOUND === 'keyboard') {
+    if (THINKING_SOUND === 'keyboard' || CONNECT_CHIME) {
       const background = new voice.BackgroundAudioPlayer({
-        thinkingSound: { source: voice.BuiltinAudioClip.KEYBOARD_TYPING, volume: 0.25 },
+        ...(THINKING_SOUND === 'keyboard'
+          ? { thinkingSound: { source: voice.BuiltinAudioClip.KEYBOARD_TYPING, volume: 0.25 } }
+          : {}),
       });
       await background.start({ room: ctx.room, agentSession: session });
       ctx.addShutdownCallback(async () => background.close());
+      if (CONNECT_CHIME) {
+        try {
+          const chimePath = await ensureConnectChime();
+          const handle = background.play({ source: chimePath, volume: 0.45 }, false);
+          await Promise.race([handle.waitForPlayout(), new Promise((r) => setTimeout(r, 900))]);
+        } catch (err) {
+          log(`connect chime skipped: ${String(err)}`);
+        }
+      }
     }
     await brain.ready;
-    log(`brain ready (nc=${NOISE_CANCELLATION}, thinking=${THINKING_SOUND}), greeting`);
+    log(
+      `brain ready (nc=${NOISE_CANCELLATION}, thinking=${THINKING_SOUND}, chime=${CONNECT_CHIME}), greeting`,
+    );
     // The opening line plays whole: a "Hello?" while it starts shouldn't cut it off.
     session.say(ReadableStream.from(smoothSpeechStream(brain.greeting())), {
       allowInterruptions: false,

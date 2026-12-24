@@ -1,6 +1,7 @@
 import { llm } from '@livekit/agents';
 import { describe, expect, it } from 'vitest';
 import { lastUserText } from './brain-llm.js';
+import { buildConnectChimeWav } from './chime.js';
 import { extractVoiceCues, synthesizeNonverbalText, VoiceCueTracker } from './emotion.js';
 import { sttModelOptions, ttsModelOptions } from './main.js';
 import { TextQueue, TurnQueues } from './queue.js';
@@ -165,11 +166,26 @@ describe('emotion detection', () => {
     ).toBeNull();
   });
 
-  it('accumulates and clears turn cues cleanly', () => {
-    const tracker = new VoiceCueTracker();
+  it('accumulates and clears turn cues only when enabled', () => {
+    const tracker = new VoiceCueTracker(false);
+    tracker.observe({ vocalStyle: [{ label: 'laughing', confidence: 0.8 }] });
+    expect(tracker.take()).toBeUndefined();
+
+    tracker.setEnabled(true);
     tracker.observe({ vocalStyle: [{ label: 'laughing', confidence: 0.8 }] });
     tracker.observe({ emotion: [{ label: 'happy', confidence: 0.75 }] });
     expect(tracker.take()).toBe('laughing/giggling, sounding happy/amused');
     expect(tracker.take()).toBeUndefined();
+  });
+});
+
+describe('connect chime', () => {
+  it('generates a valid 48kHz 16-bit mono PCM WAV chime', () => {
+    const wav = buildConnectChimeWav();
+    expect(wav.subarray(0, 4).toString('ascii')).toBe('RIFF');
+    expect(wav.subarray(8, 12).toString('ascii')).toBe('WAVE');
+    expect(wav.readUInt32LE(24)).toBe(48_000);
+    expect(wav.readUInt16LE(22)).toBe(1);
+    expect(wav.length).toBeGreaterThan(40_000);
   });
 });

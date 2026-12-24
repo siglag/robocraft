@@ -47,9 +47,11 @@ export const CoreToWorker = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('brain.voice'),
     speed: z.number().min(0.5).max(2),
-    /** The TTS model and voice to speak with, e.g. "cartesia/sonic-3.5". */
+    /** The TTS model and voice to speak with, e.g. "xai/tts-1". */
     model: z.string().optional(),
     voice: z.string().optional(),
+    /** Whether to detect vocal emotion/non-verbals in the caller's audio. */
+    senseEmotion: z.boolean().optional(),
   }),
 ]);
 export type CoreToWorker = z.infer<typeof CoreToWorker>;

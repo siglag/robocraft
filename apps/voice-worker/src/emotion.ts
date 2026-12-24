@@ -94,14 +94,29 @@ export function synthesizeNonverbalText(profile: VoiceProfile | undefined | null
 /** Collects vocal/emotional cues across the final STT chunks of one caller turn. */
 export class VoiceCueTracker {
   readonly #cues = new Set<string>();
+  #enabled: boolean;
+
+  constructor(enabled = false) {
+    this.#enabled = enabled;
+  }
+
+  get enabled(): boolean {
+    return this.#enabled;
+  }
+
+  setEnabled(on: boolean): void {
+    this.#enabled = on;
+    if (!on) this.#cues.clear();
+  }
 
   observe(profile: VoiceProfile | undefined | null): void {
+    if (!this.#enabled) return;
     for (const cue of extractVoiceCues(profile)) this.#cues.add(cue);
   }
 
   /** Returns the accumulated cues for this turn and clears the buffer for the next turn. */
   take(): string | undefined {
-    if (this.#cues.size === 0) return undefined;
+    if (!this.#enabled || this.#cues.size === 0) return undefined;
     const summary = [...this.#cues].join(', ');
     this.#cues.clear();
     return summary;
@@ -133,7 +148,11 @@ export function trackVoiceCues(
         controller.close();
         return;
       }
-      if (typeof value !== 'string' && value.type === stt.SpeechEventType.FINAL_TRANSCRIPT) {
+      if (
+        tracker.enabled &&
+        typeof value !== 'string' &&
+        value.type === stt.SpeechEventType.FINAL_TRANSCRIPT
+      ) {
         const profile = profileOf(value);
         tracker.observe(profile);
         const first = value.alternatives?.[0];
