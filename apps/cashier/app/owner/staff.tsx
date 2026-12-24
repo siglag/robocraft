@@ -51,9 +51,10 @@ export default function Staff() {
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Pressable
-              onPress={() => setPeriod(shiftMonth(shown, -1))}
+              disabled={!shown}
+              onPress={() => shown && setPeriod(shiftMonth(shown, -1))}
               hitSlop={8}
-              style={{ padding: 8 }}
+              style={{ padding: 8, opacity: shown ? 1 : 0.4 }}
               accessibilityLabel="Previous month"
             >
               <CaretLeft size={20} color={c.ink} />
@@ -62,9 +63,10 @@ export default function Staff() {
               {shown ? monthName(shown) : ''}
             </T>
             <Pressable
-              onPress={() => setPeriod(shiftMonth(shown, 1))}
+              disabled={!shown}
+              onPress={() => shown && setPeriod(shiftMonth(shown, 1))}
               hitSlop={8}
-              style={{ padding: 8 }}
+              style={{ padding: 8, opacity: shown ? 1 : 0.4 }}
               accessibilityLabel="Next month"
             >
               <CaretRight size={20} color={c.ink} />

@@ -109,7 +109,12 @@ export class AuthService implements OnModuleInit {
         attempts >= CODE_TRIES ? 'Too many wrong codes. Make a new one.' : 'Wrong code',
       );
     }
-    await this.prisma.pairingCode.update({ where: { id: live.id }, data: { usedAt: new Date() } });
+    const claimed = await this.prisma.pairingCode.updateMany({
+      where: { id: live.id, usedAt: null, expiresAt: { gt: new Date() } },
+      data: { usedAt: new Date() },
+    });
+    if (claimed.count !== 1)
+      throw new BadRequestException('That pairing code has already been used or expired.');
     const name = client.trim().slice(0, 40) || 'Integration';
     const key = await this.#issue('integration', name);
     await this.activity.record(

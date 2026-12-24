@@ -126,31 +126,36 @@ export class StaffService {
     p: { period: string; amount?: number | undefined; method: string; note?: string | undefined },
     caller: Caller,
   ) {
-    const e = await this.prisma.employee.findUnique({
-      where: { id },
-      include: { payments: { where: { period: p.period } } },
-    });
-    if (!e?.active) throw new NotFoundException('No such employee');
-    const left = round3(money(e.salary) - e.payments.reduce((s, x) => s + money(x.amount), 0));
-    const amount = p.amount ?? left;
-    if (left <= 0)
-      throw new ConflictException(`${e.name}'s salary for ${p.period} is already paid`);
-    if (amount > left + 0.0005)
-      throw new ConflictException(`Only ${left} is left of ${e.name}'s salary for ${p.period}`);
-    await this.prisma.salaryPayment.create({
-      data: {
-        employeeId: id,
-        period: p.period,
-        amount,
-        method: p.method,
-        note: p.note ?? null,
-        actor: ActivityService.actor(caller),
-      },
+    const actor = ActivityService.actor(caller);
+    const { name, amount } = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "employee" WHERE id = ${id} FOR UPDATE`;
+      const e = await tx.employee.findUnique({
+        where: { id },
+        include: { payments: { where: { period: p.period } } },
+      });
+      if (!e?.active) throw new NotFoundException('No such employee');
+      const left = round3(money(e.salary) - e.payments.reduce((s, x) => s + money(x.amount), 0));
+      const paidAmount = p.amount ?? left;
+      if (left <= 0)
+        throw new ConflictException(`${e.name}'s salary for ${p.period} is already paid`);
+      if (paidAmount > left + 0.0005)
+        throw new ConflictException(`Only ${left} is left of ${e.name}'s salary for ${p.period}`);
+      await tx.salaryPayment.create({
+        data: {
+          employeeId: id,
+          period: p.period,
+          amount: paidAmount,
+          method: p.method,
+          note: p.note ?? null,
+          actor,
+        },
+      });
+      return { name: e.name, amount: paidAmount };
     });
     await this.activity.record(
       caller,
       'salary.paid',
-      `Paid ${e.name} ${amount} for ${p.period} (${p.method})`,
+      `Paid ${name} ${amount} for ${p.period} (${p.method})`,
       ['staff'],
     );
     return (await this.salaries(p.period)).staff.find((s) => s.id === id);

@@ -14,8 +14,13 @@ const PairIntegration = z.object({
 });
 
 type Incoming = { ip?: string; headers: Record<string, string | undefined> };
-/** Behind the Cloudflare tunnel every request comes from localhost; Cloudflare names the caller. */
-const who = (req: Incoming) => req.headers['cf-connecting-ip'] ?? req.ip ?? 'local';
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+/** Behind the Cloudflare tunnel requests arrive from loopback; only then trust cf-connecting-ip. */
+const who = (req: Incoming) => {
+  const ip = req.ip ?? 'local';
+  if (LOOPBACK.has(ip) && req.headers['cf-connecting-ip']) return req.headers['cf-connecting-ip'];
+  return ip;
+};
 
 @Controller()
 export class AuthController {

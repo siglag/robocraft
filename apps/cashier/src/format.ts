@@ -28,7 +28,8 @@ export function monthName(period: string): string {
 
 export function shiftMonth(period: string, by: number): string {
   const [y, m] = period.split('-').map(Number);
-  const d = new Date(y ?? 2000, (m ?? 1) - 1 + by, 1);
+  if (!y || !m) return period;
+  const d = new Date(y, m - 1 + by, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 

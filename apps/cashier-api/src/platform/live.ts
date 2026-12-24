@@ -33,22 +33,27 @@ export class LiveHub {
       const url = new URL(req.url ?? '/', 'http://local');
       if (url.pathname !== '/v1/live') return;
       const token = url.searchParams.get('token') ?? '';
-      void authorize(token).then((ok) => {
-        if (!ok) {
-          socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      void authorize(token)
+        .then((ok) => {
+          if (!ok) {
+            socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+            socket.destroy();
+            return;
+          }
+          wss.handleUpgrade(req, socket, head, (ws) => {
+            this.#clients.add(ws);
+            ws.on('close', () => this.#clients.delete(ws));
+            ws.send(JSON.stringify({ hello: true }));
+          });
+        })
+        .catch(() => {
+          socket.write('HTTP/1.1 500 Internal Server Error\r\n\r\n');
           socket.destroy();
-          return;
-        }
-        wss.handleUpgrade(req, socket, head, (ws) => {
-          this.#clients.add(ws);
-          ws.on('close', () => this.#clients.delete(ws));
-          ws.send(JSON.stringify({ hello: true }));
         });
-      });
     });
     // Keep connections open through proxies that drop idle ones.
     setInterval(() => {
-      for (const ws of this.#clients) ws.ping();
+      for (const ws of this.#clients) if (ws.readyState === ws.OPEN) ws.ping();
     }, 25_000).unref();
   }
 
