@@ -53,6 +53,7 @@ export const emptyChat: ChatState = {
 
 export type ChatAction =
   | { type: 'loaded'; messages: readonly MessageDto[] }
+  | { type: 'turn'; turn: Extract<ServerToClient, { type: 'turn.snapshot' }> | null }
   | {
       type: 'sending';
       clientId: string;
@@ -89,6 +90,13 @@ export function chatReducer(state: ChatState, action: ChatAction, threadId: stri
       const extra = state.messages.filter((m) => !fetched.has(m.id));
       return { ...state, messages: [...action.messages, ...extra].sort(byTime) };
     }
+    case 'turn':
+      if (!action.turn) {
+        return state.live || state.queued.length
+          ? { ...state, live: null, queued: [], modes: {} }
+          : state;
+      }
+      return onEvent(state, action.turn, threadId);
     case 'sending':
       return {
         ...state,

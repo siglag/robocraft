@@ -110,11 +110,15 @@ export function listen(
 export class Speaker {
   #buffer = '';
   #queued = 0;
-  readonly #lang: 'en' | 'ar';
+  #lang: 'en' | 'ar';
   muted = false;
   onSpeaking: (speaking: boolean) => void = () => {};
 
   constructor(lang: 'en' | 'ar') {
+    this.#lang = lang;
+  }
+
+  setLang(lang: 'en' | 'ar'): void {
     this.#lang = lang;
   }
 

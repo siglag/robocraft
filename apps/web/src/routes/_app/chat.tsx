@@ -88,8 +88,8 @@ function useChat(threadId: string) {
     if (messages.data) dispatch({ type: 'loaded', messages: messages.data });
   }, [messages.data]);
   useEffect(() => {
-    if (turn.data?.turn) dispatch({ type: 'event', event: turn.data.turn });
-  }, [turn.data]);
+    if (turn.isSuccess && turn.data) dispatch({ type: 'turn', turn: turn.data.turn });
+  }, [turn.isSuccess, turn.data]);
   // Back online: catch up on anything missed while the socket was down.
   const wasConnected = useRef(connected);
   useEffect(() => {

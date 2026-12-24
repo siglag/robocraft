@@ -21,6 +21,7 @@ import { unlockToConfirm } from './confirm';
 import { allowMicrophone } from './mic';
 import { AndroidAudioTypePresets, AudioSession } from './native-audio';
 import { onCallNotificationResponse } from './push';
+import { useSession } from './session';
 
 export type CallPhase = 'idle' | 'ringing' | 'connecting' | 'live' | 'ended';
 export interface Line {
@@ -73,6 +74,7 @@ let seq = 0;
  */
 export function CallProvider({ children }: { children: ReactNode }) {
   const { api, socketUrl } = useClient();
+  const { token } = useSession();
   const queryClient = useQueryClient();
   const [state, setState] = useState<CallState>(idle);
   const stateRef = useRef(state);
@@ -91,6 +93,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
     void room.current?.disconnect();
     room.current = null;
   }, []);
+
+  // Reset call state on sign-out / account switch and clean up on unmount.
+  useEffect(() => {
+    void token;
+    teardown();
+    setState(idle);
+  }, [token, teardown]);
+  useEffect(() => teardown, [teardown]);
 
   /** Speaks whole sentences as they stream in. */
   const speak = useCallback((text: string, flush: boolean) => {
@@ -151,7 +161,24 @@ export function CallProvider({ children }: { children: ReactNode }) {
           })();
         });
         const micAllowed = await allowMicrophone();
-        await r.connect(join.livekit.url, join.livekit.token);
+        if (room.current !== r) {
+          void AudioSession.stopAudioSession();
+          void r.disconnect();
+          return;
+        }
+        try {
+          await r.connect(join.livekit.url, join.livekit.token);
+        } catch (error) {
+          void AudioSession.stopAudioSession();
+          void r.disconnect();
+          if (room.current === r) room.current = null;
+          throw error;
+        }
+        if (room.current !== r) {
+          void AudioSession.stopAudioSession();
+          void r.disconnect();
+          return;
+        }
         // Without the microphone the call still connects (you can hear Friday), but say so
         // plainly instead of leaving Friday listening to silence.
         let micOn = micAllowed;
@@ -166,6 +193,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
             micOn = false;
           }
         }
+        if (room.current !== r) return;
         patch({
           phase: 'live',
           note: micOn
@@ -195,26 +223,38 @@ export function CallProvider({ children }: { children: ReactNode }) {
       });
       brain.current = b;
       await b.ready;
+      if (brain.current !== b) {
+        b.close();
+        return;
+      }
       patch({ phase: 'live' });
     },
     [api, patch, socketUrl, speak],
   );
 
   const say = useCallback((text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    if (room.current) {
+      void room.current.localParticipant.sendText(trimmed, { topic: 'lk.chat' }).catch(() => {});
+      return;
+    }
     const b = brain.current;
-    if (!b?.open || !text.trim()) return;
+    if (!b?.open) return;
     Speech.stop(); // barge-in
     pending.current = '';
     b.cancel();
-    const turnId = b.turn(text.trim(), 'en');
+    const turnId = b.turn(trimmed, 'en');
     setState((s) => ({
       ...s,
-      lines: [...s.lines, { id: ++seq, who: 'you', text: text.trim(), turnId }],
+      lines: [...s.lines, { id: ++seq, who: 'you', text: trimmed, turnId }],
     }));
   }, []);
 
   const answerId = useCallback(
     async (id: string) => {
+      // Transition synchronously out of 'idle' so deep-linked CallScreen doesn't auto-close.
+      setState({ ...idle, phase: 'connecting', callSessionId: id });
       try {
         await Notifications.dismissNotificationAsync(id).catch(() => {});
         await connect(await api.answerCall(id));
@@ -271,12 +311,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
   }, [onCall]);
 
   // Answer/Decline from the notification shown while the app was in the background.
-  const responded = useRef(false);
-  if (!responded.current) {
-    responded.current = true;
-    onCallNotificationResponse((action, call) => {
-      if (action === 'decline') void api.declineCall(call.callSessionId).catch(() => {});
-      else if (action === 'answer') void answerId(call.callSessionId);
+  const apiRef = useRef(api);
+  apiRef.current = api;
+  const answerIdRef = useRef(answerId);
+  answerIdRef.current = answerId;
+  useEffect(() => {
+    return onCallNotificationResponse((action, call) => {
+      if (action === 'decline') void apiRef.current.declineCall(call.callSessionId).catch(() => {});
+      else if (action === 'answer') void answerIdRef.current(call.callSessionId);
       else {
         setState({
           ...idle,
@@ -287,7 +329,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         router.push('/call');
       }
     });
-  }
+  }, []);
 
   const value = useMemo<CallApi>(
     () => ({
@@ -329,7 +371,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
             : '[I cancelled it on the screen.]',
         );
       },
-      dismiss: () => setState(idle),
+      dismiss: () => {
+        teardown();
+        setState(idle);
+      },
       fromLink: (id, action) => {
         IncomingCall?.dismiss(id);
         if (action === 'decline') {

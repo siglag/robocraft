@@ -99,6 +99,8 @@ export function CallOverlay() {
     setBusy(true);
     try {
       await call.confirmApproval(d);
+    } catch {
+      // Errors (expired/409/network) leave the card updated or dismissed on refetch; don't crash.
     } finally {
       setBusy(false);
     }

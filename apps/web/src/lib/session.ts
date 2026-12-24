@@ -21,6 +21,7 @@ export function getToken(): string | null {
 }
 
 export function setToken(token: string | null): void {
+  if (!token) renewed = false;
   try {
     if (token) localStorage.setItem(KEY, token);
     else localStorage.removeItem(KEY);
@@ -53,9 +54,12 @@ export async function renewSession(refresh: () => Promise<{ token: string }>): P
   const token = getToken();
   if (!token?.startsWith('fa1.')) return; // dev tokens don't expire
   try {
-    setToken((await refresh()).token);
+    const fresh = (await refresh()).token;
+    // Ignore if the user signed out or switched accounts while refresh was in flight.
+    if (getToken() !== token) return;
+    setToken(fresh);
   } catch (error) {
-    if ((error as { status?: number }).status === 401) {
+    if ((error as { status?: number }).status === 401 && getToken() === token) {
       setToken(null);
       window.location.assign('/signin');
     }

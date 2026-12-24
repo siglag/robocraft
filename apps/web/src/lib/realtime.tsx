@@ -9,7 +9,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { API_URL } from './session';
+import { API_URL, getToken } from './session';
 
 type Listener = (event: ServerToClient) => void;
 
@@ -25,15 +25,18 @@ export const wsUrl = (path: string, token: string) => socketUrl(API_URL, path, t
 
 /** One chat socket per signed-in tab, reconnecting with backoff. */
 export function RealtimeProvider({ token, children }: { token: string; children: ReactNode }) {
-  const client = useMemo(() => new RealtimeClient(() => wsUrl('/ws', token)), [token]);
+  const client = useMemo(
+    () => new RealtimeClient(() => wsUrl('/ws', getToken() ?? token)),
+    [token],
+  );
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
     const off = client.onStatus(setConnected);
     client.start();
     return () => {
-      off();
       client.stop();
+      off();
     };
   }, [client]);
 

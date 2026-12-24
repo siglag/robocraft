@@ -71,8 +71,7 @@ export default function Settings() {
         style: 'destructive',
         onPress: () => {
           haptic.firm();
-          void session.signOut();
-          router.replace('/sign-in');
+          void session.signOut().finally(() => router.replace('/sign-in'));
         },
       },
     ]);

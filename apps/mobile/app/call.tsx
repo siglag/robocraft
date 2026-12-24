@@ -5,7 +5,7 @@ import {
   PaperPlaneRightIcon as Send,
 } from 'phosphor-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,7 +18,6 @@ import { Block, Button, IconButton, Mark, Press } from '../src/ui';
 
 export default function CallScreen() {
   const call = useCall();
-  const insets = useSafeAreaInsets();
 
   // Opened from the ringing notification: friday://call?id=…&action=answer|decline.
   const link = useLocalSearchParams<{ id?: string; action?: string }>();
@@ -29,9 +28,15 @@ export default function CallScreen() {
 
   // The screen opens out of a circle in the middle and closes back into it (src/reveal.tsx).
   const [closing, setClosing] = useState(false);
+  const wasActive = useRef(false);
   useEffect(() => {
-    if (call.phase === 'idle') setClosing(true);
-  }, [call.phase]);
+    if (call.phase !== 'idle') {
+      wasActive.current = true;
+      setClosing(false);
+    } else if (wasActive.current || !link.id) {
+      setClosing(true);
+    }
+  }, [call.phase, link.id]);
   const closed = () => {
     if (call.phase === 'ended') call.dismiss();
     if (router.canGoBack()) router.back();
@@ -88,11 +93,23 @@ function LiveCall({ leave }: { leave: () => void }) {
   const call = useCall();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const list = useRef<FlatList>(null);
   const elapsed = useElapsed(call.phase === 'live');
   const ended = call.phase === 'ended';
 
   const close = leave;
+  const confirm = async (decision: 'approve' | 'reject') => {
+    if (confirmBusy) return;
+    setConfirmBusy(true);
+    try {
+      await call.confirmApproval(decision);
+    } catch (e) {
+      Alert.alert('Could not confirm', e instanceof Error ? e.message : 'Please try again.');
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
   const send = (s: string) => {
     if (!s.trim()) return;
     call.say(s.trim());
@@ -141,15 +158,17 @@ function LiveCall({ leave }: { leave: () => void }) {
             <Button
               title="Cancel"
               kind="secondary"
-              onPress={() => void call.confirmApproval('reject')}
+              disabled={confirmBusy}
+              onPress={() => void confirm('reject')}
               style={{ flex: 1 }}
             />
             <Button
               title="Confirm"
               kind="good"
+              disabled={confirmBusy}
               onPress={() => {
                 haptic.success();
-                void call.confirmApproval('approve');
+                void confirm('approve');
               }}
               style={{ flex: 1.4 }}
             />
