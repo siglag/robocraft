@@ -1,23 +1,17 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { pairDevice } from '../src/api';
 import { DEFAULT_API, useSession } from '../src/session';
 import { c } from '../src/theme';
-import { Button, ErrorNote, Field, T } from '../src/ui';
+import { Button, ErrorNote, Field, T, useViewport } from '../src/ui';
 
-/** First start: connect this tablet to the shop's till server with the owner PIN. */
+/** First start: connect this device to the shop's till server with the owner PIN. */
 export default function Setup() {
   const { paired, apiUrl } = useSession();
-  const wide = useWindowDimensions().width >= 820;
+  const { width, compact } = useViewport();
+  const wide = width >= 820;
   const [url, setUrl] = useState(apiUrl || DEFAULT_API);
   const [pin, setPin] = useState('');
   const [name, setName] = useState('Counter tablet');
@@ -43,20 +37,22 @@ export default function Setup() {
     <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={
+          Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined
+        }
       >
         <ScrollView
-          contentContainerStyle={[st.wrap, wide && st.wide]}
+          contentContainerStyle={[st.wrap, compact && st.wrapCompact, wide && st.wide]}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={[st.intro, wide && { flex: 1 }]}>
-            <T v="display">Set up this till</T>
+          <View style={[st.intro, compact && { gap: 8 }, wide && { flex: 1 }]}>
+            <T v={compact ? 'title' : 'display'}>Set up this till</T>
             <T color={c.ink2} style={{ maxWidth: 420 }}>
-              Connect the tablet to your shop. Customers will use it to pay for what they take; you
+              Connect this device to your shop. Customers will use it to pay for what they take; you
               open the back office from it with your PIN.
             </T>
           </View>
-          <View style={[st.form, wide && { flex: 1 }]}>
+          <View style={[st.form, compact && st.formCompact, wide && { flex: 1 }]}>
             <Field
               label="Server address"
               value={url}
@@ -73,10 +69,10 @@ export default function Setup() {
               secureTextEntry
               hint="The PIN set on the server when it was installed."
             />
-            <Field label="Name for this tablet" value={name} onChangeText={setName} />
+            <Field label="Name for this device" value={name} onChangeText={setName} />
             <ErrorNote error={error} />
             <Button
-              label="Connect tablet"
+              label="Connect till"
               kind="primary"
               size="l"
               onPress={connect}
@@ -92,7 +88,9 @@ export default function Setup() {
 
 const st = StyleSheet.create({
   wrap: { padding: 32, gap: 32, flexGrow: 1, justifyContent: 'center' },
+  wrapCompact: { padding: 18, gap: 20, justifyContent: 'flex-start', paddingTop: 28 },
   wide: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 72, gap: 72 },
   intro: { gap: 14 },
   form: { gap: 18, backgroundColor: c.surface, borderRadius: 24, padding: 28 },
+  formCompact: { gap: 14, borderRadius: 20, padding: 18 },
 });

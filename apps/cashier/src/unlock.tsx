@@ -5,12 +5,13 @@ import { useApi } from './api';
 import { Dots, PinPad } from './pin-pad';
 import { useSession } from './session';
 import { c } from './theme';
-import { Button, Sheet, T } from './ui';
+import { Button, Sheet, T, useViewport } from './ui';
 
 /** The owner's way into the back office: their PIN on the till itself (4 to 8 digits). */
 export function UnlockSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const api = useApi();
   const { unlocked } = useSession();
+  const { compact, short } = useViewport();
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,14 +47,16 @@ export function UnlockSheet({ open, onClose }: { open: boolean; onClose: () => v
 
   return (
     <Sheet open={open} onClose={onClose} title="Owner" width={420}>
-      <View style={{ gap: 18, alignItems: 'center' }}>
-        <T color={c.ink2}>Enter your PIN to open the back office.</T>
+      <View style={{ gap: compact || short ? 10 : 18, alignItems: 'center' }}>
+        <T color={c.ink2} style={{ textAlign: 'center' }}>
+          Enter your PIN to open the back office.
+        </T>
         <Dots length={Math.max(4, Math.min(8, pin.length || 4))} filled={pin.length} />
-        <T v="small" color={c.bad} style={{ minHeight: 19 }}>
+        <T v="small" color={c.bad} style={{ minHeight: 19, textAlign: 'center' }}>
           {error ?? ''}
         </T>
         <PinPad value={pin} onChange={onChange} max={8} />
-        <View style={{ width: 312 }}>
+        <View style={{ width: '100%', maxWidth: 312 }}>
           <Button
             label="Unlock"
             kind="primary"

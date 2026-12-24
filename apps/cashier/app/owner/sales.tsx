@@ -6,7 +6,17 @@ import { money, when } from '../../src/format';
 import { list, Page } from '../../src/page';
 import { c, t } from '../../src/theme';
 import type { Sale } from '../../src/types';
-import { Button, Chips, Empty, ErrorNote, Loading, Pill, Sheet, T } from '../../src/ui';
+import {
+  Button,
+  Chips,
+  Empty,
+  ErrorNote,
+  Loading,
+  Pill,
+  Sheet,
+  T,
+  useViewport,
+} from '../../src/ui';
 
 const METHODS = [
   { value: 'all', label: 'All' },
@@ -18,6 +28,7 @@ const methodLabel = { cash: 'Cash', cliq: 'CliQ', tab: 'Tab' } as const;
 
 export default function Sales() {
   const api = useApi();
+  const { compact } = useViewport();
   const [method, setMethod] = useState<'all' | 'cash' | 'cliq' | 'tab'>('all');
   const [open, setOpen] = useState<Sale | null>(null);
   const shop = useQuery({ queryKey: ['shop'], queryFn: api.shop });
@@ -40,42 +51,95 @@ export default function Sales() {
         <Empty title="No sales yet" body="Sales show up here as customers pay at the counter." />
       ) : (
         <View style={list.box}>
-          {sales.data.map((s) => (
-            <Pressable
-              key={s.id}
-              onPress={() => setOpen(s)}
-              style={({ pressed }) => [list.row, pressed && { backgroundColor: c.sunk }]}
-            >
-              <Text style={[t.price, { fontSize: 18, width: 64, color: c.ink3 }]}>#{s.number}</Text>
-              <View style={{ flex: 1, gap: 2 }}>
-                <T v="strong" lines={1}>
-                  {s.items.map((i) => (i.qty > 1 ? `${i.qty}× ${i.name}` : i.name)).join(', ')}
-                </T>
-                <T v="small" color={c.ink2}>
-                  {when(s.at)}
-                  {s.customer ? ` · ${s.customer.name}` : ''}
-                </T>
-              </View>
-              {s.status === 'refunded' ? (
-                <Pill label="Refunded" tone="bad" />
-              ) : (
-                <Pill label={methodLabel[s.method]} tone={s.method === 'tab' ? 'warn' : 'plain'} />
-              )}
-              <Text
-                style={[
-                  t.price,
-                  {
-                    fontSize: 20,
-                    width: 96,
-                    textAlign: 'right',
-                    color: s.status === 'refunded' ? c.ink3 : c.ink,
-                  },
+          {sales.data.map((s) =>
+            compact ? (
+              <Pressable
+                key={s.id}
+                onPress={() => setOpen(s)}
+                style={({ pressed }) => [
+                  list.row,
+                  list.rowCompact,
+                  { flexDirection: 'column', alignItems: 'stretch', gap: 6 },
+                  pressed && { backgroundColor: c.sunk },
                 ]}
               >
-                {money(s.total, cur)}
-              </Text>
-            </Pressable>
-          ))}
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                  <Text style={[t.price, { fontSize: 15, lineHeight: 20, color: c.ink3 }]}>
+                    #{s.number}
+                  </Text>
+                  <T v="strong" style={{ flex: 1, minWidth: 0 }} lines={1}>
+                    {s.items.map((i) => (i.qty > 1 ? `${i.qty}× ${i.name}` : i.name)).join(', ')}
+                  </T>
+                  <Text
+                    style={[
+                      t.price,
+                      {
+                        fontSize: 18,
+                        lineHeight: 22,
+                        color: s.status === 'refunded' ? c.ink3 : c.ink,
+                      },
+                    ]}
+                  >
+                    {money(s.total, cur)}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <T v="small" color={c.ink2} style={{ flex: 1, minWidth: 0 }} lines={1}>
+                    {when(s.at)}
+                    {s.customer ? ` · ${s.customer.name}` : ''}
+                  </T>
+                  {s.status === 'refunded' ? (
+                    <Pill label="Refunded" tone="bad" />
+                  ) : (
+                    <Pill
+                      label={methodLabel[s.method]}
+                      tone={s.method === 'tab' ? 'warn' : 'plain'}
+                    />
+                  )}
+                </View>
+              </Pressable>
+            ) : (
+              <Pressable
+                key={s.id}
+                onPress={() => setOpen(s)}
+                style={({ pressed }) => [list.row, pressed && { backgroundColor: c.sunk }]}
+              >
+                <Text style={[t.price, { fontSize: 18, width: 64, color: c.ink3 }]}>
+                  #{s.number}
+                </Text>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T v="strong" lines={1}>
+                    {s.items.map((i) => (i.qty > 1 ? `${i.qty}× ${i.name}` : i.name)).join(', ')}
+                  </T>
+                  <T v="small" color={c.ink2}>
+                    {when(s.at)}
+                    {s.customer ? ` · ${s.customer.name}` : ''}
+                  </T>
+                </View>
+                {s.status === 'refunded' ? (
+                  <Pill label="Refunded" tone="bad" />
+                ) : (
+                  <Pill
+                    label={methodLabel[s.method]}
+                    tone={s.method === 'tab' ? 'warn' : 'plain'}
+                  />
+                )}
+                <Text
+                  style={[
+                    t.price,
+                    {
+                      fontSize: 20,
+                      width: 96,
+                      textAlign: 'right',
+                      color: s.status === 'refunded' ? c.ink3 : c.ink,
+                    },
+                  ]}
+                >
+                  {money(s.total, cur)}
+                </Text>
+              </Pressable>
+            ),
+          )}
         </View>
       )}
       <SaleSheet sale={open} currency={cur} onClose={() => setOpen(null)} />
@@ -128,7 +192,13 @@ function SaleSheet({
           </View>
         ))}
         <View
-          style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: c.line, paddingTop: 10 }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'baseline',
+            borderTopWidth: 1,
+            borderColor: c.line,
+            paddingTop: 10,
+          }}
         >
           <T v="strong" style={{ flex: 1 }}>
             Total
@@ -148,7 +218,9 @@ function SaleSheet({
               : `; give back ${money(sale.total, currency)} ${currency}`}
             .
           </T>
-          <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end' }}>
+          <View
+            style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}
+          >
             <Button label="Keep it" kind="ghost" onPress={() => setSure(false)} />
             <Button
               label="Refund"

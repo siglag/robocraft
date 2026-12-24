@@ -6,6 +6,7 @@ import {
   DeviceMobile,
   NotePencil,
   Star,
+  X,
 } from 'phosphor-react-native';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -14,7 +15,7 @@ import { money } from './format';
 import { PinPad } from './pin-pad';
 import { c, f, r, t } from './theme';
 import type { Method, Product, Sale, Shop } from './types';
-import { Button, ErrorNote, Field, Sheet, T } from './ui';
+import { Button, ErrorNote, Field, Press, Sheet, T, useViewport } from './ui';
 
 type Step = 'choose' | Method | 'done';
 
@@ -36,6 +37,7 @@ export function PaySheet({
 }) {
   const api = useApi();
   const qc = useQueryClient();
+  const { compact } = useViewport();
   const currency = shop?.currency ?? 'JOD';
   const [step, setStep] = useState<Step>('choose');
   const [phone, setPhone] = useState('');
@@ -102,41 +104,66 @@ export function PaySheet({
     }
   };
 
-  const back = step !== 'choose' && step !== 'done' && (
-    <Pressable onPress={() => setStep('choose')} style={st.back} hitSlop={8}>
-      <ArrowLeft size={18} color={c.ink2} />
-      <T v="label" color={c.ink2}>
-        Other ways to pay
-      </T>
-    </Pressable>
+  const closeBtn = (
+    <Press onPress={onClose} accessibilityLabel="Close" style={st.close} hitSlop={10}>
+      <X size={20} color={c.ink2} />
+    </Press>
+  );
+
+  const stepBar = step !== 'choose' && step !== 'done' && (
+    <View style={st.topRow}>
+      <Pressable onPress={() => setStep('choose')} style={st.back} hitSlop={8}>
+        <ArrowLeft size={18} color={c.ink2} />
+        <T v="label" color={c.ink2}>
+          Other ways to pay
+        </T>
+      </Pressable>
+      {closeBtn}
+    </View>
   );
 
   return (
     <Sheet open={open} onClose={onClose} width={step === 'choose' ? 760 : 560}>
       {step === 'choose' ? (
-        <View style={{ gap: 22 }}>
-          <View style={{ gap: 4 }}>
-            <T v="label" color={c.ink2}>
-              To pay, {currency}
-            </T>
-            <Text style={[t.hero, { color: c.ink }]}>{money(total, currency)}</Text>
+        <View style={{ gap: compact ? 16 : 22 }}>
+          <View style={st.topRow}>
+            <View style={{ gap: 2, flex: 1 }}>
+              <T v="label" color={c.ink2}>
+                To pay, {currency}
+              </T>
+              <Text
+                style={[
+                  t.hero,
+                  compact && { fontSize: 44, lineHeight: 48, letterSpacing: -1.6 },
+                  { color: c.ink },
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {money(total, currency)}
+              </Text>
+            </View>
+            {closeBtn}
           </View>
           <T v="heading">How are you paying?</T>
-          <View style={st.options}>
+          <View style={[st.options, compact && st.optionsCompact]}>
             <Option
-              icon={<Coins size={30} color={c.ink} />}
+              compact={compact}
+              icon={<Coins size={compact ? 24 : 30} color={c.ink} />}
               title="Cash"
               body="Put the money in the cash box"
               onPress={() => setStep('cash')}
             />
             <Option
-              icon={<DeviceMobile size={30} color={c.ink} />}
+              compact={compact}
+              icon={<DeviceMobile size={compact ? 24 : 30} color={c.ink} />}
               title="CliQ"
               body={shop?.cliqAlias ? `Send it to ${shop.cliqAlias}` : 'Send it from your bank app'}
               onPress={() => setStep('cliq')}
             />
             <Option
-              icon={<NotePencil size={30} color={c.ink} />}
+              compact={compact}
+              icon={<NotePencil size={compact ? 24 : 30} color={c.ink} />}
               title="On my tab"
               body="Pay later. Needs your phone number"
               onPress={() => setStep('tab')}
@@ -146,9 +173,14 @@ export function PaySheet({
       ) : null}
 
       {step === 'cash' ? (
-        <View style={{ gap: 20 }}>
-          {back}
-          <T v="title">Put {money(total, currency)} in the cash box</T>
+        <View style={{ gap: compact ? 16 : 20 }}>
+          {stepBar}
+          <T
+            v={compact ? 'heading' : 'title'}
+            style={compact ? { fontSize: 22, lineHeight: 28 } : undefined}
+          >
+            Put {money(total, currency)} in the cash box
+          </T>
           <T color={c.ink2}>Then tap Done. Change is in the tray next to it.</T>
           <ErrorNote error={error} />
           <Button
@@ -162,16 +194,28 @@ export function PaySheet({
       ) : null}
 
       {step === 'cliq' ? (
-        <View style={{ gap: 20 }}>
-          {back}
-          <T v="title">
+        <View style={{ gap: compact ? 16 : 20 }}>
+          {stepBar}
+          <T
+            v={compact ? 'heading' : 'title'}
+            style={compact ? { fontSize: 22, lineHeight: 28 } : undefined}
+          >
             Send {money(total, currency)} {currency} by CliQ
           </T>
-          <View style={st.alias}>
+          <View style={[st.alias, compact && { padding: 16 }]}>
             <T v="label" color={c.ink2}>
               CliQ alias
             </T>
-            <Text style={[t.display, { color: c.ink }]} selectable>
+            <Text
+              style={[
+                t.display,
+                compact && { fontSize: 28, lineHeight: 34, letterSpacing: -0.8 },
+                { color: c.ink },
+              ]}
+              selectable
+              adjustsFontSizeToFit
+              numberOfLines={1}
+            >
               {shop?.cliqAlias ?? 'Ask at the counter'}
             </Text>
             {shop?.cliqName ? (
@@ -199,11 +243,24 @@ export function PaySheet({
       ) : null}
 
       {step === 'tab' ? (
-        <View style={{ gap: 16 }}>
-          {back}
-          <T v="title">Your phone number</T>
-          <View style={st.phone}>
-            <Text style={[t.display, { color: phone ? c.ink : c.ink3, letterSpacing: 1 }]}>
+        <View style={{ gap: compact ? 12 : 16 }}>
+          {stepBar}
+          <T
+            v={compact ? 'heading' : 'title'}
+            style={compact ? { fontSize: 22, lineHeight: 28 } : undefined}
+          >
+            Your phone number
+          </T>
+          <View style={[st.phone, compact && { paddingVertical: 10 }]}>
+            <Text
+              style={[
+                t.display,
+                compact && { fontSize: 28, lineHeight: 34 },
+                { color: phone ? c.ink : c.ink3, letterSpacing: 1 },
+              ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
               {phone || '07…'}
             </Text>
           </View>
@@ -223,17 +280,33 @@ export function PaySheet({
                 autoCapitalize="words"
               />
               <ErrorNote error={error} />
-              <View style={st.row}>
-                <Button label="Change number" kind="ghost" onPress={() => lookup('')} />
-                <Button
-                  label="Open my tab and pay"
-                  kind="primary"
-                  size="l"
-                  style={{ flex: 1 }}
-                  busy={busy}
-                  disabled={name.trim().length < 2}
-                  onPress={() => pay('tab', { phone, name: name.trim() })}
-                />
+              <View style={[st.row, compact && st.rowStack]}>
+                {compact ? (
+                  <>
+                    <Button
+                      label="Open my tab and pay"
+                      kind="primary"
+                      size="l"
+                      busy={busy}
+                      disabled={name.trim().length < 2}
+                      onPress={() => pay('tab', { phone, name: name.trim() })}
+                    />
+                    <Button label="Change number" kind="ghost" onPress={() => lookup('')} />
+                  </>
+                ) : (
+                  <>
+                    <Button label="Change number" kind="ghost" onPress={() => lookup('')} />
+                    <Button
+                      label="Open my tab and pay"
+                      kind="primary"
+                      size="l"
+                      style={{ flex: 1 }}
+                      busy={busy}
+                      disabled={name.trim().length < 2}
+                      onPress={() => pay('tab', { phone, name: name.trim() })}
+                    />
+                  </>
+                )}
               </View>
             </View>
           ) : (
@@ -245,17 +318,33 @@ export function PaySheet({
                   : `Your tab has ${money(found.tabRoom, currency)} left. Please pay by cash or CliQ, or settle your tab first.`}
               </T>
               <ErrorNote error={error} />
-              <View style={st.row}>
-                <Button label="Not me" kind="ghost" onPress={() => lookup('')} />
-                <Button
-                  label="Put it on my tab"
-                  kind="primary"
-                  size="l"
-                  style={{ flex: 1 }}
-                  busy={busy}
-                  disabled={found.tabRoom < total}
-                  onPress={() => pay('tab', { id: found.id })}
-                />
+              <View style={[st.row, compact && st.rowStack]}>
+                {compact ? (
+                  <>
+                    <Button
+                      label="Put it on my tab"
+                      kind="primary"
+                      size="l"
+                      busy={busy}
+                      disabled={found.tabRoom < total}
+                      onPress={() => pay('tab', { id: found.id })}
+                    />
+                    <Button label="Not me" kind="ghost" onPress={() => lookup('')} />
+                  </>
+                ) : (
+                  <>
+                    <Button label="Not me" kind="ghost" onPress={() => lookup('')} />
+                    <Button
+                      label="Put it on my tab"
+                      kind="primary"
+                      size="l"
+                      style={{ flex: 1 }}
+                      busy={busy}
+                      disabled={found.tabRoom < total}
+                      onPress={() => pay('tab', { id: found.id })}
+                    />
+                  </>
+                )}
               </View>
             </View>
           )}
@@ -268,11 +357,13 @@ export function PaySheet({
 }
 
 function Option({
+  compact,
   icon,
   title,
   body,
   onPress,
 }: {
+  compact: boolean;
   icon: ReactNode;
   title: string;
   body: string;
@@ -284,14 +375,19 @@ function Option({
       accessibilityRole="button"
       style={({ pressed }) => [
         st.option,
+        compact && st.optionCompact,
         pressed && { backgroundColor: c.accentSoft, borderColor: c.accent },
       ]}
     >
-      {icon}
-      <T v="heading">{title}</T>
-      <T v="small" color={c.ink2}>
-        {body}
-      </T>
+      <View style={compact ? st.iconBox : undefined}>{icon}</View>
+      <View style={compact ? { flex: 1, gap: 2 } : { gap: 6 }}>
+        <T v={compact ? 'strong' : 'heading'} style={compact ? { fontSize: 17 } : undefined}>
+          {title}
+        </T>
+        <T v="small" color={c.ink2}>
+          {body}
+        </T>
+      </View>
     </Pressable>
   );
 }
@@ -299,6 +395,7 @@ function Option({
 /** Thanks, and one tap to say how it went. Closes by itself so the next person can start. */
 function Done({ sale, currency, onClose }: { sale: Sale; currency: string; onClose: () => void }) {
   const api = useApi();
+  const { compact } = useViewport();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [sent, setSent] = useState(false);
@@ -332,9 +429,12 @@ function Done({ sale, currency, onClose }: { sale: Sale; currency: string; onClo
 
   const how = { cash: 'paid in cash', cliq: 'paid by CliQ', tab: 'on your tab' }[sale.method];
   return (
-    <View style={{ gap: 18, alignItems: 'center' }}>
-      <CheckCircle size={64} color={c.good} weight="fill" />
-      <T v="title" style={{ textAlign: 'center' }}>
+    <View style={{ gap: compact ? 14 : 18, alignItems: 'center' }}>
+      <CheckCircle size={compact ? 54 : 64} color={c.good} weight="fill" />
+      <T
+        v={compact ? 'heading' : 'title'}
+        style={[{ textAlign: 'center' }, compact && { fontSize: 22 }]}
+      >
         {sale.customer ? `Thanks, ${sale.customer.name.split(' ')[0]}` : 'Thank you'}
       </T>
       <T color={c.ink2} style={{ textAlign: 'center' }}>
@@ -347,7 +447,7 @@ function Done({ sale, currency, onClose }: { sale: Sale; currency: string; onClo
       ) : (
         <>
           <T v="strong">How was it today?</T>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
+          <View style={{ flexDirection: 'row', gap: compact ? 4 : 6 }}>
             {[1, 2, 3, 4, 5].map((n) => (
               <Pressable
                 key={n}
@@ -357,7 +457,11 @@ function Done({ sale, currency, onClose }: { sale: Sale; currency: string; onClo
                 hitSlop={4}
                 style={{ padding: 4 }}
               >
-                <Star size={44} color={n <= rating ? '#e8a400' : c.line} weight="fill" />
+                <Star
+                  size={compact ? 38 : 44}
+                  color={n <= rating ? '#e8a400' : c.line}
+                  weight="fill"
+                />
               </Pressable>
             ))}
           </View>
@@ -386,7 +490,22 @@ function Done({ sale, currency, onClose }: { sale: Sale; currency: string; onClo
 }
 
 const st = StyleSheet.create({
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  close: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: c.sunk,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   options: { flexDirection: 'row', gap: 14, flexWrap: 'wrap' },
+  optionsCompact: { flexDirection: 'column', gap: 10 },
   option: {
     flex: 1,
     minWidth: 190,
@@ -397,10 +516,40 @@ const st = StyleSheet.create({
     borderColor: c.line,
     backgroundColor: c.surface,
   },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  optionCompact: {
+    flex: 0,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 15,
+    borderWidth: 1.5,
+  },
+  iconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: r.s,
+    backgroundColor: c.sunk,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  back: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
+  },
   alias: { backgroundColor: c.sunk, borderRadius: r.m, padding: 20, gap: 4 },
-  phone: { backgroundColor: c.sunk, borderRadius: r.m, paddingVertical: 14, alignItems: 'center' },
+  phone: {
+    backgroundColor: c.sunk,
+    borderRadius: r.m,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
   row: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  rowStack: { flexDirection: 'column', alignItems: 'stretch' },
   comment: {
     minHeight: 80,
     borderRadius: r.s,

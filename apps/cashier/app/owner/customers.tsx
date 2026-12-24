@@ -6,7 +6,18 @@ import { useApi } from '../../src/api';
 import { initials, money, when } from '../../src/format';
 import { list, Page } from '../../src/page';
 import { c, f, r, t } from '../../src/theme';
-import { Button, Chips, Empty, ErrorNote, Field, Loading, Pill, Sheet, T } from '../../src/ui';
+import {
+  Button,
+  Chips,
+  Empty,
+  ErrorNote,
+  Field,
+  Loading,
+  Pill,
+  Sheet,
+  T,
+  useViewport,
+} from '../../src/ui';
 
 const FILTERS = [
   { value: 'all', label: 'Everyone' },
@@ -15,6 +26,7 @@ const FILTERS = [
 
 export default function Customers() {
   const api = useApi();
+  const { compact } = useViewport();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'owing'>('all');
   const [open, setOpen] = useState<string | null>(null);
@@ -44,19 +56,26 @@ export default function Customers() {
         />
       }
     >
-      <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+      <View
+        style={{
+          flexDirection: compact ? 'column' : 'row',
+          gap: compact ? 10 : 12,
+          flexWrap: compact ? 'nowrap' : 'wrap',
+          alignItems: compact ? 'stretch' : 'center',
+        }}
+      >
         <TextInput
           value={search}
           onChangeText={setSearch}
           placeholder="Name or phone"
           placeholderTextColor={c.ink3}
           style={{
-            flex: 1,
-            minWidth: 220,
-            height: 46,
+            flex: compact ? undefined : 1,
+            minWidth: compact ? undefined : 220,
+            height: 44,
             borderRadius: r.pill,
             backgroundColor: c.surface,
-            paddingHorizontal: 18,
+            paddingHorizontal: 16,
             fontFamily: f.regular,
             fontSize: 16,
             color: c.ink,
@@ -75,13 +94,17 @@ export default function Customers() {
             <Pressable
               key={x.id}
               onPress={() => setOpen(x.id)}
-              style={({ pressed }) => [list.row, pressed && { backgroundColor: c.sunk }]}
+              style={({ pressed }) => [
+                list.row,
+                compact && list.rowCompact,
+                pressed && { backgroundColor: c.sunk },
+              ]}
             >
               <View
                 style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 20,
+                  width: compact ? 36 : 40,
+                  height: compact ? 36 : 40,
+                  borderRadius: compact ? 18 : 20,
                   backgroundColor: c.sunk,
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -89,9 +112,11 @@ export default function Customers() {
               >
                 <T v="label">{initials(x.name)}</T>
               </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <T v="strong">{x.name}</T>
-                <T v="small" color={c.ink2}>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <T v="strong" lines={1}>
+                  {x.name}
+                </T>
+                <T v="small" color={c.ink2} lines={2}>
                   {x.phone ?? 'No phone'} · {x.visits} {x.visits === 1 ? 'visit' : 'visits'}
                   {x.lastVisit ? ` · last ${when(x.lastVisit)}` : ''}
                 </T>
@@ -101,7 +126,12 @@ export default function Customers() {
                   <T v="label" color={c.warn}>
                     Owes
                   </T>
-                  <Text style={[t.price, { fontSize: 20, color: c.warn }]}>
+                  <Text
+                    style={[
+                      t.price,
+                      { fontSize: compact ? 18 : 20, lineHeight: compact ? 22 : 24, color: c.warn },
+                    ]}
+                  >
                     {money(x.tabBalance, cur)}
                   </Text>
                 </View>
@@ -134,6 +164,7 @@ function CustomerSheet({
 }) {
   const api = useApi();
   const qc = useQueryClient();
+  const { compact } = useViewport();
   const d = useQuery({
     queryKey: ['customer', id],
     queryFn: () => api.customer(id ?? ''),
@@ -169,19 +200,21 @@ function CustomerSheet({
         <Loading />
       ) : (
         <>
-          <T color={c.ink2}>
+          <T color={c.ink2} v={compact ? 'small' : 'body'}>
             {x.phone ?? 'No phone'} · customer since{' '}
             {new Date(x.since).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
           </T>
-          <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', gap: compact ? 10 : 12, flexWrap: 'wrap' }}>
             <Fig
+              compact={compact}
               label="Owes"
               value={m(x.tabBalance)}
               tone={x.tabBalance > 0 ? c.warn : c.ink}
-              note={`Tab limit ${m(x.tabLimit)}`}
+              note={`Limit ${m(x.tabLimit)}`}
             />
-            <Fig label="Spent" value={m(x.spent)} note={`${x.visits} visits`} />
+            <Fig compact={compact} label="Spent" value={m(x.spent)} note={`${x.visits} visits`} />
             <Fig
+              compact={compact}
               label="Buys most"
               value={x.favourites[0]?.name ?? '–'}
               note={x.favourites
@@ -192,40 +225,98 @@ function CustomerSheet({
             />
           </View>
           {x.tabBalance > 0 ? (
-            <View style={{ gap: 10, backgroundColor: c.sunk, borderRadius: r.m, padding: 16 }}>
+            <View
+              style={{
+                gap: 10,
+                backgroundColor: c.sunk,
+                borderRadius: r.m,
+                padding: compact ? 14 : 16,
+              }}
+            >
               <T v="strong">Record a payment on the tab</T>
-              <View
-                style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}
-              >
-                <Field
-                  label={`Amount, ${currency}`}
-                  value={amount}
-                  onChangeText={setAmount}
-                  keyboardType="decimal-pad"
-                  placeholder={m(x.tabBalance)}
-                  style={{ width: 160 }}
-                />
-                <Chips
-                  value={method}
-                  onChange={setMethod}
-                  options={[
-                    { value: 'cash', label: 'Cash' },
-                    { value: 'cliq', label: 'CliQ' },
-                  ]}
-                />
-                <Button
-                  label="Record"
-                  kind="primary"
-                  busy={pay.isPending}
-                  disabled={!(Number(amount) > 0)}
-                  onPress={() => pay.mutate()}
-                />
-                <Button
-                  label="All of it"
-                  kind="ghost"
-                  onPress={() => setAmount(String(x.tabBalance))}
-                />
-              </View>
+              {compact ? (
+                <View style={{ gap: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+                    <Field
+                      label={`Amount, ${currency}`}
+                      value={amount}
+                      onChangeText={setAmount}
+                      keyboardType="decimal-pad"
+                      placeholder={m(x.tabBalance)}
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      label="All of it"
+                      kind="ghost"
+                      onPress={() => setAmount(String(x.tabBalance))}
+                    />
+                  </View>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      gap: 10,
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <Chips
+                      value={method}
+                      onChange={setMethod}
+                      options={[
+                        { value: 'cash', label: 'Cash' },
+                        { value: 'cliq', label: 'CliQ' },
+                      ]}
+                    />
+                    <Button
+                      label="Record"
+                      kind="primary"
+                      style={{ flex: 1, minWidth: 110 }}
+                      busy={pay.isPending}
+                      disabled={!(Number(amount) > 0)}
+                      onPress={() => pay.mutate()}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    gap: 10,
+                    alignItems: 'flex-end',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <Field
+                    label={`Amount, ${currency}`}
+                    value={amount}
+                    onChangeText={setAmount}
+                    keyboardType="decimal-pad"
+                    placeholder={m(x.tabBalance)}
+                    style={{ width: 160 }}
+                  />
+                  <Chips
+                    value={method}
+                    onChange={setMethod}
+                    options={[
+                      { value: 'cash', label: 'Cash' },
+                      { value: 'cliq', label: 'CliQ' },
+                    ]}
+                  />
+                  <Button
+                    label="Record"
+                    kind="primary"
+                    busy={pay.isPending}
+                    disabled={!(Number(amount) > 0)}
+                    onPress={() => pay.mutate()}
+                  />
+                  <Button
+                    label="All of it"
+                    kind="ghost"
+                    onPress={() => setAmount(String(x.tabBalance))}
+                  />
+                </View>
+              )}
               <ErrorNote error={pay.error} />
             </View>
           ) : null}
@@ -236,7 +327,7 @@ function CustomerSheet({
               onChangeText={setLimit}
               keyboardType="decimal-pad"
               placeholder="Shop default"
-              style={{ width: 200 }}
+              style={compact ? { flex: 1, minWidth: 140 } : { width: 200 }}
             />
             <Button
               label="Save limit"
@@ -272,28 +363,54 @@ function CustomerSheet({
             ]
               .sort((a, b) => b.at.localeCompare(a.at))
               .slice(0, 30)
-              .map((h) => (
-                <View
-                  key={h.key}
-                  style={{
-                    flexDirection: 'row',
-                    gap: 12,
-                    paddingVertical: 8,
-                    borderBottomWidth: 1,
-                    borderColor: c.line,
-                  }}
-                >
-                  <T v="small" color={c.ink3} style={{ width: 110 }}>
-                    {when(h.at)}
-                  </T>
-                  <T v="small" style={{ flex: 1 }}>
-                    {h.text}
-                  </T>
-                  <T v="small" color={c.ink2}>
-                    {h.right}
-                  </T>
-                </View>
-              ))}
+              .map((h) =>
+                compact ? (
+                  <View
+                    key={h.key}
+                    style={{
+                      gap: 3,
+                      paddingVertical: 9,
+                      borderBottomWidth: 1,
+                      borderColor: c.line,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                      <T v="small" style={{ flex: 1, minWidth: 0 }}>
+                        {h.text}
+                      </T>
+                      {h.right ? (
+                        <T v="label" color={c.ink}>
+                          {h.right}
+                        </T>
+                      ) : null}
+                    </View>
+                    <T v="small" color={c.ink3} style={{ fontSize: 12 }}>
+                      {when(h.at)}
+                    </T>
+                  </View>
+                ) : (
+                  <View
+                    key={h.key}
+                    style={{
+                      flexDirection: 'row',
+                      gap: 12,
+                      paddingVertical: 8,
+                      borderBottomWidth: 1,
+                      borderColor: c.line,
+                    }}
+                  >
+                    <T v="small" color={c.ink3} style={{ width: 110 }}>
+                      {when(h.at)}
+                    </T>
+                    <T v="small" style={{ flex: 1 }}>
+                      {h.text}
+                    </T>
+                    <T v="small" color={c.ink2}>
+                      {h.right}
+                    </T>
+                  </View>
+                ),
+              )}
           </View>
         </>
       )}
@@ -302,12 +419,14 @@ function CustomerSheet({
 }
 
 function Fig({
+  compact,
   label,
   value,
   note,
   tone,
   small,
 }: {
+  compact: boolean;
   label: string;
   value: string;
   note?: string;
@@ -318,10 +437,10 @@ function Fig({
     <View
       style={{
         flex: 1,
-        minWidth: 180,
+        minWidth: compact ? 135 : 180,
         backgroundColor: c.sunk,
         borderRadius: r.m,
-        padding: 16,
+        padding: compact ? 13 : 16,
         gap: 2,
       }}
     >
@@ -329,8 +448,12 @@ function Fig({
         {label}
       </T>
       <Text
-        style={[small ? t.heading : t.display, { color: tone ?? c.ink, fontSize: small ? 20 : 30 }]}
+        style={[
+          small ? t.heading : t.display,
+          { color: tone ?? c.ink, fontSize: small ? (compact ? 17 : 20) : compact ? 24 : 30 },
+        ]}
         numberOfLines={1}
+        adjustsFontSizeToFit
       >
         {value}
       </Text>
