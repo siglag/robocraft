@@ -86,6 +86,10 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
   const speaker = useRef(new Speaker(lang));
   const patch = useCallback((p: Partial<CallState>) => setState((s) => ({ ...s, ...p })), []);
 
+  useEffect(() => {
+    speaker.current.setLang(lang);
+  }, [lang]);
+
   // Half duplex: the microphone pauses while Friday talks, and resumes when it stops.
   useEffect(() => {
     speaker.current.onSpeaking = (speaking) => {
@@ -152,10 +156,18 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
         livekit.current = call;
         call
           .connect(join.livekit.url, join.livekit.token)
-          .then(() => patch({ phase: 'live', listening: true }))
-          .catch((error: unknown) =>
-            patch({ phase: 'ended', note: `Couldn't join the call: ${String(error)}` }),
-          );
+          .then(() => {
+            if (livekit.current !== call) {
+              void call.disconnect();
+              return;
+            }
+            patch({ phase: 'live', listening: true });
+          })
+          .catch((error: unknown) => {
+            void call.disconnect();
+            if (livekit.current === call) livekit.current = null;
+            patch({ phase: 'ended', note: `Couldn't join the call: ${String(error)}` });
+          });
         return;
       }
       if (join.mode !== 'browser') {
@@ -187,17 +199,27 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
         },
       });
       brain.current = b;
-      void b.ready.then(() => {
-        patch({ phase: 'live' });
-        listener.current = listen(lang, {
-          onFinal: (text) => {
-            patch({ interim: '' });
-            sendTurn(text);
-          },
-          onInterim: (interim) => patch({ interim }),
+      void b.ready
+        .then(() => {
+          if (brain.current !== b) {
+            b.close();
+            return;
+          }
+          patch({ phase: 'live' });
+          listener.current = listen(lang, {
+            onFinal: (text) => {
+              patch({ interim: '' });
+              sendTurn(text);
+            },
+            onInterim: (interim) => patch({ interim }),
+          });
+          patch({ listening: listener.current !== null });
+        })
+        .catch((error: unknown) => {
+          b.close();
+          if (brain.current === b) brain.current = null;
+          patch({ phase: 'ended', note: `Couldn't connect the call: ${String(error)}` });
         });
-        patch({ listening: listener.current !== null });
-      });
     },
     [lang, sendTurn, patch],
   );
@@ -276,7 +298,10 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
           : '[I cancelled it on the screen.]',
       );
     },
-    dismiss: () => morph(() => setState(idle)),
+    dismiss: () => {
+      teardown();
+      morph(() => setState(idle));
+    },
     interrupt: () => {
       speaker.current.stop();
       brain.current?.cancel();

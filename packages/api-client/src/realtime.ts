@@ -61,10 +61,12 @@ export class RealtimeClient {
     const ws = new this.Socket(this.url());
     this.#socket = ws;
     ws.onopen = () => {
+      if (this.#socket !== ws) return;
       this.#attempt = 0;
       this.#setConnected(true);
     };
     ws.onmessage = (raw) => {
+      if (this.#socket !== ws) return;
       let data: unknown;
       try {
         data = JSON.parse(String(raw.data));

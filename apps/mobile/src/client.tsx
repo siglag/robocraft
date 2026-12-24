@@ -37,12 +37,15 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) {
+      setConnected(false);
+      return;
+    }
     const off = realtime.onStatus(setConnected);
     realtime.start();
     return () => {
-      off();
       realtime.stop();
+      off();
     };
   }, [realtime, token]);
 

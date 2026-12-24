@@ -36,6 +36,13 @@ export function HoldButton({
       onConfirm();
     }, HOLD_MS);
   };
+  useEffect(() => {
+    if (disabled && timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+      setHolding(false);
+    }
+  }, [disabled]);
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
@@ -49,6 +56,7 @@ export function HoldButton({
       aria-label={label}
       disabled={disabled}
       onPointerDown={(e) => {
+        if (e.button !== 0 || disabled) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         start();
       }}
