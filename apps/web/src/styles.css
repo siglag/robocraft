@@ -30,22 +30,20 @@
   --radius: 1.25rem;
 
   /*
-   * Cool neutrals that sit on the soft-light backdrop (--aura-light). Text greys hold at least 4.5:1
-   * on the darkest ground they meet (WCAG AA, as coolors.co's checker rates it).
+   * Cool neutrals on a clean, flat ground. Text greys hold at least 4.5:1 on the darkest ground
+   * they meet (WCAG AA, as coolors.co's checker rates it).
    */
   --ground: #eef1f6;
-  --panel: #f5f7fa;
-  /* Panels are frosted glass over the backdrop. */
-  --panel-glass: rgb(250 251 253 / 72%);
-  --raised: #fbfcfd;
+  --panel: #f7f8fb;
+  --raised: #ffffff;
   --white: #ffffff;
   --ink: #15171c;
   --ink-2: #474a52;
   --ink-3: #5f626a;
   /* Text on a signal fill (lime, teal, sky): dark in both themes. */
   --on-signal: #15171c;
-  /* The lit top edge of a card. */
-  --rim: rgb(255 255 255 / 60%);
+  /* Subtle card edge. */
+  --rim: rgb(255 255 255 / 70%);
   --hairline: rgb(20 24 34 / 9%);
   --well: rgb(20 24 34 / 5%);
 
@@ -62,25 +60,12 @@
   --sky: #62dcef;
   --up: #0f6f4f;
   --up-bg: #dbf5e6;
-  --down: #ae3d31;
+  --down: #c93b32;
   --down-bg: #fbe5e0;
 
-  /*
-   * The backdrop: soft light pooling in from the corners, peach above and blue below, on a cool
-   * ground. Pure gradients, no image. Both are defined here so either can be previewed.
-   */
-  --aura-light:
-    radial-gradient(55% 60% at 92% -5%, rgb(255 198 165 / 60%), transparent 70%),
-    radial-gradient(50% 55% at -5% 105%, rgb(165 198 255 / 55%), transparent 70%),
-    radial-gradient(40% 45% at 18% 0%, rgb(214 206 255 / 45%), transparent 70%);
-  --aura-dark:
-    radial-gradient(55% 55% at 92% -5%, rgb(255 140 80 / 14%), transparent 70%),
-    radial-gradient(55% 60% at -5% 105%, rgb(70 115 255 / 18%), transparent 70%),
-    radial-gradient(40% 45% at 18% 0%, rgb(130 100 255 / 12%), transparent 70%);
-  --backdrop: var(--aura-light);
-  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 80%), 0 18px 40px -28px rgb(30 40 70 / 25%);
-  --shadow-raised: 0 1px 2px rgb(30 40 70 / 6%), 0 10px 24px -14px rgb(30 40 70 / 22%);
-  --shadow-pop: 0 1px 2px rgb(30 40 70 / 8%), 0 24px 48px -20px rgb(30 40 70 / 32%);
+  --shadow-panel: 0 1px 2px rgb(20 24 34 / 5%);
+  --shadow-raised: 0 1px 2px rgb(20 24 34 / 6%), 0 4px 12px -6px rgb(20 24 34 / 12%);
+  --shadow-pop: 0 2px 6px rgb(20 24 34 / 8%), 0 16px 32px -16px rgb(20 24 34 / 22%);
 
   /* shadcn tokens, mapped onto the palette above */
   --background: var(--ground);
@@ -129,43 +114,46 @@
 }
 
 /*
- * Dark: deep navy-black glass under a faint night glow. "white" is the raised surface (so bg-white and
- * text-white flip with the theme); ink is near-white. Same contrast rule as light.
+ * Dark: crisp, flat neutral-obsidian surfaces with clear hairline hierarchy and zero background
+ * gradients. "white" maps to the elevated control surface (so bg-white / text-white invert cleanly
+ * with the theme); ink is crisp near-white.
  */
 .dark {
   color-scheme: dark;
-  --ground: #0b0d12;
-  --panel: #16181e;
-  --panel-glass: rgb(22 24 31 / 70%);
-  --raised: #1c1f26;
-  --white: #23262e;
-  --ink: #eceef2;
-  --ink-2: #b1b5be;
-  --ink-3: #959aa4;
-  --on-signal: #15171c;
-  --rim: rgb(255 255 255 / 5%);
+  --ground: #0a0b0e;
+  --panel: #12141a;
+  --raised: #191c24;
+  --white: #232732;
+  --ink: #f3f4f6;
+  --ink-2: #a3aab8;
+  --ink-3: #788091;
+  --on-signal: #0a0b0e;
+  --rim: rgb(255 255 255 / 6%);
   --hairline: rgb(255 255 255 / 8%);
   --well: rgb(255 255 255 / 6%);
 
-  --tint-mint: #10271e;
-  --tint-lime: #22260f;
-  --tint-sky: #0e2530;
-  --lime-soft: #9da228;
-  --teal-text: #45dcab;
-  --teal-soft: #123628;
-  --up: #57dca8;
-  --up-bg: #0f2a1f;
-  --down: #ff8f80;
-  --down-bg: #351814;
+  --tint-mint: #11241e;
+  --tint-lime: #1d2112;
+  --tint-sky: #102029;
+  --lime: #d9e838;
+  --lime-meter: #e4f244;
+  --lime-soft: #8d9926;
+  --teal: #22d3a0;
+  --teal-text: #34e0ae;
+  --teal-soft: #102a22;
+  --sky: #4dc9e6;
+  --up: #34d399;
+  --up-bg: #0e2920;
+  --down: #f87171;
+  --down-bg: #331618;
 
   --muted: rgb(255 255 255 / 6%);
   --accent: rgb(255 255 255 / 7%);
-  --input: rgb(255 255 255 / 14%);
+  --input: rgb(255 255 255 / 13%);
 
-  --backdrop: var(--aura-dark);
-  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 5%), 0 18px 40px -28px rgb(0 0 0 / 70%);
-  --shadow-raised: 0 1px 2px rgb(0 0 0 / 30%), 0 10px 24px -14px rgb(0 0 0 / 60%);
-  --shadow-pop: 0 1px 2px rgb(0 0 0 / 40%), 0 24px 48px -20px rgb(0 0 0 / 70%);
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 35%);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 40%), 0 6px 16px -8px rgb(0 0 0 / 55%);
+  --shadow-pop: 0 4px 12px rgb(0 0 0 / 50%), 0 20px 40px -16px rgb(0 0 0 / 70%);
 }
 
 @theme inline {
@@ -340,21 +328,9 @@
     @apply bg-background font-sans text-foreground antialiased;
     font-feature-settings: "ss01", "cv05";
   }
-  /* The backdrop: a fixed layer under everything, so it never scrolls or reflows. */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: var(--backdrop), var(--ground);
-  }
   .theme-switching,
   .theme-switching * {
     transition: none !important;
-  }
-  html[data-backdrop="off"] body::before {
-    background: var(--ground);
   }
   ::selection {
     background: color-mix(in oklab, var(--teal) 35%, transparent);
@@ -366,23 +342,20 @@
 }
 
 @layer components {
-  /* A large panel on the ground: calendar, chart, impact, a page's main block. */
+  /* A large panel on the ground: solid, static, crisp hairline border. */
   .panel {
-    background: var(--panel-glass);
-    -webkit-backdrop-filter: blur(24px) saturate(1.4);
-    backdrop-filter: blur(24px) saturate(1.4);
+    background: var(--panel);
+    border: 1px solid var(--hairline);
     border-radius: 1.75rem;
     box-shadow: var(--shadow-panel);
   }
   /*
-   * Menus, selects and popovers: frosted, hairline-edged, growing from where they were opened.
+   * Menus, selects and popovers: solid, hairline-edged, growing from where they were opened.
    * Enter 180ms, leave 120ms, both ease-out (Emil Kowalski: exits faster than entries, never
    * from scale 0). Base UI sets data-starting-style / data-ending-style around the transition.
    */
   .float {
-    background: color-mix(in oklab, var(--raised) 88%, transparent);
-    -webkit-backdrop-filter: blur(20px) saturate(1.5);
-    backdrop-filter: blur(20px) saturate(1.5);
+    background: var(--raised);
     border: 1px solid var(--hairline);
     border-radius: 1.125rem;
     box-shadow: var(--shadow-pop);
@@ -441,6 +414,7 @@
   /* Something sitting on a panel: a popover, a drafted message, a strip. */
   .raised {
     background: var(--raised);
+    border: 1px solid var(--hairline);
     border-radius: 1.25rem;
     box-shadow: var(--shadow-raised);
   }

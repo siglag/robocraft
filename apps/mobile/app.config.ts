@@ -11,9 +11,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: 'friday',
   version: '0.10.0',
   orientation: 'portrait',
-  // Light only, like the website: warm grey ground, white panels, black ink (DESIGN.md).
+  // Dark-first neutral obsidian ground (follows user's Appearance choice in-app).
   userInterfaceStyle: 'automatic',
-  backgroundColor: '#e7e7e4',
+  backgroundColor: '#0a0b0e',
   icon: './assets/icon.png',
   // Web is only for previewing the app in a browser while building it.
   platforms: ['android', 'web'],
@@ -60,7 +60,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-notifications', { icon: './assets/notification-icon.png', color: '#4a8df5' }],
     [
       'expo-splash-screen',
-      { image: './assets/splash.png', imageWidth: 96, backgroundColor: '#e7e7e4' },
+      { image: './assets/splash.png', imageWidth: 96, backgroundColor: '#0a0b0e' },
     ],
     '@livekit/react-native-expo-plugin',
     '@config-plugins/react-native-webrtc',

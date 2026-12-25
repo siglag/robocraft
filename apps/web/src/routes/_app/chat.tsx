@@ -328,7 +328,7 @@ function Chat() {
     >
       <h1 className="sr-only">Chat</h1>
       {dragging && (
-        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/85">
           <div className="flex flex-col items-center gap-2 text-center">
             <PaperclipIcon className="size-8 text-brand-text" />
             <p className="text-sm font-medium">Drop to attach</p>
@@ -572,7 +572,7 @@ function DraftChip({ draft: d, onRemove }: { draft: Draft; onRemove: () => void 
       {d.status === 'uploading' && (
         <CircleNotchIcon
           aria-label="Uploading"
-          className="absolute inset-0 m-auto size-5 animate-spin text-white"
+          className="absolute inset-0 m-auto size-5 animate-spin text-[#ffffff]"
         />
       )}
       {d.status === 'failed' && d.preview && (
@@ -596,7 +596,7 @@ function DraftChip({ draft: d, onRemove }: { draft: Draft; onRemove: () => void 
 /** Messages sent while Friday works, waiting for it to read them. */
 function QueueTray({ items }: { items: Extract<TimelineItem, { kind: 'outgoing' }>[] }) {
   return (
-    <div className="mx-3 rounded-2xl border border-border bg-popover/95 px-4 py-2.5 backdrop-blur-xl">
+    <div className="mx-3 rounded-2xl border border-border bg-popover px-4 py-2.5">
       <p className="mb-1 text-xs font-medium text-muted-foreground">
         {items.length} queued {items.length === 1 ? 'message' : 'messages'}
       </p>

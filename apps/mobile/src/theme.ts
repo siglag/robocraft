@@ -54,36 +54,36 @@ const light = {
 type Palette = typeof light;
 
 const dark: Palette = {
-  paper: '#0b0d12',
-  card: '#16181e',
-  raised: '#1d2027',
-  subtle: '#262a33',
+  paper: '#0a0b0e',
+  card: '#12141a',
+  raised: '#191c24',
+  subtle: '#232732',
   line: 'rgba(255,255,255,0.08)',
-  ink: '#eceef2',
-  muted: '#b1b5be',
-  faint: '#959aa4',
-  brand: '#eceef2',
-  brandText: '#eceef2',
-  brandInk: '#15171c',
-  brandSoft: '#22260f',
-  good: '#45dcab',
-  bad: '#ff8f80',
-  badSoft: '#351814',
+  ink: '#f3f4f6',
+  muted: '#a3aab8',
+  faint: '#788091',
+  brand: '#f3f4f6',
+  brandText: '#f3f4f6',
+  brandInk: '#0a0b0e',
+  brandSoft: '#1d2112',
+  good: '#34e0ae',
+  bad: '#f87171',
+  badSoft: '#331618',
   warn: '#e8c15a',
-  lime: '#f2f61c',
-  teal: '#1ed79f',
-  sky: '#62dcef',
-  onSignal: '#15171c',
-  mint: '#10271e',
-  limeSoft: '#22260f',
-  skySoft: '#0e2530',
-  bubble: '#1d2027',
-  composer: 'rgba(29,32,39,0.96)',
-  glowA: 'rgba(255,140,80,0.14)',
-  glowB: 'rgba(70,115,255,0.18)',
-  glowC: 'rgba(130,100,255,0.12)',
+  lime: '#d9e838',
+  teal: '#22d3a0',
+  sky: '#4dc9e6',
+  onSignal: '#0a0b0e',
+  mint: '#11241e',
+  limeSoft: '#1d2112',
+  skySoft: '#102029',
+  bubble: '#191c24',
+  composer: '#191c24',
+  glowA: 'transparent',
+  glowB: 'transparent',
+  glowC: 'transparent',
   shadow: '#000000',
-  hangUp: '#c8402f',
+  hangUp: '#d9383a',
   answer: '#0f8a61',
 };
 
@@ -108,8 +108,9 @@ function writeSync(key: string, value: string) {
 }
 
 const stored = readSync(KEY);
-let choice: ThemeChoice = stored === 'light' || stored === 'dark' ? stored : 'system';
-let backdrop = readSync(BACKDROP) !== 'off';
+let choice: ThemeChoice =
+  stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'dark';
+let backdrop = false;
 const resolve = (c: ThemeChoice): 'light' | 'dark' =>
   c === 'system' ? (Appearance.getColorScheme() === 'dark' ? 'dark' : 'light') : c;
 let scheme = resolve(choice);

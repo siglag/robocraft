@@ -116,7 +116,7 @@ function Frame({ me }: { me: MeDto }) {
   const canCall = call.phase === 'idle' || call.phase === 'ended';
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-30 grid shrink-0 before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-ground/45 before:backdrop-blur-xl before:[mask-image:linear-gradient(to_bottom,black_65%,transparent)] grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 px-4 pt-4 pb-3 sm:px-6 lg:grid-cols-[1fr_auto_1fr] lg:px-10 lg:pt-7 lg:pb-5">
+      <header className="sticky top-0 z-30 grid shrink-0 border-b border-hairline bg-ground grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 px-4 pt-4 pb-3 sm:px-6 lg:grid-cols-[1fr_auto_1fr] lg:px-10 lg:pt-6 lg:pb-4">
         <Link
           to="/overview"
           className="w-fit rounded-full lg:col-start-1 lg:row-start-1"
@@ -128,7 +128,7 @@ function Frame({ me }: { me: MeDto }) {
           aria-label="Main"
           className="scroll-quiet col-span-2 row-start-2 -mx-1 flex overflow-x-auto px-1 lg:col-span-1 lg:col-start-2 lg:row-start-1"
         >
-          <ul className="relative flex shrink-0 items-center gap-0.5 rounded-full bg-raised/70 p-1.5 shadow-raised backdrop-blur-xl">
+          <ul className="relative flex shrink-0 items-center gap-0.5 rounded-full border border-hairline bg-panel p-1.5">
             <SlidingIndicator active={activeNav} className="rounded-full bg-white shadow-raised" />
             {NAV.map((n) => {
               const active = n.to === activeNav;

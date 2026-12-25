@@ -1,46 +1,41 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * How the site looks: light, dark or following the system, and whether the soft-light backdrop shows.
- * Kept in this browser only. The same keys are read by the inline script in the root shell, so
+ * How the site looks: dark (default), light, or following the system, on a clean static ground.
+ * Kept in this browser only. The same key is read by the inline script in the root shell, so
  * the right theme is on the page before its first paint.
  */
 export type ThemeChoice = 'light' | 'dark' | 'system';
-export type Appearance = { theme: ThemeChoice; backdrop: boolean };
+export type Appearance = { theme: ThemeChoice };
 
 const THEME_KEY = 'friday.theme';
-const BACKDROP_KEY = 'friday.backdrop';
-const GROUND = { light: '#eef1f6', dark: '#0b0d12' } as const;
+const GROUND = { light: '#eef1f6', dark: '#0a0b0e' } as const;
 
 /** Runs before the app, inline in <head>. Keep it in step with apply() below. */
-export const appearanceScript = `(()=>{try{var t=localStorage.getItem('${THEME_KEY}')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',d);r.style.colorScheme=d?'dark':'light';if(localStorage.getItem('${BACKDROP_KEY}')==='off')r.dataset.backdrop='off';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'${GROUND.dark}':'${GROUND.light}'}catch(e){}})()`;
+export const appearanceScript = `(()=>{try{var t=localStorage.getItem('${THEME_KEY}')||'dark';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',d);r.style.colorScheme=d?'dark':'light';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'${GROUND.dark}':'${GROUND.light}'}catch(e){}})()`;
 
 const listeners = new Set<() => void>();
 let cached: Appearance | undefined;
-const SERVER: Appearance = { theme: 'system', backdrop: true };
+const SERVER: Appearance = { theme: 'dark' };
 
 function read(): Appearance {
   if (cached) return cached;
-  let theme: ThemeChoice = 'system';
-  let backdrop = true;
+  let theme: ThemeChoice = 'dark';
   try {
     const t = localStorage.getItem(THEME_KEY);
-    if (t === 'light' || t === 'dark') theme = t;
-    backdrop = localStorage.getItem(BACKDROP_KEY) !== 'off';
+    if (t === 'light' || t === 'dark' || t === 'system') theme = t;
   } catch {}
-  cached = { theme, backdrop };
+  cached = { theme };
   return cached;
 }
 
 const media = () => window.matchMedia('(prefers-color-scheme: dark)');
 
-function apply({ theme, backdrop }: Appearance) {
+function apply({ theme }: Appearance) {
   const dark = theme === 'dark' || (theme === 'system' && media().matches);
   const root = document.documentElement;
   root.classList.toggle('dark', dark);
   root.style.colorScheme = dark ? 'dark' : 'light';
-  if (backdrop) delete root.dataset.backdrop;
-  else root.dataset.backdrop = 'off';
   document
     .querySelector('meta[name=theme-color]')
     ?.setAttribute('content', dark ? GROUND.dark : GROUND.light);
@@ -64,7 +59,6 @@ export function setAppearance(next: Partial<Appearance>) {
   const value = { ...read(), ...next };
   try {
     localStorage.setItem(THEME_KEY, value.theme);
-    localStorage.setItem(BACKDROP_KEY, value.backdrop ? 'on' : 'off');
   } catch {}
   cached = value;
   // Colours change everywhere at once; no element should ease between the two palettes.
@@ -87,6 +81,6 @@ export function useResolvedTheme(): 'light' | 'dark' {
   return useSyncExternalStore(
     subscribe,
     () => (theme === 'dark' || (theme === 'system' && media().matches) ? 'dark' : 'light'),
-    () => 'light',
+    () => 'dark',
   );
 }

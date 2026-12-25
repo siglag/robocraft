@@ -235,7 +235,7 @@ export function CallOverlay() {
                     aria-label={keyboard ? 'Hide keyboard' : 'Type instead'}
                     aria-pressed={keyboard}
                     onClick={() => setKeyboard((k) => !k)}
-                    className="inline-flex size-12 items-center justify-center rounded-full bg-white shadow-raised transition-colors hover:bg-raised aria-pressed:bg-well"
+                    className="inline-flex size-12 items-center justify-center rounded-full border border-hairline bg-white shadow-raised transition-colors hover:bg-raised aria-pressed:bg-well"
                   >
                     <Keyboard className="size-5" aria-hidden />
                   </button>
@@ -257,7 +257,7 @@ export function CallOverlay() {
                     <span
                       className={`absolute inset-0 rounded-full ${call.speaking ? 'animate-breathe bg-teal/35' : call.listening ? 'animate-breathe bg-lime/60' : 'bg-card'}`}
                     />
-                    <span className="relative inline-flex size-16 items-center justify-center rounded-full bg-white shadow-raised">
+                    <span className="relative inline-flex size-16 items-center justify-center rounded-full border border-hairline bg-white shadow-raised">
                       {call.listening || call.speaking ? (
                         <Mic className="size-6" aria-hidden />
                       ) : (
@@ -269,7 +269,7 @@ export function CallOverlay() {
                     type="button"
                     onClick={() => void call.hangUp()}
                     aria-label="Hang up"
-                    className="inline-flex size-12 items-center justify-center rounded-full bg-destructive text-white transition-colors hover:bg-destructive/85"
+                    className="inline-flex size-12 items-center justify-center rounded-full bg-[#d9383a] text-[#ffffff] transition-colors hover:bg-[#c02f31]"
                   >
                     <PhoneOff className="size-5" aria-hidden />
                   </button>

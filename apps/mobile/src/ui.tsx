@@ -13,8 +13,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { EASE_OUT, font, lift, radius, theme as t, themed, type, useAppearance } from './theme';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { EASE_OUT, font, lift, radius, theme as t, themed, type } from './theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -290,38 +290,9 @@ export function Screen({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * The page's soft light, the same as the website's: peach pooling in from the top right, blue
- * from the bottom left, a little lilac top left. Drawn once behind a page; off in Appearance.
- */
+/** Static ground: no background gradients. Kept as a no-op slot so screen layouts stay uniform. */
 export function Backdrop() {
-  const { backdrop } = useAppearance();
-  if (!backdrop) return null;
-  const glow = (id: string, color: string) => (
-    <RadialGradient id={id} cx="50%" cy="50%" r="50%">
-      <Stop offset="0" stopColor={color} />
-      <Stop offset="0.7" stopColor={color} stopOpacity={0} />
-    </RadialGradient>
-  );
-  return (
-    <Svg
-      pointerEvents="none"
-      style={StyleSheet.absoluteFill}
-      width="100%"
-      height="100%"
-      preserveAspectRatio="none"
-      viewBox="0 0 100 100"
-    >
-      <Defs>
-        {glow('a', t.glowA)}
-        {glow('b', t.glowB)}
-        {glow('c', t.glowC)}
-      </Defs>
-      <Ellipse cx="92" cy="-5" rx="65" ry="48" fill="url(#a)" />
-      <Ellipse cx="-5" cy="105" rx="60" ry="45" fill="url(#b)" />
-      <Ellipse cx="18" cy="0" rx="48" ry="36" fill="url(#c)" />
-    </Svg>
-  );
+  return null;
 }
 
 /** Friday's mark, the same drawing as the app icon and the website's logo. */
