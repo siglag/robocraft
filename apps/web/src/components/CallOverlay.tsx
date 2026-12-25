@@ -242,13 +242,15 @@ export function CallOverlay() {
                   <button
                     type="button"
                     onClick={call.interrupt}
-                    disabled={!call.speaking}
+                    disabled={!call.speaking || !call.canInterrupt}
                     aria-label={
-                      call.speaking
+                      call.speaking && call.canInterrupt
                         ? 'Interrupt Friday'
-                        : call.listening
-                          ? 'Listening'
-                          : 'Microphone off'
+                        : call.speaking
+                          ? 'Friday is talking'
+                          : call.listening
+                            ? 'Listening'
+                            : 'Microphone off'
                     }
                     className="relative inline-flex size-20 items-center justify-center rounded-full"
                   >
@@ -272,7 +274,7 @@ export function CallOverlay() {
                     <PhoneOff className="size-5" aria-hidden />
                   </button>
                 </div>
-                {call.speaking && (
+                {call.speaking && call.canInterrupt && (
                   <p className="mt-3 text-center text-xs text-muted-foreground md:text-start">
                     Tap the circle to interrupt
                   </p>
@@ -281,7 +283,11 @@ export function CallOverlay() {
             )}
           </div>
 
-          <div className="order-1 flex shrink-0 items-center justify-center px-6 py-3 md:order-2 md:w-[44%] md:border-s md:border-border/50 md:px-8 md:py-0 lg:w-[46%]">
+          <div
+            className={`order-1 shrink-0 items-center justify-center overflow-hidden px-4 py-2 md:order-2 md:flex md:w-[44%] md:border-s md:border-border/50 md:px-4 md:py-0 lg:w-[46%] ${
+              keyboard && live ? 'hidden' : 'flex max-h-[34dvh] md:max-h-none'
+            }`}
+          >
             <CallFace
               phase={call.phase}
               agentState={call.agentState}

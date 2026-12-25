@@ -180,7 +180,20 @@ function useDrafts() {
       return d.filter((x) => x.key !== key);
     });
   }, []);
-  const clear = useCallback(() => setDrafts([]), []);
+  const draftsRef = useRef<Draft[]>([]);
+  draftsRef.current = drafts;
+  const clear = useCallback(() => {
+    setDrafts((d) => {
+      for (const x of d) if (x.preview) URL.revokeObjectURL(x.preview);
+      return [];
+    });
+  }, []);
+  useEffect(
+    () => () => {
+      for (const x of draftsRef.current) if (x.preview) URL.revokeObjectURL(x.preview);
+    },
+    [],
+  );
   return { drafts, add, remove, clear };
 }
 
@@ -268,6 +281,8 @@ function Chat() {
     if (post(t, files, live ? mode : undefined)) {
       setText('');
       clear();
+      pinned.current = true;
+      pin();
       setAtEnd(true);
       box.current?.focus();
     }

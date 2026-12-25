@@ -30,16 +30,17 @@ export default function CallScreen() {
   const [closing, setClosing] = useState(false);
   const wasActive = useRef(false);
   useEffect(() => {
-    if (call.phase !== 'idle') {
+    if (call.phase === 'ringing' || call.phase === 'connecting' || call.phase === 'live') {
       wasActive.current = true;
       setClosing(false);
-    } else if (wasActive.current || !link.id) {
+    } else if (call.phase === 'idle' && (wasActive.current || !link.id)) {
       setClosing(true);
     }
   }, [call.phase, link.id]);
   const closed = () => {
     if (call.phase === 'ended') call.dismiss();
     if (router.canGoBack()) router.back();
+    else router.replace('/');
   };
 
   return (

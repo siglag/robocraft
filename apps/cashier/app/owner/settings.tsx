@@ -117,14 +117,14 @@ export default function Settings() {
                 keyboardType="number-pad"
                 secureTextEntry
                 style={{ flex: 1 }}
-                hint="6 digits"
+                hint="4 to 8 digits"
               />
             </View>
             <ErrorNote error={changePin.error} />
             <Button
               label="Change PIN"
               busy={changePin.isPending}
-              disabled={pin.current.length < 4 || pin.next.length !== 6}
+              disabled={pin.current.length < 4 || pin.next.length < 4}
               onPress={() => changePin.mutate()}
               style={compact ? undefined : { alignSelf: 'flex-start' }}
             />

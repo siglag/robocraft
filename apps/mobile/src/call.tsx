@@ -81,12 +81,15 @@ export function CallProvider({ children }: { children: ReactNode }) {
   stateRef.current = state;
   const brain = useRef<BrainClient | null>(null);
   const room = useRef<Room | null>(null);
+  const connectSeq = useRef(0);
   const pending = useRef('');
 
   const patch = useCallback((p: Partial<CallState>) => setState((s) => ({ ...s, ...p })), []);
 
   const teardown = useCallback(() => {
+    connectSeq.current++;
     Speech.stop();
+    pending.current = '';
     brain.current?.close('hangup');
     brain.current = null;
     if (room.current) void AudioSession.stopAudioSession();
@@ -114,6 +117,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
   const connect = useCallback(
     async (join: CallJoinDto, shown = false) => {
+      teardown();
+      const conn = connectSeq.current;
       patch({ phase: 'connecting', callSessionId: join.callSessionId, mode: join.mode });
       if (!shown) router.push('/call');
       if (join.mode === 'livekit' && join.livekit) {
@@ -124,7 +129,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
             audioTypeOptions: AndroidAudioTypePresets.communication,
           },
         });
+        if (connectSeq.current !== conn) return;
         await AudioSession.startAudioSession();
+        if (connectSeq.current !== conn) {
+          void AudioSession.stopAudioSession();
+          return;
+        }
         const r = new Room();
         room.current = r;
         r.on(RoomEvent.Disconnected, () => patch({ phase: 'ended' }));
@@ -229,7 +239,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       }
       patch({ phase: 'live' });
     },
-    [api, patch, socketUrl, speak],
+    [api, patch, socketUrl, speak, teardown],
   );
 
   const say = useCallback((text: string) => {
@@ -253,16 +263,24 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
   const answerId = useCallback(
     async (id: string) => {
+      teardown();
+      const seq = ++connectSeq.current;
       // Transition synchronously out of 'idle' so deep-linked CallScreen doesn't auto-close.
       setState({ ...idle, phase: 'connecting', callSessionId: id });
       try {
         await Notifications.dismissNotificationAsync(id).catch(() => {});
-        await connect(await api.answerCall(id));
+        const join = await api.answerCall(id);
+        if (connectSeq.current !== seq) {
+          void api.endCall(join.callSessionId).catch(() => {});
+          return;
+        }
+        await connect(join);
       } catch (e) {
+        if (connectSeq.current !== seq) return;
         patch({ phase: 'ended', note: e instanceof Error ? e.message : String(e) });
       }
     },
-    [api, connect, patch],
+    [api, connect, patch, teardown],
   );
 
   useServerEvents((e) => {
@@ -335,12 +353,26 @@ export function CallProvider({ children }: { children: ReactNode }) {
     () => ({
       ...state,
       startCall: async () => {
+        if (
+          stateRef.current.phase === 'ringing' ||
+          stateRef.current.phase === 'connecting' ||
+          stateRef.current.phase === 'live'
+        )
+          return;
+        teardown();
+        const seq = ++connectSeq.current;
         // The call screen opens on the tap; it says "Connecting…" until the room is ready.
         setState({ ...idle, phase: 'connecting' });
         router.push('/call');
         try {
-          await connect(await api.startCall(), true);
+          const join = await api.startCall();
+          if (connectSeq.current !== seq) {
+            void api.endCall(join.callSessionId).catch(() => {});
+            return;
+          }
+          await connect(join, true);
         } catch (e) {
+          if (connectSeq.current !== seq) return;
           patch({ phase: 'ended', note: e instanceof Error ? e.message : String(e) });
         }
       },
@@ -381,6 +413,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           void api.declineCall(id).catch(() => {});
           setState(idle);
           if (router.canGoBack()) router.back();
+          else router.replace('/');
         } else if (action === 'answer') {
           if (state.callSessionId === id && state.phase !== 'ringing') return;
           void answerId(id);

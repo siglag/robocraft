@@ -27,6 +27,7 @@ export default function Friday() {
 
   useEffect(() => {
     if (!code) return;
+    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [code]);
@@ -79,7 +80,11 @@ export default function Friday() {
                 style={{ height: 6, borderRadius: 3, backgroundColor: c.sunk, overflow: 'hidden' }}
               >
                 <View
-                  style={{ width: `${(left / 600) * 100}%`, height: 6, backgroundColor: c.accent }}
+                  style={{
+                    width: `${Math.min(100, (left / 600) * 100)}%`,
+                    height: 6,
+                    backgroundColor: c.accent,
+                  }}
                 />
               </View>
               <T color={c.ink2}>

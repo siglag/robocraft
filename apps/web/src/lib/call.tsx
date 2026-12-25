@@ -48,6 +48,8 @@ export interface CallState {
   /** A spoken "yes" waiting for the on-screen confirm (ADR-0009). */
   readonly confirm: ApprovalDto | null;
   readonly listening: boolean;
+  /** True in browser-speech mode where tapping the mic button cancels TTS playback. */
+  readonly canInterrupt: boolean;
   /** Friday is talking right now (the microphone is paused meanwhile). */
   readonly speaking: boolean;
   /** Fine-grained agent state for the live avatar (idle, listening, thinking, speaking). */
@@ -84,6 +86,7 @@ const idle: CallState = {
   lines: [],
   confirm: null,
   listening: false,
+  canInterrupt: false,
   speaking: false,
   agentState: 'idle',
   expression: null,
@@ -100,6 +103,7 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
   const livekit = useRef<LiveKitCall | null>(null);
   const listener = useRef<Listener | null>(null);
   const speaker = useRef(new Speaker(lang));
+  const connectSeq = useRef(0);
   const voiceLevelListeners = useRef(new Set<(level: number | null) => void>());
   const patch = useCallback((p: Partial<CallState>) => setState((s) => ({ ...s, ...p })), []);
 
@@ -132,6 +136,7 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
   }, [patch]);
 
   const teardown = useCallback(() => {
+    connectSeq.current++;
     listener.current?.stop();
     listener.current = null;
     speaker.current.stop();
@@ -139,7 +144,8 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
     brain.current = null;
     void livekit.current?.disconnect();
     livekit.current = null;
-  }, []);
+    emitVoiceLevel(null);
+  }, [emitVoiceLevel]);
 
   useEffect(() => teardown, [teardown]);
 
@@ -159,6 +165,7 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
 
   const connect = useCallback(
     (join: CallJoinDto) => {
+      teardown();
       if (join.mode === 'livekit' && join.livekit) {
         const segments = new Map<string, number>();
         const call = new LiveKitCall({
@@ -202,12 +209,17 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
         livekit.current = call;
         call
           .connect(join.livekit.url, join.livekit.token)
-          .then(() => {
+          .then(({ micEnabled }) => {
             if (livekit.current !== call) {
               void call.disconnect();
               return;
             }
-            patch({ phase: 'live', listening: true });
+            patch({
+              phase: 'live',
+              listening: micEnabled,
+              canInterrupt: false,
+              note: micEnabled ? null : 'Microphone off — you can hear Friday and type below.',
+            });
           })
           .catch((error: unknown) => {
             void call.disconnect();
@@ -251,7 +263,7 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
             b.close();
             return;
           }
-          patch({ phase: 'live' });
+          patch({ phase: 'live', canInterrupt: true });
           listener.current = listen(lang, {
             onFinal: (text) => {
               patch({ interim: '' });
@@ -267,7 +279,7 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
           patch({ phase: 'ended', note: `Couldn't connect the call: ${String(error)}` });
         });
     },
-    [lang, sendTurn, patch, queryClient, emitVoiceLevel],
+    [lang, sendTurn, patch, queryClient, emitVoiceLevel, teardown],
   );
 
   const hangUp = useCallback(async () => {
@@ -306,22 +318,37 @@ export function CallProvider({ lang, children }: { lang: 'en' | 'ar'; children: 
   const value: CallApi = {
     ...state,
     startCall: async () => {
+      teardown();
+      const seq = ++connectSeq.current;
       morph(() => setState({ ...idle, phase: 'connecting' }));
       try {
         const join = await api.startCall();
+        if (connectSeq.current !== seq) {
+          void api.endCall(join.callSessionId).catch(() => {});
+          return;
+        }
         patch({ callSessionId: join.callSessionId });
         connect(join);
       } catch (error) {
+        if (connectSeq.current !== seq) return;
         patch({ phase: 'ended', note: String((error as Error).message) });
       }
     },
     answer: async () => {
       const id = state.callSessionId;
       if (!id) return;
+      teardown();
+      const seq = ++connectSeq.current;
       morph(() => patch({ phase: 'connecting' }));
       try {
-        connect(await api.answerCall(id));
+        const join = await api.answerCall(id);
+        if (connectSeq.current !== seq) {
+          void api.endCall(join.callSessionId).catch(() => {});
+          return;
+        }
+        connect(join);
       } catch (error) {
+        if (connectSeq.current !== seq) return;
         patch({ phase: 'ended', note: String((error as Error).message) });
       }
     },

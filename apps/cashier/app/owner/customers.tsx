@@ -146,7 +146,7 @@ export default function Customers() {
         onClose={() => setAdding(false)}
         onAdded={(id) => {
           setAdding(false);
-          setOpen(id);
+          setTimeout(() => setOpen(id), 220);
         }}
       />
     </Page>
@@ -173,11 +173,6 @@ function CustomerSheet({
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<'cash' | 'cliq'>('cash');
   const [limit, setLimit] = useState('');
-  useEffect(() => {
-    if (!id) return;
-    setAmount('');
-    setLimit(d.data?.ownTabLimit != null ? String(d.data.ownTabLimit) : '');
-  }, [id, d.data?.ownTabLimit]);
   const pay = useMutation({
     mutationFn: () => api.payTab(id ?? '', Number(amount), method),
     onSuccess: () => {
@@ -191,6 +186,17 @@ function CustomerSheet({
       api.patchCustomer(id ?? '', { tabLimit: limit.trim() === '' ? null : Number(limit) }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['customer'] }),
   });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset form and errors only when switching customers
+  useEffect(() => {
+    if (!id) return;
+    setAmount('');
+    pay.reset();
+    saveLimit.reset();
+  }, [id]);
+  useEffect(() => {
+    if (!id) return;
+    setLimit(d.data?.ownTabLimit != null ? String(d.data.ownTabLimit) : '');
+  }, [id, d.data?.ownTabLimit]);
   const x = d.data;
   const m = (n: number) => money(n, currency);
 
@@ -335,6 +341,7 @@ function CustomerSheet({
               onPress={() => saveLimit.mutate()}
             />
           </View>
+          <ErrorNote error={saveLimit.error} />
           <T v="heading">History</T>
           <View style={{ gap: 0 }}>
             {[

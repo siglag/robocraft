@@ -38,6 +38,15 @@ export class LiveKitCall {
       document.body.append(el);
       this.#startVoiceMeter(track.mediaStreamTrack);
     });
+    room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
+      if (track.kind !== Track.Kind.Audio) return;
+      for (const el of track.detach()) {
+        el.remove();
+        const idx = this.#audio.indexOf(el as HTMLAudioElement);
+        if (idx >= 0) this.#audio.splice(idx, 1);
+      }
+      this.#stopVoiceMeter();
+    });
     room.on(
       RoomEvent.ParticipantAttributesChanged,
       (changed: Record<string, string>, p: Participant) => {
@@ -47,6 +56,7 @@ export class LiveKitCall {
     );
     room.on(RoomEvent.Disconnected, () => {
       this.#stopVoiceMeter();
+      for (const el of this.#audio.splice(0)) el.remove();
       handlers.onEnded();
     });
     room.registerTextStreamHandler('lk.transcription', (reader, from) => {
@@ -54,13 +64,18 @@ export class LiveKitCall {
     });
   }
 
-  async connect(url: string, token: string): Promise<void> {
+  async connect(url: string, token: string): Promise<{ micEnabled: boolean }> {
     await this.#room.connect(url, token);
-    await this.#room.localParticipant.setMicrophoneEnabled(true, {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    });
+    try {
+      await this.#room.localParticipant.setMicrophoneEnabled(true, {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      });
+      return { micEnabled: true };
+    } catch {
+      return { micEnabled: false };
+    }
   }
 
   /** Typed words go to the agent as if spoken. */
@@ -81,8 +96,10 @@ export class LiveKitCall {
   #startVoiceMeter(mediaTrack: MediaStreamTrack): void {
     if (!this.handlers.onVoiceLevel || typeof AudioContext === 'undefined') return;
     this.#stopVoiceMeter();
+    let ctx: AudioContext | null = null;
     try {
-      const ctx = new AudioContext();
+      ctx = new AudioContext();
+      void ctx.resume().catch(() => {});
       const source = ctx.createMediaStreamSource(new MediaStream([mediaTrack]));
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 256;
@@ -91,8 +108,14 @@ export class LiveKitCall {
       const data = new Uint8Array(analyser.fftSize);
       let raf = 0;
       let stopped = false;
+      const activeCtx = ctx;
       const tick = () => {
         if (stopped) return;
+        if (activeCtx.state !== 'running') {
+          this.handlers.onVoiceLevel?.(null);
+          raf = requestAnimationFrame(tick);
+          return;
+        }
         analyser.getByteTimeDomainData(data);
         let sum = 0;
         for (let i = 0; i < data.length; i++) {
@@ -110,10 +133,11 @@ export class LiveKitCall {
         stopped = true;
         cancelAnimationFrame(raf);
         source.disconnect();
-        void ctx.close().catch(() => {});
+        void activeCtx.close().catch(() => {});
         this.handlers.onVoiceLevel?.(null);
       };
     } catch {
+      void ctx?.close().catch(() => {});
       // Ignore if browser blocks AudioContext; Visi falls back to its own speaking rhythm.
     }
   }

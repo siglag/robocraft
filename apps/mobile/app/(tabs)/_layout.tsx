@@ -11,8 +11,8 @@ import {
   SquaresFourIcon as Squares,
   UsersIcon as Users,
 } from 'phosphor-react-native';
-import { useCallback, useEffect, useRef } from 'react';
-import { type ColorValue, type LayoutChangeEvent, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ColorValue, Keyboard, type LayoutChangeEvent, Text, View } from 'react-native';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -111,6 +111,7 @@ function ChatTitle() {
 
 function CallButton() {
   const call = useCall();
+  const busy = call.phase !== 'idle' && call.phase !== 'ended';
   return (
     <View style={{ marginRight: 16 }}>
       <IconButton
@@ -118,6 +119,7 @@ function CallButton() {
         label="Call Friday"
         kind="primary"
         size={38}
+        disabled={busy}
         onPress={() => void call.startCall()}
         testID="call-friday"
       />
@@ -127,23 +129,51 @@ function CallButton() {
 
 const PILL_SPRING = { damping: 24, stiffness: 280, mass: 0.75 } as const;
 const TAB_LAYOUT = LinearTransition.springify().damping(24).stiffness(280).mass(0.75);
+const TRAY_PAD = 5;
+const TRAY_GAP = 2;
+
+/**
+ * Computes exact pill `{ x, width }` for tab `index` from the tray width and known `flexGrow`
+ * weights (3 for active, 1 for inactive), so switching tabs springs directly to the final rect
+ * instead of bouncing through a stale unfocused layout frame.
+ */
+function pillRect(trayWidth: number, count: number, index: number) {
+  const inner = trayWidth - TRAY_PAD * 2 - TRAY_GAP * Math.max(0, count - 1);
+  if (inner <= 0 || count <= 0) return null;
+  const totalWeight = count + 2; // one focused tab (3) + (count - 1) unfocused tabs (1)
+  const unit = inner / totalWeight;
+  return {
+    x: TRAY_PAD + index * (unit + TRAY_GAP),
+    width: unit * 3,
+  };
+}
 
 /**
  * The tabs as the website's pill nav: one rounded tray, the current tab a white pill with its
  * name, the others just icons. The white active pill springs smoothly between tabs.
  */
 function PillBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
-  const layouts = useRef<Record<number, { x: number; width: number }>>({});
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const trayWidthRef = useRef(0);
   const placed = useRef(false);
   const pillX = useSharedValue(0);
   const pillW = useSharedValue(0);
   const pillOpacity = useSharedValue(0);
 
-  const moveTo = useCallback(
-    (index: number) => {
-      const rect = layouts.current[index];
-      if (!rect || rect.width <= 0) return;
-      if (!placed.current) {
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  const syncPill = useCallback(
+    (index: number, immediate = false) => {
+      const rect = pillRect(trayWidthRef.current, state.routes.length, index);
+      if (!rect) return;
+      if (!placed.current || immediate) {
         placed.current = true;
         pillX.value = rect.x;
         pillW.value = rect.width;
@@ -154,17 +184,18 @@ function PillBar({ state, descriptors, emitter, navigateToTab, insets }: BottomT
       pillW.value = withSpring(rect.width, PILL_SPRING);
       pillOpacity.value = 1;
     },
-    [pillX, pillW, pillOpacity],
+    [state.routes.length, pillX, pillW, pillOpacity],
   );
 
   useEffect(() => {
-    moveTo(state.index);
-  }, [state.index, moveTo]);
+    syncPill(state.index);
+  }, [state.index, syncPill]);
 
-  const onTabLayout = (index: number) => (e: LayoutChangeEvent) => {
-    const { x, width } = e.nativeEvent.layout;
-    layouts.current[index] = { x, width };
-    if (index === state.index) moveTo(index);
+  const onTrayLayout = (e: LayoutChangeEvent) => {
+    const nextW = e.nativeEvent.layout.width;
+    if (Math.abs(nextW - trayWidthRef.current) < 0.5) return;
+    trayWidthRef.current = nextW;
+    syncPill(state.index, true);
   };
 
   const pillStyle = useAnimatedStyle(() => ({
@@ -172,6 +203,8 @@ function PillBar({ state, descriptors, emitter, navigateToTab, insets }: BottomT
     width: pillW.value,
     transform: [{ translateX: pillX.value }],
   }));
+
+  if (keyboardOpen) return null;
 
   return (
     <View
@@ -184,13 +217,14 @@ function PillBar({ state, descriptors, emitter, navigateToTab, insets }: BottomT
     >
       <View
         accessibilityRole="tablist"
+        onLayout={onTrayLayout}
         style={{
           position: 'relative',
           flexDirection: 'row',
           backgroundColor: t.card,
           borderRadius: radius.pill,
-          padding: 5,
-          gap: 2,
+          padding: TRAY_PAD,
+          gap: TRAY_GAP,
           ...lift,
         }}
       >
@@ -219,7 +253,6 @@ function PillBar({ state, descriptors, emitter, navigateToTab, insets }: BottomT
             <Animated.View
               key={route.key}
               layout={TAB_LAYOUT}
-              onLayout={onTabLayout(index)}
               style={{ flexGrow: focused ? 3 : 1, flexBasis: 0 }}
             >
               <Press

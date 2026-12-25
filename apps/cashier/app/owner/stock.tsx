@@ -278,6 +278,13 @@ function ProductSheet({
     },
   });
   const set = (k: keyof typeof form) => (v: string) => setForm((x) => ({ ...x, [k]: v }));
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clear stale errors when switching products
+  useEffect(() => {
+    save.reset();
+    restock.reset();
+    count.reset();
+    remove.reset();
+  }, [product]);
   const live = detail.data ?? p;
 
   return (

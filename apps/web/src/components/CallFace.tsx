@@ -165,8 +165,8 @@ export function CallFace({
   // Subtle conversational gestures: soft nod when you speak, light mood inference on Friday's lines.
   useEffect(() => {
     if (!lastLine || lastLine.id === lastLineIdRef.current) return;
-    lastLineIdRef.current = lastLine.id;
     if (lastLine.who === 'you' && agentState === 'listening') {
+      lastLineIdRef.current = lastLine.id;
       try {
         visi.accent('soft-nod');
       } catch {}
@@ -175,6 +175,7 @@ export function CallFace({
     if (lastLine.who === 'friday') {
       const inferred = inferFromText(lastLine.text);
       if (inferred) {
+        lastLineIdRef.current = lastLine.id;
         visi.feel(inferred.feeling, { hold: 3 });
         if (inferred.accent && agentState === 'speaking') {
           try {
@@ -199,20 +200,20 @@ export function CallFace({
   if (!mounted) {
     return (
       <div
-        className="mx-auto size-52 shrink-0 sm:size-60 md:size-72 lg:size-88 xl:size-[26rem]"
+        className="mx-auto size-36 max-w-full shrink-0 sm:size-44 md:size-60 lg:size-80 xl:size-[26rem]"
         aria-hidden
       />
     );
   }
 
   return (
-    <div className="flex shrink-0 flex-col items-center justify-center gap-2">
+    <div className="flex max-w-full shrink-0 flex-col items-center justify-center gap-1.5">
       <button
         type="button"
         onClick={cycleFigure}
         title={`Tap to switch avatar (${figure})`}
         aria-label={`Friday avatar (${figure}). Tap to switch character`}
-        className="relative size-52 cursor-pointer rounded-full transition-transform duration-300 hover:scale-[1.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-60 md:size-72 lg:size-88 xl:size-[26rem]"
+        className="relative size-36 max-w-full cursor-pointer rounded-full transition-transform duration-300 hover:scale-[1.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-44 md:size-60 lg:size-80 xl:size-[26rem]"
       >
         <Visi visi={visi} className="size-full" />
       </button>

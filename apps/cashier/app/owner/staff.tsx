@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CaretLeft, CaretRight, Plus } from 'phosphor-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useApi } from '../../src/api';
 import { money, monthName, shiftMonth, when } from '../../src/format';
@@ -287,6 +287,10 @@ function PaySheet({
       onClose();
     },
   });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clear stale error when opening another staff payout
+  useEffect(() => {
+    pay.reset();
+  }, [row?.id, period]);
   return (
     <Sheet open={!!row} onClose={onClose} title={row ? `Pay ${row.name}` : ''} width={480}>
       <Text

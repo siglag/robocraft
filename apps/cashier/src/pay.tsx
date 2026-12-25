@@ -50,8 +50,11 @@ export function PaySheet({
   const [error, setError] = useState<unknown>(null);
   const [sale, setSale] = useState<Sale | null>(null);
 
+  const lookupSeq = useRef(0);
+
   useEffect(() => {
     if (open) return;
+    lookupSeq.current++;
     const id = setTimeout(() => {
       setStep('choose');
       setPhone('');
@@ -87,7 +90,6 @@ export function PaySheet({
     }
   };
 
-  const lookupSeq = useRef(0);
   const lookup = async (digits: string) => {
     const seq = ++lookupSeq.current;
     setPhone(digits);
@@ -112,7 +114,15 @@ export function PaySheet({
 
   const stepBar = step !== 'choose' && step !== 'done' && (
     <View style={st.topRow}>
-      <Pressable onPress={() => setStep('choose')} style={st.back} hitSlop={8}>
+      <Pressable
+        onPress={() => {
+          lookupSeq.current++;
+          setError(null);
+          setStep('choose');
+        }}
+        style={st.back}
+        hitSlop={8}
+      >
         <ArrowLeft size={18} color={c.ink2} />
         <T v="label" color={c.ink2}>
           Other ways to pay

@@ -308,7 +308,7 @@ export default function Kiosk() {
             <Pressable
               onPress={() => {
                 setBasketOpen(false);
-                setPaying(true);
+                setTimeout(() => setPaying(true), 220);
               }}
               disabled={!lines.length}
               accessibilityRole="button"

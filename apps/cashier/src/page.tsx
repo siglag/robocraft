@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { c } from './theme';
 import { T, useViewport } from './ui';
@@ -23,32 +30,39 @@ export function Page({
   const { compact } = useViewport();
   const insets = useSafeAreaInsets();
   return (
-    <ScrollView
-      contentContainerStyle={[
-        st.wrap,
-        compact && st.wrapCompact,
-        { paddingBottom: Math.max(compact ? 48 : 80, insets.bottom + 28) },
-      ]}
-      keyboardShouldPersistTaps="handled"
-      refreshControl={
-        onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={
+        Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined
       }
     >
-      <View style={[st.head, compact && st.headCompact]}>
-        <View style={{ flex: compact ? undefined : 1, gap: 4 }}>
-          <T v="title" style={compact ? { fontSize: 23, lineHeight: 28 } : undefined}>
-            {title}
-          </T>
-          {note ? (
-            <T v="small" color={c.ink2}>
-              {note}
+      <ScrollView
+        contentContainerStyle={[
+          st.wrap,
+          compact && st.wrapCompact,
+          { paddingBottom: Math.max(compact ? 48 : 80, insets.bottom + 28) },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined
+        }
+      >
+        <View style={[st.head, compact && st.headCompact]}>
+          <View style={{ flex: compact ? undefined : 1, gap: 4 }}>
+            <T v="title" style={compact ? { fontSize: 23, lineHeight: 28 } : undefined}>
+              {title}
             </T>
-          ) : null}
+            {note ? (
+              <T v="small" color={c.ink2}>
+                {note}
+              </T>
+            ) : null}
+          </View>
+          {actions ? <View style={st.actions}>{actions}</View> : null}
         </View>
-        {actions ? <View style={st.actions}>{actions}</View> : null}
-      </View>
-      {children}
-    </ScrollView>
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

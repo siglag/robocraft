@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useApi } from '../../src/api';
 import { money, when } from '../../src/format';
@@ -167,6 +167,11 @@ function SaleSheet({
       onClose();
     },
   });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset modal state when switching sales
+  useEffect(() => {
+    setSure(false);
+    refund.reset();
+  }, [sale?.id]);
   if (!sale) return null;
   return (
     <Sheet
