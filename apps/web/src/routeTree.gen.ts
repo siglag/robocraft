@@ -16,6 +16,7 @@ import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
 import { Route as AppChatRouteImport } from './routes/_app/chat'
 import { Route as AppFirstDayRouteImport } from './routes/_app/first-day'
 import { Route as AppMarketRouteImport } from './routes/_app/market'
+import { Route as AppMemoryRouteImport } from './routes/_app/memory'
 import { Route as AppOverviewRouteImport } from './routes/_app/overview'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppStockRouteImport } from './routes/_app/stock'
@@ -65,6 +66,11 @@ const AppFirstDayRoute = AppFirstDayRouteImport.update({
 const AppMarketRoute = AppMarketRouteImport.update({
   id: '/market',
   path: '/market',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMemoryRoute = AppMemoryRouteImport.update({
+  id: '/memory',
+  path: '/memory',
   getParentRoute: () => AppRoute,
 } as any)
 const AppOverviewRoute = AppOverviewRouteImport.update({
@@ -155,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/chat': typeof AppChatRoute
   '/first-day': typeof AppFirstDayRoute
   '/market': typeof AppMarketRoute
+  '/memory': typeof AppMemoryRoute
   '/overview': typeof AppOverviewRoute
   '/settings': typeof AppSettingsRouteWithChildren
   '/stock': typeof AppStockRoute
@@ -179,6 +186,7 @@ export interface FileRoutesByTo {
   '/chat': typeof AppChatRoute
   '/first-day': typeof AppFirstDayRoute
   '/market': typeof AppMarketRoute
+  '/memory': typeof AppMemoryRoute
   '/overview': typeof AppOverviewRoute
   '/stock': typeof AppStockRoute
   '/settings/activity': typeof AppSettingsActivityRoute
@@ -204,6 +212,7 @@ export interface FileRoutesById {
   '/_app/chat': typeof AppChatRoute
   '/_app/first-day': typeof AppFirstDayRoute
   '/_app/market': typeof AppMarketRoute
+  '/_app/memory': typeof AppMemoryRoute
   '/_app/overview': typeof AppOverviewRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/stock': typeof AppStockRoute
@@ -230,6 +239,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/first-day'
     | '/market'
+    | '/memory'
     | '/overview'
     | '/settings'
     | '/stock'
@@ -254,6 +264,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/first-day'
     | '/market'
+    | '/memory'
     | '/overview'
     | '/stock'
     | '/settings/activity'
@@ -278,6 +289,7 @@ export interface FileRouteTypes {
     | '/_app/chat'
     | '/_app/first-day'
     | '/_app/market'
+    | '/_app/memory'
     | '/_app/overview'
     | '/_app/settings'
     | '/_app/stock'
@@ -351,6 +363,13 @@ declare module '@tanstack/react-router' {
       path: '/market'
       fullPath: '/market'
       preLoaderRoute: typeof AppMarketRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/memory': {
+      id: '/_app/memory'
+      path: '/memory'
+      fullPath: '/memory'
+      preLoaderRoute: typeof AppMemoryRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/overview': {
@@ -509,6 +528,7 @@ interface AppRouteChildren {
   AppChatRoute: typeof AppChatRoute
   AppFirstDayRoute: typeof AppFirstDayRoute
   AppMarketRoute: typeof AppMarketRoute
+  AppMemoryRoute: typeof AppMemoryRoute
   AppOverviewRoute: typeof AppOverviewRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppStockRoute: typeof AppStockRoute
@@ -519,6 +539,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppChatRoute: AppChatRoute,
   AppFirstDayRoute: AppFirstDayRoute,
   AppMarketRoute: AppMarketRoute,
+  AppMemoryRoute: AppMemoryRoute,
   AppOverviewRoute: AppOverviewRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppStockRoute: AppStockRoute,

@@ -88,6 +88,7 @@ const NAV = [
   { to: '/approvals', label: 'Approvals' },
   { to: '/market', label: 'Market' },
   { to: '/stock', label: 'Stock' },
+  { to: '/memory', label: 'Memory' },
 ] as const;
 
 function Frame({ me }: { me: MeDto }) {
