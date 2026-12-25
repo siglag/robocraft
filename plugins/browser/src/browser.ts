@@ -140,6 +140,9 @@ const WINDOWS_BROWSERS = [
 ];
 const MAX_TEXT = 6000;
 const MAX_ELEMENTS = 120;
+/** Desktop Chrome UA so sites like WhatsApp Web don't reject Playwright's HeadlessChrome UA. */
+const DESKTOP_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36';
 
 /** A browser Friday drives with Playwright. One working tab, reused across tasks. */
 export class PlaywrightBrowser implements BrowserPort {
@@ -424,7 +427,10 @@ export class PlaywrightBrowser implements BrowserPort {
     const context = await chromium.launchPersistentContext(profileDir, {
       headless: this.options.headless,
       ...(this.options.executable ? { executablePath: this.options.executable } : {}),
+      userAgent: DESKTOP_USER_AGENT,
+      locale: 'en-US',
       viewport: { width: 1280, height: 900 },
+      args: ['--disable-blink-features=AutomationControlled'],
     });
     context.on('close', () => {
       this.#context = null;
