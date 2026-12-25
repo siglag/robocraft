@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { composeUrl, gmailBase } from './apps.js';
+import { parsePidList } from './browser.js';
 import { looksLikeCard, spendsMoney } from './index.js';
 
 describe('spendsMoney', () => {
@@ -59,5 +60,12 @@ describe('Gmail with several accounts', () => {
     ).toMatch(
       /^https:\/\/mail\.google\.com\/mail\/u\/sales%40shop\.example\/\?view=cm&fs=1&to=a%40b\.example/,
     );
+  });
+});
+
+describe('parsePidList', () => {
+  it('parses, deduplicates, and ignores non-PID tokens', () => {
+    expect(parsePidList('18816 15164 18816\r\n0 -5 foo 27536')).toEqual([18816, 15164, 27536]);
+    expect(parsePidList('')).toEqual([]);
   });
 });

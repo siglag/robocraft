@@ -340,7 +340,12 @@ export class PlaywrightBrowser implements BrowserPort {
 
   /** The working tab, opening the browser if needed. */
   async page(): Promise<Page> {
-    if (this.#page && !this.#page.isClosed()) return this.#page;
+    if (this.#page && !this.#page.isClosed()) {
+      if (this.options.mode !== 'windows' || (await pageAlive(this.#page))) return this.#page;
+      this.options.logger.warn('Browser tab stopped responding; reconnecting');
+      this.#context = null;
+      this.#page = null;
+    }
     const context = await this.#ensureContext();
     if (!this.#following.has(context)) {
       // A link or button that opens a new tab (checkouts often do) moves Friday along with it.
@@ -410,12 +415,24 @@ export class PlaywrightBrowser implements BrowserPort {
       if (!exe || !existsSync(exe))
         throw new Error(`No browser found${exe ? ` at ${exe}` : ': install Google Chrome'}`);
       const profile = this.options.profileDir ?? (await windowsProfileDir(exe));
-      // Already running (just busy)? Starting it again would only open a blank tab in it.
-      if (await profileInUse(profile)) {
-        if (await waitReachable(endpoint, 20_000)) return this.#attach(endpoint);
-        throw new Error(
-          "Friday's browser window is open but not answering. Ask the owner to close that window, then try again.",
+      // Already running (just busy, or wedged in a hung/background session)?
+      const stuckPids = await fridayBrowserPids(profile, this.options.port);
+      if (stuckPids.length > 0) {
+        if (await waitReachable(endpoint, 6_000)) return this.#attach(endpoint);
+        this.options.logger.warn(
+          'Friday browser is unresponsive on CDP; restarting its processes',
+          {
+            port: this.options.port,
+            pids: stuckPids,
+          },
         );
+        await stopWindowsPids(stuckPids);
+        const remaining = await waitPidsGone(profile, this.options.port, 4_000);
+        if (remaining.length > 0) {
+          throw new Error(
+            `Friday's browser (PID ${remaining.join(', ')}) is hung and could not be stopped automatically (it may be running in an elevated or background Windows session). End PID ${remaining[0]} in Task Manager (or run "Stop-Process -Id ${remaining.join(',')} -Force" as Administrator), then try again.`,
+          );
+        }
       }
       this.options.logger.info('Starting the browser', { exe, profile });
       spawn(
@@ -425,6 +442,8 @@ export class PlaywrightBrowser implements BrowserPort {
           `--user-data-dir=${profile}`,
           '--no-first-run',
           '--no-default-browser-check',
+          '--disable-background-mode',
+          '--disable-renderer-backgrounding',
           ...(this.options.headless ? ['--headless=new'] : []),
         ],
         { detached: true, stdio: 'ignore' },
@@ -445,6 +464,20 @@ export class PlaywrightBrowser implements BrowserPort {
   }
 }
 
+async function pageAlive(page: Page, timeoutMs = 3_000): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      page.evaluate(() => true).catch(() => false),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function waitReachable(endpoint: string, ms: number): Promise<boolean> {
   const deadline = Date.now() + ms;
   while (Date.now() < deadline) {
@@ -454,18 +487,60 @@ async function waitReachable(endpoint: string, ms: number): Promise<boolean> {
   return false;
 }
 
-/** Whether a browser is already running on this profile (Windows), found by its command line. */
-async function profileInUse(windowsDir: string): Promise<boolean> {
+/** Parses whitespace-separated positive integer PIDs from PowerShell output. */
+export function parsePidList(output: string): number[] {
+  const seen = new Set<number>();
+  for (const token of output.split(/\s+/)) {
+    if (!/^\d+$/.test(token)) continue;
+    const pid = Number(token);
+    if (Number.isSafeInteger(pid) && pid > 0) seen.add(pid);
+  }
+  return [...seen];
+}
+
+/**
+ * PIDs of Friday's own Windows browser processes: those matching Friday's dedicated
+ * --user-data-dir (plus their parent browser process, whose CommandLine can be hidden
+ * across sessions) and any browser process holding Friday's CDP port.
+ * Never matches the owner's personal browser profile.
+ */
+async function fridayBrowserPids(windowsDir: string, port: number): Promise<number[]> {
   const dir = windowsDir.replace(/'/g, "''");
-  const script = `@(Get-CimInstance Win32_Process -Filter "name='chrome.exe' or name='msedge.exe'" | Where-Object { $_.CommandLine -like '*--user-data-dir=${dir}*' }).Count`;
+  const script = [
+    "$procs = @(Get-CimInstance Win32_Process -Filter \"name='chrome.exe' or name='msedge.exe'\")",
+    '$byId = @{}; foreach ($p in $procs) { $byId[[int]$p.ProcessId] = $p }',
+    '$ids = New-Object System.Collections.Generic.HashSet[int]',
+    `foreach ($p in $procs) { if ($p.CommandLine -like '*--user-data-dir=${dir}*') { [void]$ids.Add([int]$p.ProcessId); $ppid = [int]$p.ParentProcessId; if ($byId.ContainsKey($ppid)) { [void]$ids.Add($ppid) } } }`,
+    `try { foreach ($c in @(Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue)) { $opid = [int]$c.OwningProcess; if ($byId.ContainsKey($opid)) { [void]$ids.Add($opid) } } } catch {}`,
+    '($ids | Sort-Object) -join " "',
+  ].join('; ');
   try {
     const { stdout } = await run('powershell.exe', ['-NoProfile', '-Command', script], {
       timeout: 15_000,
     });
-    return Number(stdout.trim()) > 0;
+    return parsePidList(stdout);
   } catch {
-    return false;
+    return [];
   }
+}
+
+async function stopWindowsPids(pids: readonly number[]): Promise<void> {
+  if (pids.length === 0) return;
+  const list = pids.join(',');
+  const script = `foreach ($p in @(${list})) { try { Stop-Process -Id $p -Force -ErrorAction SilentlyContinue } catch {} }`;
+  await run('powershell.exe', ['-NoProfile', '-Command', script], { timeout: 10_000 }).catch(
+    () => {},
+  );
+}
+
+async function waitPidsGone(windowsDir: string, port: number, ms: number): Promise<number[]> {
+  const deadline = Date.now() + ms;
+  let remaining = await fridayBrowserPids(windowsDir, port);
+  while (remaining.length > 0 && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 400));
+    remaining = await fridayBrowserPids(windowsDir, port);
+  }
+  return remaining;
 }
 
 async function reachable(endpoint: string): Promise<boolean> {
