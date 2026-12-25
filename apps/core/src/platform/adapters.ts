@@ -20,6 +20,10 @@ import { PrismaService } from './prisma.service.js';
 export interface Composition {
   readonly plugins: readonly Plugin[];
   readonly defaults: Readonly<Record<string, readonly BindingInput[]>>;
+  /** Optional per-tenant default bindings (e.g., host-local desktop/terminal scoped to the host owner tenant). */
+  readonly tenantDefaults?: Readonly<
+    Record<string, Readonly<Record<string, readonly BindingInput[]>>>
+  >;
   /** Overrides process.env for adapter settings (tests). */
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** Decorators for every adapter. Defaults to timeout + retry + breaker. */
@@ -65,7 +69,10 @@ export class Ports implements OnModuleInit {
   ) {
     for (const plugin of composition.plugins) this.registry.use(plugin);
     const config = layeredConfigSource([
-      staticConfigSource({ system: composition.defaults }),
+      staticConfigSource({
+        system: composition.defaults,
+        ...(composition.tenantDefaults ? { tenants: composition.tenantDefaults } : {}),
+      }),
       envConfigSource(composition.env ?? process.env),
       dbConfigSource(prisma, 'system'),
       dbConfigSource(prisma, 'tenant'),

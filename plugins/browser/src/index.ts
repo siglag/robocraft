@@ -38,7 +38,7 @@ import { PlaywrightBrowser } from './browser.js';
 export { composeUrl, type Webmail } from './apps.js';
 export { normalizeUrl, PlaywrightBrowser } from './browser.js';
 
-/** One real browser per process: it is a window on the owner's computer, shared by all tasks. */
+/** One browser per tenant + config: tenants never share cookies, WhatsApp, Gmail or Discord sessions. */
 const browsers = new Map<string, PlaywrightBrowser>();
 
 const target = z
@@ -225,18 +225,31 @@ const whatsappTools = [
   defineTool({
     id: 'whatsapp.status',
     description:
-      "Check whether WhatsApp is linked in Friday's browser. If it isn't, tells you how the owner links it.",
+      "Check whether WhatsApp is linked in Friday's browser. If it isn't, captures and shows the QR code image in chat so the owner can scan it directly from their phone.",
     risk: 'T0_READ',
     latency: 'fast',
     requires: [BrowserPort],
     input: z.object({}),
-    output: z.object({
-      state: z.enum(['ready', 'needs-login', 'loading']),
-      help: z.string().optional(),
-    }),
+    output: z.unknown(),
     run: async (_, ctx) => {
-      const state = await whatsappState(await ctx.port(BrowserPort));
-      return state === 'needs-login' ? { state, help: LOGIN_HELP } : { state };
+      const browser = await ctx.port(BrowserPort);
+      const state = await whatsappState(browser);
+      if (state !== 'needs-login') return { state };
+      if (browser.screenshot) {
+        try {
+          const png = await browser.screenshot(false);
+          const dir = join(tmpdir(), 'friday-shots');
+          await mkdir(dir, { recursive: true });
+          const path = join(dir, `wa-qr-${randomUUID()}.png`);
+          await writeFile(path, png);
+          return withMedia({ state, help: LOGIN_HELP }, [
+            { path, name: 'whatsapp-qr.png', mime: 'image/png' },
+          ]);
+        } catch {
+          // Fall back to text-only instructions if screenshot fails.
+        }
+      }
+      return { state, help: LOGIN_HELP };
     },
   }),
   defineTool({
@@ -515,13 +528,15 @@ export default definePlugin({
           .default(false),
       }),
       create: (cfg, ctx) => {
-        const key = `${cfg.mode}:${cfg.port}:${cfg.profileDir ?? ''}`;
+        const scope = ctx.tenantId ?? 'system';
+        const key = `${scope}:${cfg.mode}:${cfg.port}:${cfg.profileDir ?? ''}:${cfg.headless ? '1' : '0'}`;
         let browser = browsers.get(key);
         if (!browser) {
           browser = new PlaywrightBrowser({
             mode: cfg.mode,
             port: cfg.port,
             headless: cfg.headless,
+            tenantId: ctx.tenantId,
             logger: ctx.logger,
             ...(cfg.executable ? { executable: cfg.executable } : {}),
             ...(cfg.profileDir ? { profileDir: cfg.profileDir } : {}),
@@ -529,6 +544,12 @@ export default definePlugin({
           browsers.set(key, browser);
         }
         return browser;
+      },
+      dispose: async (instance) => {
+        for (const [k, v] of browsers.entries()) {
+          if (v === instance) browsers.delete(k);
+        }
+        if (instance instanceof PlaywrightBrowser) await instance.close();
       },
     }),
   ],

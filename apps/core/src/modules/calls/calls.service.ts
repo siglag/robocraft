@@ -441,7 +441,7 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
       defineTool({
         id: 'call.end',
         description:
-          'Hang up and end this phone call. Always call this tool right away when the person asks you to hang up, says goodbye / "talk later" / "see ya", or the conversation is clearly over. Call it first, then say one brief warm goodbye like "Talk soon!" and the line will disconnect automatically.',
+          'Hang up and end this phone call. Always call this tool right away when the person asks you to hang up, says goodbye / "talk later" / "see ya", or the conversation is clearly over. Do not speak before calling this tool — call it first, then say one brief warm goodbye like "Talk soon!" after it returns.',
         risk: 'T0_READ',
         latency: 'fast',
         input: z.object({}),
@@ -452,7 +452,7 @@ export class CallsService implements OnModuleInit, OnApplicationBootstrap {
           this.#hangups.add(task.callSessionId);
           return {
             instruction:
-              'The call ends after this reply. Say one short goodbye sentence, nothing more.',
+              'The call ends after this reply. If you already said goodbye before calling this tool, reply with nothing; otherwise say one short goodbye sentence, nothing more.',
           };
         },
       }),

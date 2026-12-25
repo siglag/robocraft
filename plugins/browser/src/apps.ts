@@ -59,7 +59,7 @@ export async function whatsappState(browser: BrowserPort): Promise<WhatsAppState
 }
 
 export const LOGIN_HELP =
-  'WhatsApp is not linked yet. Ask the owner to open WhatsApp on their phone, go to Settings, Linked devices, Link a device, and scan the code shown in the Friday browser window on their computer. Then try again.';
+  'WhatsApp is not linked yet. Ask the owner to open WhatsApp on their phone, go to Settings → Linked devices → Link a device, and scan the QR code shown here (or in the Friday browser window). Then try again.';
 
 /** Opens the chat with a phone number (digits, with country code) or a saved contact's name. */
 export async function openChat(browser: BrowserPort, to: string): Promise<void> {
@@ -283,6 +283,15 @@ const GMAIL_ROWS = 'tr.zA';
 export const gmailBase = (account?: string) =>
   `https://mail.google.com/mail/u/${account ? encodeURIComponent(account.trim()) : '0'}/`;
 
+/** Returns true when Gmail's title shows a different signed-in address than the one requested. */
+export function isWrongGmailAccount(title: string, requestedAccount: string | undefined): boolean {
+  if (!requestedAccount) return false;
+  const want = requestedAccount.trim().toLowerCase();
+  if (!want.includes('@')) return false;
+  const match = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.exec(title);
+  return match !== null && match[0].toLowerCase() !== want;
+}
+
 async function gmailOpen(browser: BrowserPort, hash: string, account?: string): Promise<void> {
   const page = await browser.open(`${gmailBase(account)}#${hash}`);
   if (
@@ -292,8 +301,14 @@ async function gmailOpen(browser: BrowserPort, hash: string, account?: string): 
     const now = await browser.snapshot();
     if (LOGIN.test(now.url) || !now.url.startsWith('https://mail.google.com/mail/u/'))
       throw new Error(
-        `Not signed in to ${account ?? 'Gmail'} in the Friday browser. Ask the owner to sign in to it once in the Friday browser window on their computer (Gmail lets several accounts sign in), then try again.`,
+        `Not signed in to ${account ?? 'Gmail'} in Friday's browser. Ask the owner to connect Gmail in Settings → Mailboxes (or sign in to ${account ?? 'Gmail'} in their Friday browser session), then try again.`,
       );
+  }
+  const finalSnap = await browser.snapshot();
+  if (isWrongGmailAccount(finalSnap.title, account)) {
+    throw new Error(
+      `Not signed in to ${account} in Friday's browser (Gmail opened a different account). Connect ${account} in Settings → Mailboxes instead.`,
+    );
   }
 }
 

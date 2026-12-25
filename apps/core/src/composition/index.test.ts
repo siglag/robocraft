@@ -29,8 +29,12 @@ const fakeAgy = join(agyDir, 'agy');
 const fakeCodex = join(codexDir, 'codex');
 
 const config = loadConfig({ DATABASE_URL: 'postgresql://x@localhost/x', NODE_ENV: 'development' });
+const HOST_TENANT = 'tenant-host-owner';
 const llm = (env: NodeJS.ProcessEnv) => buildComposition(config, env).defaults?.llm?.[0];
-const subagent = (env: NodeJS.ProcessEnv) => buildComposition(config, env).defaults?.subagent?.[0];
+const subagent = (env: NodeJS.ProcessEnv) =>
+  buildComposition(config, { FRIDAY_HOST_TENANT_ID: HOST_TENANT, ...env }).tenantDefaults?.[
+    HOST_TENANT
+  ]?.subagent?.[0];
 
 describe('LLM default', () => {
   it('prefers Antigravity CLI, then Codex CLI, then Claude Code CLI, then API key, then demo', () => {
@@ -112,6 +116,27 @@ describe('LLM default', () => {
     expect(onPath('claude', { PATH: claudeDir })).toBe(true);
     expect(onPath('agy', { PATH: agyDir })).toBe(true);
     expect(onPath('nope', { PATH: claudeDir })).toBe(false);
+  });
+
+  it('isolates host desktop/terminal/subagent to FRIDAY_HOST_TENANT_ID and defaults all tenants to local headless browser', () => {
+    const allPaths = [agyDir, codexDir, claudeDir].join(delimiter);
+    const comp = buildComposition(config, {
+      PATH: allPaths,
+      FRIDAY_HOST_TENANT_ID: HOST_TENANT,
+    });
+    expect(comp.defaults.browser).toEqual([
+      { adapterId: 'playwright', config: { mode: 'local', headless: true } },
+    ]);
+    expect(comp.defaults.desktop).toBeUndefined();
+    expect(comp.defaults.terminal).toBeUndefined();
+    expect(comp.defaults.subagent).toBeUndefined();
+    expect(comp.tenantDefaults?.[HOST_TENANT]?.terminal?.[0]?.adapterId).toBe('local');
+    expect(comp.tenantDefaults?.[HOST_TENANT]?.subagent?.[0]?.adapterId).toBe('antigravity');
+
+    const noHost = buildComposition(config, { PATH: allPaths });
+    expect(noHost.defaults.terminal).toBeUndefined();
+    expect(noHost.defaults.desktop).toBeUndefined();
+    expect(noHost.tenantDefaults).toBeUndefined();
   });
 });
 

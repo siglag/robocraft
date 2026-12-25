@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { composeUrl, gmailBase } from './apps.js';
-import { parsePidList } from './browser.js';
+import { composeUrl, gmailBase, isWrongGmailAccount } from './apps.js';
+import { localProfileDir, parsePidList, safeTenantSegment } from './browser.js';
 import { looksLikeCard, spendsMoney } from './index.js';
 
 describe('spendsMoney', () => {
@@ -67,5 +67,26 @@ describe('parsePidList', () => {
   it('parses, deduplicates, and ignores non-PID tokens', () => {
     expect(parsePidList('18816 15164 18816\r\n0 -5 foo 27536')).toEqual([18816, 15164, 27536]);
     expect(parsePidList('')).toEqual([]);
+  });
+});
+
+describe('multi-tenant browser isolation helpers', () => {
+  it('isolates local Chromium profile directory per tenant', () => {
+    expect(localProfileDir(undefined, 'tenant-a', '/home/u')).toBe(
+      '/home/u/.friday/browsers/tenant-a',
+    );
+    expect(localProfileDir('/var/friday', 'tenant/b:1', '/home/u')).toBe('/var/friday/tenant_b_1');
+    expect(localProfileDir(undefined, null, '/home/u')).toBe('/home/u/.friday/browser');
+    expect(safeTenantSegment('01a2af36-b6bf')).toBe('01a2af36-b6bf');
+  });
+
+  it('detects when Gmail opened a different account than requested', () => {
+    expect(isWrongGmailAccount('Inbox (9) - abomeezo2@gmail.com - Gmail', 'abdul@gmail.com')).toBe(
+      true,
+    );
+    expect(isWrongGmailAccount('Inbox (2) - abdul@gmail.com - Gmail', 'ABDUL@gmail.com')).toBe(
+      false,
+    );
+    expect(isWrongGmailAccount('Inbox (9) - abomeezo2@gmail.com - Gmail', undefined)).toBe(false);
   });
 });

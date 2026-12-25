@@ -197,13 +197,25 @@ export class InboxWatcher implements OnModuleInit, OnApplicationBootstrap {
     });
     // Reading the inbox is built for Gmail so far.
     if (webmail && String(webmail.value) !== 'gmail') return [];
-    const out = await this.#read<{ emails: { unread: boolean; text: string }[] }>('email.inbox', {
-      search: 'is:unread in:inbox',
-      limit: 20,
+    // Only watch mailboxes explicitly registered by this tenant so we never fall back to a
+    // default /mail/u/0/ slot belonging to another account.
+    const mailboxes = await this.prisma.db.mailbox.findMany({
+      where: { tenantId: this.tenant.tenantId },
+      orderBy: { createdAt: 'asc' },
     });
-    return (out?.emails ?? [])
-      .filter((e) => e.unread)
-      .map((e) => ({ channel: 'Email' as const, text: e.text }));
+    if (mailboxes.length === 0) return [];
+    const items: InboxItem[] = [];
+    for (const box of mailboxes) {
+      const out = await this.#read<{ emails: { unread: boolean; text: string }[] }>('email.inbox', {
+        search: 'is:unread in:inbox',
+        limit: 20,
+        account: box.address,
+      });
+      for (const e of out?.emails ?? []) {
+        if (e.unread) items.push({ channel: 'Email', text: `[${box.address}] ${e.text}` });
+      }
+    }
+    return items;
   }
 
   /** Runs a read-only plugin tool directly; a channel that isn't connected is simply skipped. */

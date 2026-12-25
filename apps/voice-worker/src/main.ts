@@ -254,12 +254,13 @@ export default defineAgent({
     }
 
     let brainRef: BrainBridge | null = null;
-    const leave = () => {
+    const leave = (reason = 'friday hung up') => {
       if (left) return;
       left = true;
       // Tell core immediately so it marks the call Ended and closes the LiveKit room for all clients.
       brainRef?.close();
-      ctx.shutdown('friday hung up');
+      // Give the WebSocket close frame a brief moment to flush before shutting down the job process.
+      setTimeout(() => ctx.shutdown(reason), 150);
     };
     const brain = new BrainBridge(CORE_URL, token, meta.callSessionId, lang, {
       onVoice: ({ speed, model, voice, senseEmotion }) => {
@@ -315,19 +316,19 @@ export default defineAgent({
     const session = new voice.AgentSession({
       stt,
       // 0.60 rejects background noise (after BVC) while still picking up soft giggles, sighs, and
-      // whispers; 260 ms trailing silence meets TurnDetector's 250 ms floor while staying snappy.
+      // whispers; 320 ms trailing silence + 450 ms minDelay avoids splitting sentences mid-phrase.
       vad: new inference.VAD({
         activationThreshold: 0.6,
         minSpeechDuration: 80,
-        minSilenceDuration: 260,
+        minSilenceDuration: 320,
       }),
       tts,
       llm: new BrainLLM(brain, cues),
       // Friday's voice markers become the TTS's own markup and never reach captions.
       expressive: { speechSteering: MARKUP_STEERING },
       turnHandling: {
-        // Dynamic endpointing keeps turn handoff snappy (0.25s–1.2s) once BVC + VAD hear silence.
-        endpointing: { mode: 'dynamic', minDelay: 250, maxDelay: 1200 },
+        // Dynamic endpointing gives STT enough headroom (0.45s–1.6s) so phrases aren't split in two.
+        endpointing: { mode: 'dynamic', minDelay: 450, maxDelay: 1600 },
         // Wait for the finished utterance instead of firing speculative mid-sentence LLM turns.
         preemptiveGeneration: { enabled: false },
         // Require two real words to cut in; if stray noise pauses Friday with no speech following,
@@ -359,7 +360,10 @@ export default defineAgent({
             : String(e.error);
       log(`error: ${detail}`);
     });
-    session.on(voice.AgentSessionEventTypes.Close, (e) => log(`closed: ${e.reason}`));
+    session.on(voice.AgentSessionEventTypes.Close, (e) => {
+      log(`closed: ${e.reason}`);
+      leave(`session closed: ${e.reason}`);
+    });
     const noiseCancellation = noiseCancellationOption();
     await session.start({
       agent: new EmotionAwareAgent(cues),

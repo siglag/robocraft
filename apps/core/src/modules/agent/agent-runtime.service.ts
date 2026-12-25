@@ -228,7 +228,12 @@ export class AgentRuntime implements OnApplicationBootstrap {
           run,
         ),
       );
-      text = result.text || FALLBACK;
+      if (!result.text.trim()) {
+        this.#log.warn(
+          `task ${task.taskId} finished with empty reply (goal=${JSON.stringify(goal.slice(0, 120))})`,
+        );
+      }
+      text = result.text.trim() ? result.text : FALLBACK;
     } catch (error) {
       if (!hooks.signal?.aborted) throw error;
       stopped = true;
@@ -449,14 +454,16 @@ export class AgentRuntime implements OnApplicationBootstrap {
           stepText += tail;
           onDelta(tail);
         }
+        const trimmedStep = stepText.trim();
+        const isDuplicateStep = trimmedStep.length > 0 && trimmedStep === text.trim();
         if (stepText || calls.length > 0) {
           transcript.push({
             role: 'assistant',
-            text: stepText,
+            text: isDuplicateStep ? '' : stepText,
             ...(calls.length ? { toolCalls: calls } : {}),
           });
         }
-        if (stepText) text = text ? `${text} ${stepText}` : stepText;
+        if (stepText && !isDuplicateStep) text = text ? `${text} ${stepText}` : stepText;
         for (const call of calls) {
           if (signal?.aborted) throw llmAbortError();
           const item: ActivityItem = {

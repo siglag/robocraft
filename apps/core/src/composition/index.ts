@@ -41,6 +41,8 @@ export function buildComposition(
   const defaults: Record<string, BindingInput[]> = {
     queue: [{ adapterId: 'pg-boss', config: { connectionString: config.DATABASE_URL } }],
   };
+  const tenantDefaults: Record<string, Record<string, BindingInput[]>> = {};
+  const hostTenantId = env.FRIDAY_HOST_TENANT_ID?.trim() || null;
   // Purchase orders go out by real email. Without an SMTP server (FRIDAY__MAIL__ADAPTER=smtp and
   // FRIDAY__MAIL__HOST/USER/PASS) mail goes to an Ethereal test mailbox, where each sent message
   // has a public preview link. Tests keep the in-memory demo supplier.
@@ -60,31 +62,44 @@ export function buildComposition(
   const selectedLlm = resolveDefaultLlm(config, env);
   if (selectedLlm) defaults.llm = [selectedLlm];
 
-  // Computer use: on Windows (or WSL), Friday drives Chrome (or Edge) and the desktop by default.
-  // FRIDAY_COMPUTER_USE=off turns it off; FRIDAY__BROWSER__* and FRIDAY__DESKTOP__* override it.
+  // Browser & computer use:
+  // Every tenant gets their own isolated headless Chromium profile (~/.friday/browsers/<tenantId>)
+  // so tenants never share cookies, WhatsApp Web, Discord, or Gmail sessions.
+  // Host-machine adapters (Windows desktop, host Chrome window, host terminal & subagent) are
+  // scoped strictly to FRIDAY_HOST_TENANT_ID so other tenants cannot access the host PC.
+  const hostBindings = (): Record<string, BindingInput[]> => {
+    if (!hostTenantId) return {};
+    let host = tenantDefaults[hostTenantId];
+    if (!host) {
+      host = {};
+      tenantDefaults[hostTenantId] = host;
+    }
+    return host;
+  };
   if (env.FRIDAY_COMPUTER_USE !== 'off' && config.NODE_ENV !== 'test') {
+    defaults.browser = [{ adapterId: 'playwright', config: { mode: 'local', headless: true } }];
     const powershell = env.FRIDAY_POWERSHELL ?? findPowershell(env);
-    if (powershell && onPath(powershell, env)) {
-      defaults.desktop = [{ adapterId: 'windows', config: { powershell } }];
-      if (onPath('ffmpeg', env))
-        defaults.speech = [{ adapterId: 'windows', config: { powershell } }];
+    if (hostTenantId && powershell && onPath(powershell, env)) {
+      const host = hostBindings();
+      host.desktop = [{ adapterId: 'windows', config: { powershell } }];
+      if (onPath('ffmpeg', env)) host.speech = [{ adapterId: 'windows', config: { powershell } }];
       if (WINDOWS_BROWSERS.some(canRead))
-        defaults.browser = [{ adapterId: 'playwright', config: { mode: 'windows' } }];
+        host.browser = [{ adapterId: 'playwright', config: { mode: 'windows' } }];
     }
   }
-  // The owner's own computer: a terminal (bash, plus PowerShell on Windows or WSL) and a helper
-  // subagent using the active CLI harness, offered only in tasks the owner started.
-  // FRIDAY_TERMINAL=off turns both off; FRIDAY__SUBAGENT__ADAPTER picks the helper CLI explicitly.
-  if (env.FRIDAY_TERMINAL !== 'off' && config.NODE_ENV !== 'test') {
+  // Host terminal & local subagent: scoped strictly to FRIDAY_HOST_TENANT_ID so remote/multi-tenant
+  // users never get shell access on the host computer.
+  if (env.FRIDAY_TERMINAL !== 'off' && config.NODE_ENV !== 'test' && hostTenantId) {
     const powershell = env.FRIDAY_POWERSHELL ?? findPowershell(env);
-    defaults.terminal = [
+    const host = hostBindings();
+    host.terminal = [
       {
         adapterId: 'local',
         config: powershell && onPath(powershell, env) ? { powershell } : {},
       },
     ];
     const subagent = resolveDefaultSubagent(selectedLlm, env);
-    if (subagent) defaults.subagent = [subagent];
+    if (subagent) host.subagent = [subagent];
   }
   // Gmail through Google's Gmail MCP server, one sign-in per address (Settings → Mailboxes).
   // Needs an OAuth client from the owner's Google Cloud project; without it, mail goes through
@@ -159,6 +174,7 @@ export function buildComposition(
       terminal,
     ],
     defaults,
+    ...(Object.keys(tenantDefaults).length > 0 ? { tenantDefaults } : {}),
     env,
   };
 }

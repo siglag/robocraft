@@ -107,8 +107,30 @@ export interface BrowserOptions {
   readonly executable?: string;
   /** Profile folder Friday's logins live in (a Windows path in windows mode). */
   readonly profileDir?: string;
+  /** Tenant owning this browser instance; isolates cookies, WhatsApp, Gmail and Discord per tenant. */
+  readonly tenantId?: string | null;
   readonly headless: boolean;
   readonly logger: Logger;
+}
+
+/** Sanitizes a tenant id for safe use as a profile directory segment. */
+export function safeTenantSegment(tenantId: string): string {
+  return tenantId.replace(/[^a-zA-Z0-9_-]/g, '_');
+}
+
+/** Resolves the local Chromium profile directory, isolated per tenant when tenantId is present. */
+export function localProfileDir(
+  baseDir: string | undefined,
+  tenantId: string | null | undefined,
+  homeDir = process.env.HOME ?? '.',
+): string {
+  if (tenantId) {
+    const seg = safeTenantSegment(tenantId);
+    return baseDir
+      ? `${baseDir.replace(/[/\\]+$/, '')}/${seg}`
+      : `${homeDir}/.friday/browsers/${seg}`;
+  }
+  return baseDir ?? `${homeDir}/.friday/browser`;
 }
 
 const WINDOWS_BROWSERS = [
@@ -393,14 +415,17 @@ export class PlaywrightBrowser implements BrowserPort {
   }
 
   async #local(): Promise<BrowserContext> {
-    const context = await chromium.launchPersistentContext(
-      this.options.profileDir ?? `${process.env.HOME ?? '.'}/.friday/browser`,
-      {
-        headless: this.options.headless,
-        ...(this.options.executable ? { executablePath: this.options.executable } : {}),
-        viewport: null,
-      },
-    );
+    const profileDir = localProfileDir(this.options.profileDir, this.options.tenantId);
+    this.options.logger.info('Starting local browser', {
+      profileDir,
+      headless: this.options.headless,
+      tenantId: this.options.tenantId ?? null,
+    });
+    const context = await chromium.launchPersistentContext(profileDir, {
+      headless: this.options.headless,
+      ...(this.options.executable ? { executablePath: this.options.executable } : {}),
+      viewport: { width: 1280, height: 900 },
+    });
     context.on('close', () => {
       this.#context = null;
       this.#page = null;

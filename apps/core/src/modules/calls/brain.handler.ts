@@ -250,16 +250,17 @@ export class BrainHandler {
       });
     });
 
-    socket.on('close', () => {
+    socket.on('close', (code) => {
+      clearHangupTimer();
       turn?.controller.abort();
       const s = session;
-      // A worker can reconnect mid-call, so only a browser hang-up ends the call.
-      if (s && !service) {
+      // A worker can reconnect mid-call on abnormal drops, so end on browser hang-up OR clean worker close (1000).
+      if (s && (!service || code === 1000)) {
         void this.tenant
           .run({ tenantId: s.tenantId, memberId: s.memberId }, () =>
             this.calls.end(s.callSessionId),
           )
-          .catch((err) => this.#log.error(`browser close end failed: ${String(err)}`));
+          .catch((err) => this.#log.error(`socket close end failed: ${String(err)}`));
       }
     });
   }
