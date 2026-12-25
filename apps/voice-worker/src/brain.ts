@@ -24,6 +24,7 @@ export class BrainBridge {
     events: {
       onHangup(): void;
       onError(message: string): void;
+      onClose?(): void;
       onVoice(voice: {
         speed: number;
         model?: string | undefined;
@@ -43,7 +44,10 @@ export class BrainBridge {
         if (action === 'hangup') events.onHangup();
       },
       onVoice: (voice) => events.onVoice(voice),
-      onClose: () => this.#turns.endAll(),
+      onClose: () => {
+        this.#turns.endAll();
+        events.onClose?.();
+      },
     });
     this.ready = this.#client.ready;
   }

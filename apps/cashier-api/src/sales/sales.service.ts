@@ -62,7 +62,7 @@ export class SalesService {
       const ids = [...new Set(input.items.map((i) => i.productId))].sort();
       if (ids.length) {
         // Lock product rows in deterministic order so concurrent checkouts/restocks serialize.
-        await tx.$queryRaw`SELECT id FROM "product" WHERE id = ANY(${ids}::text[]) ORDER BY id FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM "product" WHERE id = ANY(${ids}::uuid[]) ORDER BY id FOR UPDATE`;
       }
       const products = await tx.product.findMany({ where: { id: { in: ids } } });
       const basket = priceBasket(
@@ -85,32 +85,24 @@ export class SalesService {
           if (!c) throw new NotFoundException('No such customer');
           customerId = c.id;
         } else {
-          const found = await tx.customer.findUnique({ where: { phone: input.customer.phone } });
-          if (found) customerId = found.id;
-          else if (input.customer.name) {
-            try {
-              customerId = (
-                await tx.customer.create({
-                  data: { phone: input.customer.phone, name: input.customer.name },
-                })
-              ).id;
-            } catch (e) {
-              if ((e as { code?: string }).code !== 'P2002') throw e;
-              const race = await tx.customer.findUniqueOrThrow({
+          const c = input.customer.name
+            ? await tx.customer.upsert({
                 where: { phone: input.customer.phone },
-              });
-              customerId = race.id;
-            }
-          } else {
+                create: { phone: input.customer.phone, name: input.customer.name },
+                update: {},
+              })
+            : await tx.customer.findUnique({ where: { phone: input.customer.phone } });
+          if (!c) {
             throw new NotFoundException('No customer with that number. Add a name to sign up.');
           }
+          customerId = c.id;
         }
       }
       if (input.method === 'tab') {
         if (!customerId)
           throw new BadRequestException('Putting it on the tab needs your phone number');
         // Lock customer row so concurrent tab checkouts cannot bypass the tab limit.
-        await tx.$queryRaw`SELECT id FROM "customer" WHERE id = ${customerId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM "customer" WHERE id = ${customerId}::uuid FOR UPDATE`;
         const shop = await tx.shop.findUniqueOrThrow({ where: { id: 1 } });
         const c = await tx.customer.findUniqueOrThrow({ where: { id: customerId } });
         const limit = money(c.tabLimit ?? shop.tabLimit);

@@ -174,7 +174,7 @@ export class CustomersService {
   ) {
     const actor = ActivityService.actor(caller);
     const name = await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "customer" WHERE id = ${id} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM "customer" WHERE id = ${id}::uuid FOR UPDATE`;
       const c = await tx.customer.findUnique({ where: { id } });
       if (!c) throw new NotFoundException('No such customer');
       const agg = await tx.tabEntry.aggregate({

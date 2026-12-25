@@ -100,16 +100,6 @@ export function ttsModelOptions(model: string, speed: number): Record<string, un
 }
 
 /**
- * Subclass of Cartesia's direct LiveKit TTS plugin that opts into LiveKit's expressive markup
- * table (`cartesia`) so `<expr>` laughter/pauses/emotion tags work identically to LiveKit Inference.
- */
-class ExpressiveCartesiaTTS extends cartesia.TTS {
-  protected override markupProviderKey(): string {
-    return 'cartesia';
-  }
-}
-
-/**
  * Resolves a model/voice pair from core settings into a direct Cartesia `{ model, voice }` tuple.
  * Cartesia voices pass through directly; LiveKit-Inference-only voices (xAI/Inworld) map cleanly
  * to a matching warm Cartesia Sonic voice so calls never fail when LiveKit gateway credits are 0.
@@ -239,12 +229,12 @@ export default defineAgent({
     // Core sends the business's voice, pace, and mood-sensing toggle on open and whenever they change.
     const useDirectCartesiaTts = !USE_LIVEKIT_INFERENCE && Boolean(process.env.CARTESIA_API_KEY);
     let tts: ttsBase.TTS;
-    let directCartesiaTts: ExpressiveCartesiaTTS | null = null;
+    let directCartesiaTts: cartesia.TTS | null = null;
     let inferenceTts: inference.TTS<inference.TTSModels> | null = null;
     let currentVoice = TTS_VOICE;
     if (useDirectCartesiaTts) {
       const initial = resolveDirectCartesiaVoice(TTS_MODEL, TTS_VOICE);
-      directCartesiaTts = new ExpressiveCartesiaTTS({
+      directCartesiaTts = new cartesia.TTS({
         model: initial.model,
         voice: initial.voice,
         speed: VOICE_SPEED.default,
@@ -317,6 +307,7 @@ export default defineAgent({
         else setTimeout(leave, 12_000);
       },
       onError: (message) => console.warn(`[brain] ${message}`),
+      onClose: () => leave(),
     });
     brainRef = brain;
     ctx.addShutdownCallback(async () => brain.close());

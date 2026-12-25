@@ -253,10 +253,22 @@ class WarmSession {
       try {
         child.stdin.end();
       } catch {}
+      try {
+        (child.stdout as { destroy?: () => void }).destroy?.();
+        (child.stderr as { destroy?: () => void }).destroy?.();
+      } catch {}
       if (child.exitCode === null && !child.killed) {
         try {
           child.kill('SIGTERM');
         } catch {}
+        const killer = setTimeout(() => {
+          if (child.exitCode === null) {
+            try {
+              child.kill('SIGKILL');
+            } catch {}
+          }
+        }, 300);
+        killer.unref();
       }
     }
   }
@@ -305,6 +317,8 @@ export class AgyProcessPool {
   readonly #notFoundHint: string;
   readonly #standby = new Map<string, WarmSession>();
   readonly #sessions: WarmSession[] = [];
+  readonly #active = new Set<WarmSession>();
+  readonly #onProcessExit = () => this.dispose();
   #disposed = false;
 
   constructor(opts: PoolOptions) {
@@ -317,6 +331,7 @@ export class AgyProcessPool {
     this.#notFoundHint =
       opts.notFoundHint ??
       'Install Antigravity CLI and sign in with `agy login`, or set FRIDAY__LLM__COMMAND.';
+    process.once('exit', this.#onProcessExit);
   }
 
   /** Spawns a standby process ahead of time if one isn't already warm for `args`. */
@@ -357,6 +372,7 @@ export class AgyProcessPool {
     const time = currentTimeLine(system);
 
     const plan = this.#acquire(args, argsKey, ctxKey, time, system, tools, messages, formatMedia);
+    this.#active.add(plan.session);
     if (keepStandby && !this.#disposed) this.prewarm(args);
 
     const self = this;
@@ -368,6 +384,7 @@ export class AgyProcessPool {
         }
         ok = !signal.aborted && plan.session.alive;
       } finally {
+        self.#active.delete(plan.session);
         if (ok && !self.#disposed) {
           const prevTurns = plan.session.state?.turns ?? 0;
           if (prevTurns + 1 >= self.#maxTurns) {
@@ -391,6 +408,9 @@ export class AgyProcessPool {
 
   dispose(): void {
     this.#disposed = true;
+    process.off('exit', this.#onProcessExit);
+    for (const s of this.#active) s.destroy();
+    this.#active.clear();
     for (const s of this.#standby.values()) s.destroy();
     this.#standby.clear();
     for (const s of this.#sessions) s.destroy();

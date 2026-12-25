@@ -45,8 +45,10 @@ export class AuthService {
   /** Our own account sessions first, then the bound identity provider (dev sign-in locally). */
   async authenticate(token: string | null): Promise<Principal | null> {
     if (!token) return null;
-    const identity =
-      this.accounts.verify(token) ?? (await (await this.ports.get(AuthPort)).verify(token));
+    const direct = this.accounts.verify(token);
+    if (direct) return this.tenancy.resolve(direct);
+    const authPort = await this.ports.optional(AuthPort);
+    const identity = authPort ? await authPort.verify(token) : null;
     return identity ? this.tenancy.resolve(identity) : null;
   }
 }

@@ -9,6 +9,7 @@ const path = withWindowsPath(process.env.PATH);
 if (path !== undefined) process.env.PATH = path;
 const composition = buildComposition(config);
 const app = await createApp(config, composition);
+app.enableShutdownHooks();
 await app.listen(config.PORT);
 const log = new Logger('Friday');
 log.log(`Core listening on :${config.PORT} (${config.NODE_ENV})`);

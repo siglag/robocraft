@@ -1,4 +1,4 @@
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { VOICES } from '@friday/contracts';
 import { Controller, Get, Header, NotFoundException, Param, StreamableFile } from '@nestjs/common';
@@ -17,6 +17,8 @@ export class VoiceSamplesController {
   @Header('Cache-Control', 'public, max-age=86400')
   sample(@Param('id') id: string): StreamableFile {
     if (!VOICES.some((v) => v.id === id)) throw new NotFoundException();
-    return new StreamableFile(createReadStream(`${DIR}${id}.mp3`));
+    const file = `${DIR}${id}.mp3`;
+    if (!existsSync(file)) throw new NotFoundException();
+    return new StreamableFile(createReadStream(file));
   }
 }

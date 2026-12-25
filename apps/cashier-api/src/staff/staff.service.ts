@@ -128,7 +128,7 @@ export class StaffService {
   ) {
     const actor = ActivityService.actor(caller);
     const { name, amount } = await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "employee" WHERE id = ${id} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM "employee" WHERE id = ${id}::uuid FOR UPDATE`;
       const e = await tx.employee.findUnique({
         where: { id },
         include: { payments: { where: { period: p.period } } },

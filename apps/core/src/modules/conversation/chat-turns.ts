@@ -123,7 +123,8 @@ export class ChatTurns {
         const moved = await this.threads.touch(waiting.map((m) => m.id));
         for (const message of moved)
           this.#emit(scope.memberId, { type: 'message.created', message });
-        this.#start(scope.memberId, threadId, moved);
+        const extra = prev.pending.splice(0);
+        this.#start(scope.memberId, threadId, moved, extra);
       })
       .catch((error: unknown) => {
         if (this.#turns.get(threadId) === prev) this.#turns.delete(threadId);
@@ -133,7 +134,12 @@ export class ChatTurns {
       });
   }
 
-  #start(memberId: string, threadId: string, users: MessageDto[]): void {
+  #start(
+    memberId: string,
+    threadId: string,
+    users: MessageDto[],
+    initialPending: { message: MessageDto; mode: SendMode }[] = [],
+  ): void {
     const turn: Turn = {
       tenantId: this.tenant.tenantId,
       memberId,
@@ -143,8 +149,9 @@ export class ChatTurns {
       controller: new AbortController(),
       text: '',
       activity: new Map(),
-      pending: [],
+      pending: initialPending,
     };
+    if (initialPending.some((p) => p.mode === 'restart')) turn.controller.abort();
     this.#turns.set(threadId, turn);
     const { turnId } = turn;
     this.#emit(memberId, { type: 'turn.started', threadId, turnId, startedAt: turn.startedAt });

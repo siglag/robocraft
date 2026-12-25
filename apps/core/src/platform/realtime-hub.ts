@@ -27,7 +27,15 @@ export class RealtimeHub {
   }
 
   isOnline(memberId: string): boolean {
-    return (this.#sockets.get(memberId)?.size ?? 0) > 0;
+    const set = this.#sockets.get(memberId);
+    if (!set) return false;
+    let online = false;
+    for (const socket of set) {
+      if (socket.readyState === 1) online = true;
+      else set.delete(socket);
+    }
+    if (set.size === 0) this.#sockets.delete(memberId);
+    return online;
   }
 
   /** Sends to every open socket of the member. Returns how many got it. */

@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import {
   BadRequestException,
   Inject,
@@ -99,14 +100,23 @@ export class AuthService implements OnModuleInit {
       orderBy: { createdAt: 'desc' },
     });
     if (!live) throw new BadRequestException('No pairing code is open. Make one on the tablet.');
-    if (live.codeHash !== hashKey(code.replace(/\D/g, ''))) {
-      const attempts = live.attempts + 1;
-      await this.prisma.pairingCode.update({
+    const expected = Buffer.from(live.codeHash, 'utf8');
+    const actual = Buffer.from(hashKey(code.replace(/\D/g, '')), 'utf8');
+    const match = expected.length === actual.length && timingSafeEqual(expected, actual);
+    if (!match) {
+      const updated = await this.prisma.pairingCode.update({
         where: { id: live.id },
-        data: attempts >= CODE_TRIES ? { attempts, expiresAt: new Date() } : { attempts },
+        data: { attempts: { increment: 1 } },
+        select: { attempts: true },
       });
+      if (updated.attempts >= CODE_TRIES) {
+        await this.prisma.pairingCode.update({
+          where: { id: live.id },
+          data: { expiresAt: new Date() },
+        });
+      }
       throw new UnauthorizedException(
-        attempts >= CODE_TRIES ? 'Too many wrong codes. Make a new one.' : 'Wrong code',
+        updated.attempts >= CODE_TRIES ? 'Too many wrong codes. Make a new one.' : 'Wrong code',
       );
     }
     const claimed = await this.prisma.pairingCode.updateMany({

@@ -42,18 +42,32 @@ export class TextQueue implements AsyncIterable<string> {
 export class TurnQueues {
   readonly #queues = new Map<string, TextQueue>();
   readonly #taken = new Set<string>();
+  #closed = false;
 
   push(turnId: string, text: string): void {
+    if (this.#closed) return;
     this.#get(turnId).push(text);
   }
 
   finish(turnId: string): void {
+    if (this.#closed) return;
     this.#get(turnId).end();
     if (this.#taken.has(turnId)) this.#forget(turnId);
   }
 
   /** The reader's queue for a turn; finished turns are handed over whole. */
   take(turnId: string): TextQueue {
+    if (this.#closed) {
+      const existing = this.#queues.get(turnId);
+      if (existing) {
+        existing.end();
+        this.#forget(turnId);
+        return existing;
+      }
+      const ended = new TextQueue();
+      ended.end();
+      return ended;
+    }
     const q = this.#get(turnId);
     this.#taken.add(turnId);
     if (q.ended) this.#forget(turnId);
@@ -61,6 +75,7 @@ export class TurnQueues {
   }
 
   endAll(): void {
+    this.#closed = true;
     for (const q of this.#queues.values()) q.end();
   }
 

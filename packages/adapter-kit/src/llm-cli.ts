@@ -307,6 +307,8 @@ export async function* streamCliStep(o: CliStepOptions): AsyncIterable<LlmEvent>
     request.signal?.removeEventListener('abort', onAbort);
   }
   if (request.signal?.aborted) throw llmAbortError();
+  if (controller.signal.aborted)
+    throw new AdapterError(`${o.name} timed out after ${o.timeoutMs} ms`, { retryable: true });
 
   // Without streamed deltas the text only arrives with the final result.
   if (!streamed && finalText) {

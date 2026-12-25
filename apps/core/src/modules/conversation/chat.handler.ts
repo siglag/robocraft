@@ -23,6 +23,7 @@ export class ChatHandler {
   async handle(socket: WebSocket, token: string | null): Promise<void> {
     const principal = await this.auth.authenticate(token);
     if (!principal) return socket.close(4401, 'unauthorized');
+    if (socket.readyState !== WebSocket.OPEN) return;
     const scope = { tenantId: principal.tenant.id, memberId: principal.member.id };
     const memberId = principal.member.id;
     const send = (m: ServerToClient) =>
