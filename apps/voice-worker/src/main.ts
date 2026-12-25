@@ -6,8 +6,12 @@ import {
   inference,
   type JobContext,
   ServerOptions,
+  type stt as sttBase,
+  type tts as ttsBase,
   voice,
 } from '@livekit/agents';
+import * as cartesia from '@livekit/agents-plugin-cartesia';
+import * as deepgram from '@livekit/agents-plugin-deepgram';
 import { BackgroundVoiceCancellation, NoiseCancellation } from '@livekit/noise-cancellation-node';
 import { BrainBridge } from './brain.js';
 import { BrainLLM } from './brain-llm.js';
@@ -31,6 +35,23 @@ const EMOTION_STT_MODEL = process.env.FRIDAY_EMOTION_STT_MODEL ?? 'inworld/inwor
 const TTS_MODEL = process.env.FRIDAY_TTS_MODEL ?? 'xai/tts-1';
 /** xAI "Ara": warm, grounded, natural voice with chuckles, giggles, laughs, sighs, and EN + AR. */
 const TTS_VOICE = process.env.FRIDAY_TTS_VOICE ?? 'ara';
+/**
+ * When direct provider API keys (CARTESIA_API_KEY / DEEPGRAM_API_KEY) are set, bypass LiveKit
+ * Cloud Inference Gateway by default (lower latency and zero LiveKit Inference gateway credits).
+ * Set FRIDAY_VOICE_USE_LIVEKIT_INFERENCE=true to force LiveKit Cloud Inference for xAI/Inworld.
+ */
+const USE_LIVEKIT_INFERENCE =
+  (process.env.FRIDAY_VOICE_USE_LIVEKIT_INFERENCE ?? 'false').toLowerCase() === 'true' ||
+  process.env.FRIDAY_VOICE_USE_LIVEKIT_INFERENCE === '1';
+/** Direct STT provider when bypassing LiveKit Inference: 'auto' (cartesia -> deepgram), 'cartesia', 'deepgram', or 'livekit'. */
+const STT_PROVIDER = (process.env.FRIDAY_STT_PROVIDER ?? 'auto').toLowerCase();
+/** Direct Cartesia STT model: 'ink-whisper' handles accented English & Arabic/multilingual cleanly. */
+const DIRECT_CARTESIA_STT_MODEL = process.env.FRIDAY_CARTESIA_STT_MODEL ?? 'ink-whisper';
+/** Direct Cartesia TTS model when bypassing LiveKit Inference. */
+const DIRECT_CARTESIA_TTS_MODEL = process.env.FRIDAY_CARTESIA_TTS_MODEL ?? 'sonic-3.5';
+/** Direct Cartesia fallback voice IDs when a LiveKit-Inference-only voice (xAI/Inworld) is selected. */
+const CARTESIA_MAYA_VOICE = 'cbaf8084-f009-4838-a096-07ee2e6612b1';
+const CARTESIA_TESSA_VOICE = '6ccbfb76-1fc6-48f7-b71d-91ac6298247b';
 /** Play a gentle warm chime right when the call connects ("on" by default; set "off" to disable). */
 const CONNECT_CHIME = (process.env.FRIDAY_CONNECT_CHIME ?? 'on').toLowerCase() !== 'off';
 /** Keep non-verbals focused on genuine laughs, sighs, and breaths — skip humming, mouth clicks, and coughs. */
@@ -76,6 +97,52 @@ export function ttsModelOptions(model: string, speed: number): Record<string, un
     };
   }
   return { speed };
+}
+
+/**
+ * Subclass of Cartesia's direct LiveKit TTS plugin that opts into LiveKit's expressive markup
+ * table (`cartesia`) so `<expr>` laughter/pauses/emotion tags work identically to LiveKit Inference.
+ */
+class ExpressiveCartesiaTTS extends cartesia.TTS {
+  protected override markupProviderKey(): string {
+    return 'cartesia';
+  }
+}
+
+/**
+ * Resolves a model/voice pair from core settings into a direct Cartesia `{ model, voice }` tuple.
+ * Cartesia voices pass through directly; LiveKit-Inference-only voices (xAI/Inworld) map cleanly
+ * to a matching warm Cartesia Sonic voice so calls never fail when LiveKit gateway credits are 0.
+ */
+export function resolveDirectCartesiaVoice(
+  model?: string,
+  voiceId?: string,
+): { model: string; voice: string } {
+  if (model?.startsWith('cartesia/') && voiceId) {
+    return { model: model.slice('cartesia/'.length) || DIRECT_CARTESIA_TTS_MODEL, voice: voiceId };
+  }
+  const lively = voiceId === 'eve' || voiceId === 'Olivia' || voiceId === 'Luna';
+  return {
+    model: DIRECT_CARTESIA_TTS_MODEL,
+    voice: lively ? CARTESIA_TESSA_VOICE : CARTESIA_MAYA_VOICE,
+  };
+}
+
+/** Chooses which STT transport to use given env flags and available direct provider keys. */
+export function selectSttMode(env: {
+  useLivekitInference: boolean;
+  sttProvider: string;
+  hasCartesiaKey: boolean;
+  hasDeepgramKey: boolean;
+}): 'cartesia' | 'deepgram' | 'livekit' {
+  if (env.sttProvider === 'livekit' || (env.useLivekitInference && env.sttProvider === 'auto')) {
+    return 'livekit';
+  }
+  if (env.sttProvider === 'cartesia' && env.hasCartesiaKey) return 'cartesia';
+  if (env.sttProvider === 'deepgram' && env.hasDeepgramKey) return 'deepgram';
+  if (env.hasCartesiaKey) return 'cartesia';
+  if (env.hasDeepgramKey) return 'deepgram';
+  return 'livekit';
 }
 
 interface CallMetadata {
@@ -135,19 +202,67 @@ export default defineAgent({
     let left = false;
     let sttModel = STT_MODEL;
     const cues = new VoiceCueTracker(false);
-    const stt = new inference.STT({
-      model: sttModel,
-      language: lang,
-      modelOptions: sttModelOptions(sttModel),
+
+    const sttMode = selectSttMode({
+      useLivekitInference: USE_LIVEKIT_INFERENCE,
+      sttProvider: STT_PROVIDER,
+      hasCartesiaKey: Boolean(process.env.CARTESIA_API_KEY),
+      hasDeepgramKey: Boolean(process.env.DEEPGRAM_API_KEY),
     });
+    let stt: sttBase.STT;
+    let inferenceStt: inference.STT<inference.STTModels> | null = null;
+    if (sttMode === 'cartesia') {
+      sttModel = `cartesia/${DIRECT_CARTESIA_STT_MODEL} (direct)`;
+      stt = new cartesia.STT({
+        model: DIRECT_CARTESIA_STT_MODEL,
+        language: lang,
+      });
+    } else if (sttMode === 'deepgram') {
+      sttModel = 'deepgram/nova-3 (direct)';
+      stt = new deepgram.STT({
+        model: 'nova-3',
+        language: lang,
+        smartFormat: true,
+        punctuate: true,
+        endpointing: 250,
+        noDelay: true,
+      });
+    } else {
+      inferenceStt = new inference.STT({
+        model: sttModel,
+        language: lang,
+        modelOptions: sttModelOptions(sttModel),
+      });
+      stt = inferenceStt;
+    }
+
     // Core sends the business's voice, pace, and mood-sensing toggle on open and whenever they change.
-    const tts = new inference.TTS({
-      model: TTS_MODEL,
-      voice: TTS_VOICE,
-      language: lang,
-      modelOptions: ttsModelOptions(TTS_MODEL, VOICE_SPEED.default),
-    });
+    const useDirectCartesiaTts = !USE_LIVEKIT_INFERENCE && Boolean(process.env.CARTESIA_API_KEY);
+    let tts: ttsBase.TTS;
+    let directCartesiaTts: ExpressiveCartesiaTTS | null = null;
+    let inferenceTts: inference.TTS<inference.TTSModels> | null = null;
     let currentVoice = TTS_VOICE;
+    if (useDirectCartesiaTts) {
+      const initial = resolveDirectCartesiaVoice(TTS_MODEL, TTS_VOICE);
+      directCartesiaTts = new ExpressiveCartesiaTTS({
+        model: initial.model,
+        voice: initial.voice,
+        speed: VOICE_SPEED.default,
+        language: lang,
+      });
+      directCartesiaTts.prewarm();
+      tts = directCartesiaTts;
+      currentVoice = initial.voice;
+    } else {
+      inferenceTts = new inference.TTS({
+        model: TTS_MODEL,
+        voice: TTS_VOICE,
+        language: lang,
+        modelOptions: ttsModelOptions(TTS_MODEL, VOICE_SPEED.default),
+      });
+      tts = inferenceTts;
+    }
+
     let brainRef: BrainBridge | null = null;
     const leave = () => {
       if (left) return;
@@ -158,26 +273,41 @@ export default defineAgent({
     };
     const brain = new BrainBridge(CORE_URL, token, meta.callSessionId, lang, {
       onVoice: ({ speed, model, voice, senseEmotion }) => {
-        const nextModel = model ?? tts.model;
-        if (model && voice && (model !== tts.model || voice !== currentVoice)) {
-          tts.updateOptions({ model: model as typeof TTS_MODEL, voice });
-          currentVoice = voice;
-        }
-        tts.updateOptions({ modelOptions: ttsModelOptions(nextModel, speed) });
-        const wantEmotion = senseEmotion === true;
-        cues.setEnabled(wantEmotion);
-        const nextStt = wantEmotion ? EMOTION_STT_MODEL : STT_MODEL;
-        if (nextStt !== sttModel) {
-          sttModel = nextStt;
-          stt.updateOptions({
-            model: sttModel as typeof STT_MODEL,
-            modelOptions: sttModelOptions(sttModel),
+        if (directCartesiaTts) {
+          const resolved = resolveDirectCartesiaVoice(model, voice);
+          directCartesiaTts.updateOptions({
+            model: resolved.model,
+            voice: resolved.voice,
+            speed,
           });
+          currentVoice = resolved.voice;
+        } else if (inferenceTts) {
+          const nextModel = model ?? inferenceTts.model;
+          if (model && voice && (model !== inferenceTts.model || voice !== currentVoice)) {
+            inferenceTts.updateOptions({ model: model as typeof TTS_MODEL, voice });
+            currentVoice = voice;
+          }
+          inferenceTts.updateOptions({ modelOptions: ttsModelOptions(nextModel, speed) });
+        }
+        const wantEmotion = senseEmotion === true;
+        cues.setEnabled(wantEmotion && inferenceStt !== null);
+        if (inferenceStt) {
+          const nextStt = wantEmotion ? EMOTION_STT_MODEL : STT_MODEL;
+          if (nextStt !== sttModel) {
+            sttModel = nextStt;
+            inferenceStt.updateOptions({
+              model: sttModel as typeof STT_MODEL,
+              modelOptions: sttModelOptions(sttModel),
+            });
+          }
         }
         // Tell core how this voice can be shaped (pauses, pace, laughs), or that it can't.
         brain.markup(tts.markup.llmInstructions({ speechSteering: MARKUP_STEERING }) ?? '');
+        const ttsLabel = directCartesiaTts
+          ? `cartesia/${directCartesiaTts.model} (direct)`
+          : tts.model;
         console.log(
-          `[call ${meta.callSessionId?.slice(0, 8)}] ${tts.model} ${currentVoice} at ${speed}x (stt=${sttModel}, emotion=${wantEmotion ? 'on' : 'off'})`,
+          `[call ${meta.callSessionId?.slice(0, 8)}] ${ttsLabel} ${currentVoice} at ${speed}x (stt=${sttModel}, emotion=${wantEmotion && inferenceStt ? 'on' : 'off'})`,
         );
       },
       // Friday ended the call: leave right after the goodbye finishes playing (or after 12s at most).
@@ -229,7 +359,15 @@ export default defineAgent({
       log(`agent ${e.newState}`);
       if (hangingUp && e.newState === 'listening') setTimeout(leave, 350);
     });
-    session.on(voice.AgentSessionEventTypes.Error, (e) => log(`error: ${String(e.error)}`));
+    session.on(voice.AgentSessionEventTypes.Error, (e) => {
+      const detail =
+        e.error instanceof Error
+          ? e.error.message
+          : typeof e.error === 'object' && e.error !== null
+            ? JSON.stringify(e.error)
+            : String(e.error);
+      log(`error: ${detail}`);
+    });
     session.on(voice.AgentSessionEventTypes.Close, (e) => log(`closed: ${e.reason}`));
     const noiseCancellation = noiseCancellationOption();
     await session.start({

@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { lastUserText } from './brain-llm.js';
 import { buildConnectChimeWav } from './chime.js';
 import { extractVoiceCues, synthesizeNonverbalText, VoiceCueTracker } from './emotion.js';
-import { sttModelOptions, ttsModelOptions } from './main.js';
+import {
+  resolveDirectCartesiaVoice,
+  selectSttMode,
+  sttModelOptions,
+  ttsModelOptions,
+} from './main.js';
 import { TextQueue, TurnQueues } from './queue.js';
 import { smoothForSpeech, smoothSpeechStream } from './speech-format.js';
 
@@ -111,6 +116,47 @@ describe('ttsModelOptions & sttModelOptions', () => {
     expect(sttModelOptions('deepgram/nova-3')).toMatchObject({
       smart_format: true,
       punctuate: true,
+    });
+  });
+  it('selects direct Cartesia/Deepgram transports by default and maps non-Cartesia voices cleanly', () => {
+    expect(
+      selectSttMode({
+        useLivekitInference: false,
+        sttProvider: 'auto',
+        hasCartesiaKey: true,
+        hasDeepgramKey: true,
+      }),
+    ).toBe('cartesia');
+    expect(
+      selectSttMode({
+        useLivekitInference: false,
+        sttProvider: 'deepgram',
+        hasCartesiaKey: true,
+        hasDeepgramKey: true,
+      }),
+    ).toBe('deepgram');
+    expect(
+      selectSttMode({
+        useLivekitInference: true,
+        sttProvider: 'auto',
+        hasCartesiaKey: true,
+        hasDeepgramKey: true,
+      }),
+    ).toBe('livekit');
+
+    expect(
+      resolveDirectCartesiaVoice('cartesia/sonic-3.5', 'd79d2b77-9192-4e10-9407-5d43ca034803'),
+    ).toEqual({
+      model: 'sonic-3.5',
+      voice: 'd79d2b77-9192-4e10-9407-5d43ca034803',
+    });
+    expect(resolveDirectCartesiaVoice('xai/tts-1', 'ara')).toEqual({
+      model: 'sonic-3.5',
+      voice: 'cbaf8084-f009-4838-a096-07ee2e6612b1',
+    });
+    expect(resolveDirectCartesiaVoice('xai/tts-1', 'eve')).toEqual({
+      model: 'sonic-3.5',
+      voice: '6ccbfb76-1fc6-48f7-b71d-91ac6298247b',
     });
   });
 });
